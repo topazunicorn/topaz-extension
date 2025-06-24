@@ -1,0 +1,10 @@
+{
+  "name": "TopazBlock",
+  "description": "AI to crush brainrot",
+  "version": "0.0",
+  "manifest_version": 3,
+  "action": {
+    "default_popup": "topaz.html",
+    "default_icon": "topaz.png"
+  }
+}
