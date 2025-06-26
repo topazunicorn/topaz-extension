@@ -29,62 +29,213 @@ function assignTopazUUIDs() {
   console.log(`🏷️ Next available UUID: ${currTopazUUID}`);
 }
 
-function extractAndSendDOM() {
-  // First assign UUIDs to all elements
-  assignTopazUUIDs();
+function extractAndSendPageText() {
+  // Ensure page is fully loaded before extracting text
+  if (document.readyState !== 'complete') {
+    console.log('⏳ Page not fully loaded, waiting...');
+    window.addEventListener('load', () => {
+      setTimeout(() => extractAndSendPageText(), 1000);
+    });
+    return;
+  }
   
-  const rawHTML = document.body.outerHTML;
-  console.log(rawHTML);
+  // Additional check to ensure content is rendered
+  if (!document.body || document.body.innerText.trim().length < 100) {
+    console.log('⏳ Page content not ready, retrying...');
+    setTimeout(() => extractAndSendPageText(), 2000);
+    return;
+  }
+  
+  const text = document.body.innerText;
+  console.log('📄 Extracting text from fully loaded page:', text.length, 'characters');
   sendMessageToBackground({
-    type: 'ANALYZE_DOM_ELEMENTS',
-    rawHTML: rawHTML,
-    url: window.location.href,
+    type: 'ANALYZE_TEXT',
+    text: text,
+    currentUrl: window.location.href,
     timestamp: Date.now()
   });
 }
 
-function hideElementsBySelectors(uuidList) {
-  let hiddenCount = 0;
-  const processedElements = new Set();
-  
-  console.log('🔍 Hiding elements with UUIDs:', uuidList);
-  
-  uuidList.forEach((uuid, index) => {
-    console.log(`🔍 Processing UUID ${index + 1}:`, uuid);
-    
-    try {
-      // Find element by topaz-uuid attribute
-      const element = document.querySelector(`[topaz-uuid="${uuid}"]`);
-      
-      if (element && !processedElements.has(element)) {
-        processedElements.add(element);
+
+/**
+ * Finds the most specific, visible element containing the search text.
+ * @param {string} searchText
+ * @returns {HTMLElement | null}
+ */
+function findAnchorElement(searchText) {
+    const normalizedText = searchText.toLowerCase();
+    let bestCandidate = null;
+    const allElements = document.querySelectorAll('body *');
+
+    for (const el of allElements) {
+        if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
+        if (!el.innerText || !el.innerText.toLowerCase().includes(normalizedText)) continue;
         
-        console.log('✅ Found element to hide:', element.tagName, element.className, `UUID: ${uuid}`);
-        
-        // Add topaz-hidden class for identification
-        element.classList.add('topaz-hidden');
-        
-        element.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-        element.style.opacity = '0';
-        element.style.transform = 'scale(0.98)';
-        
-        setTimeout(() => {
-          element.style.display = 'none';
-        }, 300);
-        
-        hiddenCount++;
-      } else if (!element) {
-        console.log('❌ No element found for UUID:', uuid);
-      } else {
-        console.log('⚠️ Element already processed for UUID:', uuid);
-      }
-      
-    } catch (error) {
-      console.error('💥 Error processing UUID:', uuid, error);
+        let isDeepest = true;
+        for (const child of el.children) {
+            if (child.innerText && child.innerText.toLowerCase().includes(normalizedText)) {
+                isDeepest = false;
+                break;
+            }
+        }
+
+        if (isDeepest) {
+            bestCandidate = el;
+            break; 
+        }
     }
-  });
-  console.log(`✅ Hiding complete: ${hiddenCount} elements hidden using ${uuidList.length} UUIDs`);
-  return hiddenCount;
+    return bestCandidate;
+}
+
+/**
+ * Generates a deep, recursive signature of an element's structure.
+ * @param {HTMLElement} el The element to analyze.
+ * @returns {string} A detailed structural signature.
+ */
+function generateDeepSignature(el) {
+    if (!el) return "";
+    const signatureParts = [el.tagName];
+    const maxDepth = 3; // How many levels deep to look.
+
+    function traverse(node, depth, counts) {
+        if (depth > maxDepth) return;
+
+        for (const child of node.children) {
+            const key = `d${depth}_${child.tagName}`;
+            counts[key] = (counts[key] || 0) + 1;
+            traverse(child, depth + 1, counts);
+        }
+    }
+    
+    const counts = {};
+    traverse(el, 1, counts);
+
+    // Sort keys for a consistent signature string.
+    const sortedKeys = Object.keys(counts).sort();
+    const structure = sortedKeys.map(key => `${key}:${counts[key]}`).join(',');
+    
+    signatureParts.push(structure);
+    return signatureParts.join('|');
+}
+
+/**
+ * Ascends the DOM and finds the ancestor with the highest "confidence score".
+ * @param {HTMLElement} anchorElement The element to start from.
+ * @returns {HTMLElement | null} The highest-scoring "card" element.
+ */
+function findCardAncestor(anchorElement) {
+    let currentNode = anchorElement;
+    let bestCandidate = null;
+    let highestScore = 0;
+
+    const maxDepth = 100; // Max levels to ascend.
+    const minSiblings = 2; // Must have at least this many siblings to be considered a list.
+    
+    for (let i = 0; i < maxDepth && currentNode && currentNode.parentElement; i++) {
+        currentNode = currentNode.parentElement;
+        if (currentNode.tagName === 'BODY') break;
+
+        const parent = currentNode.parentElement;
+        if (!parent) continue;
+
+        const siblings = Array.from(parent.children).filter(c => c !== currentNode);
+        if (siblings.length < minSiblings) continue;
+
+        // Use the new, robust signature generation.
+        const ourSignature = generateDeepSignature(currentNode);
+
+        let matchCount = 0;
+        for (const sibling of siblings) {
+            if (generateDeepSignature(sibling) === ourSignature) {
+                matchCount++;
+            }
+        }
+        
+        const matchPercentage = matchCount / siblings.length;
+        // Don't even consider layers with less than 50% structural similarity.
+        if (matchCount < 4) continue;
+
+        // Calculate a confidence score.
+        const siblingCountFactor = Math.min(siblings.length, 10) / 10; // Normalize sibling count (caps at 10)
+        const confidenceScore = (matchPercentage * 0.7) + (siblingCountFactor * 0.3); // Weighted score
+
+        // If this level has a higher confidence score, it's our new best candidate.
+        if (confidenceScore > highestScore) {
+            highestScore = confidenceScore;
+            bestCandidate = currentNode;
+        }
+    }
+
+    console.log(`Highest confidence score found: ${highestScore.toFixed(2)}`);
+    return bestCandidate;
+}
+
+
+function hideContentByText(textArray) {
+    console.log(`🔍 Starting "Structural-Analysis" algorithm for ${textArray.length} text strings:`, textArray);
+    
+    // Show confirmation dialog before proceeding
+    const userConfirmed = confirm(`Topaz found ${textArray.length} startup/tech content items to hide. Do you want to proceed with hiding them?`);
+    if (!userConfirmed) {
+        console.log('❌ User cancelled content hiding');
+        return 0;
+    }
+    
+    let hiddenCount = 0;
+    const processedElements = new Set();
+
+    textArray.forEach((searchText, index) => {
+        console.log(`🔍 Processing text ${index + 1}/${textArray.length}: "${searchText}"`);
+        
+        try {
+            // Step 1: Find anchor element containing the text
+            const anchorElement = findAnchorElement(searchText);
+            if (!anchorElement) {
+                console.warn(`❌ Could not find anchor element for text: "${searchText}"`);
+                return;
+            }
+            console.log("✅ Found anchor element:", anchorElement);
+
+            // Step 2: Find the best card ancestor using confidence scoring
+            const cardElement = findCardAncestor(anchorElement);
+            if (!cardElement) {
+                console.warn(`❌ Could not identify a logical parent 'card' for text: "${searchText}"`);
+                return;
+            }
+            console.log(`✅ Identified parent 'card' with highest confidence score:`, cardElement);
+
+            // Step 3: Check if we've already processed this element
+            if (processedElements.has(cardElement)) {
+                console.log(`⚠️ Element already processed, skipping: "${searchText}"`);
+                return;
+            }
+            processedElements.add(cardElement);
+
+            // Step 4: Animate then DELETE the card from DOM
+            cardElement.style.transition = 'opacity 0.3s ease-out, transform 0.3s ease-out';
+            cardElement.style.opacity = '0';
+            cardElement.style.transform = 'scale(0.95)';
+            
+            setTimeout(() => { 
+                // PERMANENTLY DELETE the element from the DOM
+                if (cardElement.parentNode) {
+                    cardElement.parentNode.removeChild(cardElement);
+                } else {
+                    cardElement.remove(); // Fallback method
+                }
+                console.log(`🗑️ Element permanently deleted from DOM for text: "${searchText}"`);
+            }, 300);
+
+            hiddenCount++;
+            console.log(`✅ Successfully hidden element for text: "${searchText}"`);
+
+        } catch (error) {
+            console.error(`💥 Error processing text "${searchText}":`, error);
+        }
+    });
+
+    console.log(`✅ Hiding complete: ${hiddenCount} elements hidden from ${textArray.length} text strings`);
+    return hiddenCount;
 }
 
 let isInitialized = false;
@@ -119,18 +270,18 @@ function setupMessageListener() {
     
     switch (message.type) {
       
-      case 'EXTRACT_DOM_ELEMENTS':
-        console.log('🎹 DOM extraction triggered from background');
-        extractAndSendDOM();
-        sendResponse({ success: true, message: 'DOM extraction handled' });
+      case 'EXTRACT_TEXT':
+        console.log('🎹 Text extraction triggered from background');
+        extractAndSendPageText();
+        sendResponse({ success: true, message: 'Text extraction handled' });
         break;
         
-      case 'HIDE_ELEMENTS_BY_SELECTORS':
-        console.log('🗑️ Hiding elements with selectors:', message.selectors);
-        const hiddenCount = hideElementsBySelectors(message.selectors);
+      case 'HIDE_CONTENT_BY_TEXT':
+        console.log('🗑️ Hiding content with text chunks:', message.textChunks);
+        const hiddenCount = hideContentByText(message.textChunks);
         sendResponse({ 
           success: true, 
-          message: 'Elements hidden using selectors',
+          message: 'Content hidden using text chunks',
           hiddenCount: hiddenCount
         });
         break;
