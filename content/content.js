@@ -1,8 +1,40 @@
 console.log('🚀 Topaz content script loaded on:', window.location.href);
+var currTopazUUID = 1;
+
+// Assign unique UUIDs to all DOM elements
+function assignTopazUUIDs() {
+  console.log('🏷️ Starting UUID assignment...');
+  
+  const allElements = document.body.querySelectorAll('*');
+  let newUUIDs = 0;
+  let existingUUIDs = 0;
+  
+  allElements.forEach(element => {
+    // Only assign UUID if element doesn't already have one
+    if (!element.hasAttribute('topaz-uuid')) {
+      element.setAttribute('topaz-uuid', currTopazUUID.toString());
+      currTopazUUID++;
+      newUUIDs++;
+    } else {
+      existingUUIDs++;
+      // Update currTopazUUID to be higher than existing UUIDs to avoid conflicts
+      const existingUUID = parseInt(element.getAttribute('topaz-uuid'));
+      if (existingUUID >= currTopazUUID) {
+        currTopazUUID = existingUUID + 1;
+      }
+    }
+  });
+  
+  console.log(`🏷️ UUID assignment complete: ${newUUIDs} new UUIDs assigned, ${existingUUIDs} existing UUIDs found`);
+  console.log(`🏷️ Next available UUID: ${currTopazUUID}`);
+}
 
 function extractAndSendDOM() {
+  // First assign UUIDs to all elements
+  assignTopazUUIDs();
+  
   const rawHTML = document.body.outerHTML;
-  console.log('🔍 Raw HTML extracted, length:', rawHTML.length);
+  console.log(rawHTML);
   sendMessageToBackground({
     type: 'ANALYZE_DOM_ELEMENTS',
     rawHTML: rawHTML,
@@ -11,49 +43,47 @@ function extractAndSendDOM() {
   });
 }
 
-function hideElementsBySelectors(selectors) {
+function hideElementsBySelectors(uuidList) {
   let hiddenCount = 0;
   const processedElements = new Set();
   
-  console.log('🔍 Hiding elements with selectors:', selectors);
+  console.log('🔍 Hiding elements with UUIDs:', uuidList);
   
-  selectors.forEach((selector, index) => {
-    console.log(`🔍 Processing selector ${index + 1}:`, selector);
+  uuidList.forEach((uuid, index) => {
+    console.log(`🔍 Processing UUID ${index + 1}:`, uuid);
     
     try {
-      // Find all elements matching this selector
-      const elements = document.querySelectorAll(selector);
+      // Find element by topaz-uuid attribute
+      const element = document.querySelector(`[topaz-uuid="${uuid}"]`);
       
-      elements.forEach(element => {
-        if (!processedElements.has(element)) {
-          processedElements.add(element);
-          
-          console.log('✅ Found element to hide:', element.tagName, element.className);
-          
-          element.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-          element.style.opacity = '0';
-          element.style.transform = 'scale(0.98)';
-          
-          setTimeout(() => {
-            element.style.display = 'none';
-          }, 300);
-          
-          hiddenCount++;
-        } else {
-          console.log('⚠️ Element already processed');
-        }
-      });
-      
-      if (elements.length === 0) {
-        console.log('❌ No elements found for selector:', selector);
+      if (element && !processedElements.has(element)) {
+        processedElements.add(element);
+        
+        console.log('✅ Found element to hide:', element.tagName, element.className, `UUID: ${uuid}`);
+        
+        // Add topaz-hidden class for identification
+        element.classList.add('topaz-hidden');
+        
+        element.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        element.style.opacity = '0';
+        element.style.transform = 'scale(0.98)';
+        
+        setTimeout(() => {
+          element.style.display = 'none';
+        }, 300);
+        
+        hiddenCount++;
+      } else if (!element) {
+        console.log('❌ No element found for UUID:', uuid);
+      } else {
+        console.log('⚠️ Element already processed for UUID:', uuid);
       }
       
     } catch (error) {
-      console.error('💥 Invalid selector:', selector, error);
+      console.error('💥 Error processing UUID:', uuid, error);
     }
   });
-  
-  console.log(`✅ Hiding complete: ${hiddenCount} elements hidden using ${selectors.length} selectors`);
+  console.log(`✅ Hiding complete: ${hiddenCount} elements hidden using ${uuidList.length} UUIDs`);
   return hiddenCount;
 }
 

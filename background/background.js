@@ -1,15 +1,15 @@
 
 const API = {
-  baseUrl: 'https://topaz-backend-611481283314.us-west1.run.app/', // Change this to your API base URL
+  baseUrl: 'https://topaz-backend-611481283314.us-west1.run.app', // Change this to your API base URL
   async fetchTags(content) {
-    const url = `${this.baseUrl}/fetch_tags`;
+    const url = `${this.baseUrl}/fetch_tag`;
     try {
       const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ html_text: content })
+        body: JSON.stringify({ dom: content })
       });
       
       if (!response.ok) {
