@@ -1,14 +1,52 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-<head>
-    <meta charset="utf-8">
-    <title>Topaz</title>
-    <link rel="stylesheet" href="popup.css">
-</head>
-<body>
-    <div class="container">
-        <h1>Topaz</h1>
-    </div>
-    <script src="popup.js"></script>
-</body>
+    <head>
+        <meta charset="utf-8" />
+        <title>Topaz</title>
+        <link rel="stylesheet" href="popup.css" />
+    </head>
+    <body>
+        <div class="container">
+            <!-- Main toggle button -->
+            <div class="toggle-section">
+                <button id="enableToggle" class="toggle-button enabled">
+                    <div class="button-content">
+                        <img src="" alt="Topaz Logo" class="logo" />
+                        <div class="button-text">
+                            <span class="title">topaz</span>
+                            <span id="toggleStatus" class="status"
+                                >enabled</span
+                            >
+                        </div>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Stats section -->
+            <div class="stats-section">
+                <div class="stats-header">
+                    <h3>Activity</h3>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-number" id="blockedCount">0</div>
+                        <div class="stat-label">Blocked on this Site</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="totalBlocked">0</div>
+                        <div class="stat-label">Total Blocked</div>
+                    </div>
+                </div>
+                <div class="last-activity">
+                    <span id="lastActivity">No activity yet</span>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="footer">
+                <div class="version">v1.0.0</div>
+            </div>
+        </div>
+        <script src="popup.js"></script>
+    </body>
 </html>
