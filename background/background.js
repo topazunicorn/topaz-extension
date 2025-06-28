@@ -2,24 +2,56 @@ const API = {
   baseUrl: 'http://localhost:8000', // Change this to your API base URL
   async fetchDistractingChunks(text, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
+    
+    // DEBUG: Log request data
+    console.log('🔤 API REQUEST - fetchDistractingChunks:', {
+      url: url,
+      currentUrl: currentUrl,
+      textLength: text.length,
+      textPreview: text.substring(0, 200) + '...',
+      fullText: text // Log full text for debugging
+    });
+    
     try {
+      const requestBody = { html_text: text, currentUrl: currentUrl};
+      console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
+      
       const response = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ html_text: text, currentUrl: currentUrl})
+        body: JSON.stringify(requestBody)
       });
       
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
       const data = await response.json();
-      console.log('✅ Distracting chunks fetched successfully:', data);
+      
+      // DEBUG: Log response data
+      console.log('✅ API RESPONSE - Distracting chunks fetched successfully:', {
+        chunksCount: data.chunks ? data.chunks.length : 0,
+        chunks: data.chunks,
+        fullResponse: data
+      });
+      
+      // Log each chunk individually
+      if (data.chunks && data.chunks.length > 0) {
+        console.log('📋 Individual chunks:');
+        data.chunks.forEach((chunk, index) => {
+          console.log(`  Chunk ${index + 1}: "${chunk}"`);
+        });
+      }
+      
       return { success: true, data };
       
     } catch (error) {
       console.error('💥 Chunk fetching failed:', error);
+      console.error('💥 Error details:', {
+        message: error.message,
+        stack: error.stack
+      });
       return { success: false, error: error.message };
     }
   }
@@ -227,16 +259,39 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // Function to process page text and handle content hiding
 async function analyzePageText(text, url, tabId) {
+  console.log('🔍 ANALYZE PAGE TEXT - Starting analysis:', {
+    tabId: tabId,
+    url: url,
+    textLength: text.length,
+    textSample: text.substring(0, 500) + '...'
+  });
+  
   const result = await API.fetchDistractingChunks(text, url);
+  
+  console.log('📊 ANALYZE PAGE TEXT - API Result:', {
+    success: result.success,
+    hasData: !!result.data,
+    hasChunks: !!(result.data && result.data.chunks),
+    chunksCount: result.data && result.data.chunks ? result.data.chunks.length : 0,
+    error: result.error
+  });
+  
   if (result.success && result.data && result.data.chunks) {
+    console.log('📨 Sending chunks to content script for hiding:', {
+      tabId: tabId,
+      chunksCount: result.data.chunks.length,
+      chunks: result.data.chunks
+    });
+    
     chrome.tabs.sendMessage(tabId, {
       type: 'HIDE_CONTENT_BY_TEXT',
       textChunks: result.data.chunks
     }, (response) => {
       if (chrome.runtime.lastError) {
-        console.log('💭 Could not send hide instructions to tab:', tabId);
+        console.log('💭 Could not send hide instructions to tab:', tabId, chrome.runtime.lastError);
       } else {
         console.log('✅ Content hide instructions sent successfully:', response);
+        console.log('🎯 Hidden count from content script:', response?.hiddenCount);
       }
     });
   } else if (result.success) {
@@ -255,6 +310,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'ANALYZE_TEXT':
       console.log('🔍 Raw text received for analysis from tab:', sender.tab?.id);
       console.log('📊 Text length received:', message.text?.length, 'characters');
+      console.log('🌐 Current URL:', message.currentUrl);
+      console.log('⏰ Timestamp:', new Date(message.timestamp).toLocaleTimeString());
+      console.log('📝 First 500 chars of text:', message.text?.substring(0, 500) + '...');
       
       // Call the analysis function with page text
       analyzePageText(
@@ -278,7 +336,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       sendResponse({ success: true, message: 'Starting observer' });
       break;
-// Removed: DELTA_TEXT handler no longer needed since content.js only sends ANALYZE_TEXT
       
     default:
       sendResponse({ error: 'Unknown message type' });
