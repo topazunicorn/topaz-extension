@@ -1,4 +1,3 @@
-
 const API = {
   baseUrl: 'http://localhost:8000', // Change this to your API base URL
   async fetchDistractingChunks(text, currentUrl) {
@@ -26,37 +25,174 @@ const API = {
   }
 };  
 
-// Function to trigger text extraction on a tab (only when fully loaded)
-function triggerTextExtraction(tabId) {
-  // Add a delay to ensure page is fully loaded and rendered
-  setTimeout(() => {
+// Track tab URLs to detect navigation
+const tabUrls = new Map();
+
+// Allowed websites for content filtering
+const ALLOWED_WEBSITES = [
+  'youtube.com',
+  'twitter.com', 
+  'x.com', // Twitter's new domain
+  'reddit.com',
+  'linkedin.com',
+  'tiktok.com',
+  'instagram.com',
+  'threads.net',
+  'facebook.com'
+];
+
+// Check if URL is from an allowed website
+function isAllowedWebsite(url) {
+  if (!url) return false;
+  
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    // Remove 'www.' prefix if present
+    const cleanHostname = hostname.replace(/^www\./, '');
+    
+    return ALLOWED_WEBSITES.some(allowedSite => {
+      // Check if hostname matches exactly or is a subdomain
+      return cleanHostname === allowedSite || cleanHostname.endsWith('.' + allowedSite);
+    });
+  } catch (error) {
+    console.error('💥 Error parsing URL:', url, error);
+    return false;
+  }
+}
+
+// Function to trigger initial extraction with retry logic
+function triggerInitialExtractionWithRetry(tabId, maxRetries = 9999, delay = 10) {
+  let attempts = 0;
+  
+  function attemptExtraction() {
+    attempts++;
+    console.log(`🔄 Attempt ${attempts}/${maxRetries} to trigger initial extraction on tab ${tabId}`);
+    
+    // First check if the tab still exists and is in a good state
+    chrome.tabs.get(tabId, (tab) => {
+      if (chrome.runtime.lastError) {
+        console.log(`❌ Tab ${tabId} no longer exists or accessible`);
+        return;
+      }
+      
+      // Check if tab is fully loaded
+      if (tab.status !== 'complete') {
+        console.log(`⏳ Tab ${tabId} status: ${tab.status}, waiting...`);
+        if (attempts < maxRetries) {
+          setTimeout(attemptExtraction, delay);
+        } else {
+          console.log(`⚠️ Max retries reached for tab ${tabId}, giving up`);
+        }
+        return;
+      }
+      
+      // Check if website is allowed
+      if (!isAllowedWebsite(tab.url)) {
+        console.log(`🚫 Tab ${tabId} is not on an allowed website: ${tab.url}`);
+        return;
+      }
+      
+      // Tab is complete and on allowed website, now try to send initial extraction message
+      chrome.tabs.sendMessage(tabId, {
+        type: 'INITIAL_EXTRACTION'
+      }, (response) => {
+        if (chrome.runtime.lastError) {
+          console.log(`💭 Content script not ready on tab ${tabId}, attempt ${attempts}/${maxRetries}`);
+          
+          // If content script isn't ready yet, retry
+          if (attempts < maxRetries) {
+            setTimeout(attemptExtraction, delay);
+          } else {
+            console.log(`⚠️ Max retries reached for tab ${tabId}, content script never became ready`);
+          }
+        } else {
+          console.log(`✅ Initial extraction triggered successfully on tab ${tabId} after ${attempts} attempts`);
+        }
+      });
+    });
+  }
+  
+  // Start the first attempt
+  attemptExtraction();
+}
+
+// Function to start observing with retry logic
+function startObservingWithRetry(tabId, maxRetries = 3, delay = 100) {
+  let attempts = 0;
+  
+  function attemptStartObserving() {
+    attempts++;
+    console.log(`🔄 Attempt ${attempts}/${maxRetries} to start observing on tab ${tabId}`);
+    
     chrome.tabs.sendMessage(tabId, {
-      type: 'EXTRACT_TEXT'
+      type: 'START_OBSERVING'
     }, (response) => {
       if (chrome.runtime.lastError) {
-        console.log("💭 Content script not ready on tab:", tabId);
+        console.log(`💭 Could not start observing on tab ${tabId}, attempt ${attempts}/${maxRetries}`);
+        
+        if (attempts < maxRetries) {
+          setTimeout(attemptStartObserving, delay);
+        } else {
+          console.log(`⚠️ Max retries reached for starting observing on tab ${tabId}`);
+        }
       } else {
-        console.log("✅ Text extraction triggered on tab:", tabId);
+        console.log(`✅ Started observing successfully on tab ${tabId}`);
       }
     });
-  }, 2000); // Wait 2 seconds after page complete status
+  }
+  
+  attemptStartObserving();
+}
+
+// Function to reset state on tab
+function resetTabState(tabId) {
+  chrome.tabs.sendMessage(tabId, {
+    type: 'RESET_STATE'
+  }, (response) => {
+    if (chrome.runtime.lastError) {
+      console.log(`💭 Could not reset state on tab ${tabId} (tab may be closing)`);
+    } else {
+      console.log(`✅ State reset successfully on tab ${tabId}`);
+    }
+  });
 }
 
 // Listen for new tabs being created
 chrome.tabs.onCreated.addListener((tab) => {
   console.log("🆕 New tab created:", tab.id);
-  // Wait a moment for the page to start loading, then send message
-  setTimeout(() => {
-    if (tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
-      triggerTextExtraction(tab.id);
+  if (tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
+    if (isAllowedWebsite(tab.url)) {
+      tabUrls.set(tab.id, tab.url);
+      triggerInitialExtractionWithRetry(tab.id);
+    } else {
+      console.log(`🚫 New tab ${tab.id} is not on an allowed website: ${tab.url}`);
     }
-  }, 1000);
+  }
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status === 'complete' && tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
     console.log("🔄 Tab updated and loaded:", tabId, tab.url);
-    triggerTextExtraction(tabId);
+    
+    if (!isAllowedWebsite(tab.url)) {
+      console.log(`🚫 Tab ${tabId} updated but not on an allowed website: ${tab.url}`);
+      return;
+    }
+    
+    // Check if URL changed (navigation)
+    const previousUrl = tabUrls.get(tabId);
+    if (previousUrl && previousUrl !== tab.url) {
+      console.log("🌐 URL changed, resetting state and triggering initial extraction");
+      resetTabState(tabId);
+      setTimeout(() => {
+        triggerInitialExtractionWithRetry(tabId);
+      }, 100);
+    } else {
+      // Same URL or first time seeing this tab
+      triggerInitialExtractionWithRetry(tabId);
+    }
+    
+    tabUrls.set(tabId, tab.url);
   }
 });
 
@@ -67,12 +203,27 @@ chrome.tabs.onActivated.addListener((activeInfo) => {
   // Get tab details and check if fully loaded before extracting
   chrome.tabs.get(activeInfo.tabId, (tab) => {
     if (tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://')) && tab.status === 'complete') {
-      triggerTextExtraction(activeInfo.tabId);
+      if (!isAllowedWebsite(tab.url)) {
+        console.log(`🚫 Activated tab ${activeInfo.tabId} is not on an allowed website: ${tab.url}`);
+        return;
+      }
+      
+      // Only trigger if we haven't seen this URL before
+      const previousUrl = tabUrls.get(activeInfo.tabId);
+      if (!previousUrl || previousUrl !== tab.url) {
+        triggerInitialExtractionWithRetry(activeInfo.tabId);
+        tabUrls.set(activeInfo.tabId, tab.url);
+      }
     }
   });
 });
 
-
+// Listen for tab removal to clean up
+chrome.tabs.onRemoved.addListener((tabId) => {
+  console.log("🗑️ Tab removed:", tabId);
+  tabUrls.delete(tabId);
+  // No need to send reset message since tab is being removed
+});
 
 // Function to process page text and handle content hiding
 async function analyzePageText(text, url, tabId) {
@@ -118,6 +269,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         textLength: message.text?.length 
       });
       break;
+      
+    case 'EXTRACTION_COMPLETE':
+      console.log('✅ Initial extraction complete on tab:', sender.tab?.id);
+      // Start observing after initial extraction is done
+      if (sender.tab?.id) {
+        startObservingWithRetry(sender.tab.id);
+      }
+      sendResponse({ success: true, message: 'Starting observer' });
+      break;
+// Removed: DELTA_TEXT handler no longer needed since content.js only sends ANALYZE_TEXT
       
     default:
       sendResponse({ error: 'Unknown message type' });
