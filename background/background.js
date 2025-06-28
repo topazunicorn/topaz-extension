@@ -99,12 +99,26 @@ const API = {
   baseUrl: "http://localhost:8000", // Change this to your API base URL
   async fetchDistractingChunks(text, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
+    
+    // DEBUG: Log request data
+    console.log('🔤 API REQUEST - fetchDistractingChunks:', {
+      url: url,
+      currentUrl: currentUrl,
+      textLength: text.length,
+      textPreview: text.substring(0, 200) + '...',
+      fullText: text // Log full text for debugging
+    });
+    
     try {
+      const requestBody = { html_text: text, currentUrl: currentUrl};
+      console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
+      
       const response = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
+
         body: JSON.stringify({ html_text: text, currentUrl: currentUrl }),
       });
 
@@ -112,23 +126,15 @@ const API = {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
       const data = await response.json();
-      console.log("✅ Distracting chunks fetched successfully:", data);
+
       return { success: true, data };
     } catch (error) {
-      console.error("💥 Chunk fetching failed:", error);
-      console.log("🧪 Using fallback test data for development");
-
-      // Fallback test data for when API server is not available
-      const testChunks = [
-        "Shorts",
-        "Trending",
-        "Recommended for you",
-        "Suggested",
-      ];
-      return {
-        success: true,
-        data: { chunks: testChunks },
-      };
+      console.error('💥 Chunk fetching failed:', error);
+      console.error('💥 Error details:', {
+        message: error.message,
+        stack: error.stack
+      });
+      return { success: false, error: error.message };
     }
   },
 };
@@ -395,7 +401,24 @@ async function analyzePageText(text, url, tabId) {
     return;
   }
 
+
+  console.log('🔍 ANALYZE PAGE TEXT - Starting analysis:', {
+    tabId: tabId,
+    url: url,
+    textLength: text.length,
+    textSample: text.substring(0, 500) + '...'
+  });
+
   const result = await API.fetchDistractingChunks(text, url);
+  
+  console.log('📊 ANALYZE PAGE TEXT - API Result:', {
+    success: result.success,
+    hasData: !!result.data,
+    hasChunks: !!(result.data && result.data.chunks),
+    chunksCount: result.data && result.data.chunks ? result.data.chunks.length : 0,
+    error: result.error
+  });
+  
   if (result.success && result.data && result.data.chunks) {
     chrome.tabs.sendMessage(
       tabId,
@@ -419,6 +442,7 @@ async function analyzePageText(text, url, tabId) {
         }
       },
     );
+
   } else if (result.success) {
     console.log("ℹ️ No distracting content to hide from this page");
   } else {
@@ -435,15 +459,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   );
 
   switch (message.type) {
-    case "ANALYZE_TEXT":
-      console.log(
-        "🔍 Raw text received for analysis from tab:",
-        sender.tab?.id,
-      );
-      console.log(
-        "📊 Text length received:",
-        message.text?.length,
-        "characters",
+    case 'ANALYZE_TEXT':
+      console.log('🔍 Raw text received for analysis from tab:', sender.tab?.id);
+      console.log('📊 Text length received:', message.text?.length, 'characters');
+      console.log('🌐 Current URL:', message.currentUrl);
+      console.log('⏰ Timestamp:', new Date(message.timestamp).toLocaleTimeString());
+      console.log('📝 First 500 chars of text:', message.text?.substring(0, 500) + '...');
+      
+      // Call the analysis function with page text
+      analyzePageText(
+        message.text, 
+        message.currentUrl, 
+        sender.tab?.id
       );
 
       // Call the analysis function with page text
@@ -517,7 +544,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         });
       return true; // Keep message channel open for async response
       break;
-
     default:
       sendResponse({ error: "Unknown message type" });
   }
