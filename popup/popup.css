@@ -1,22 +1,270 @@
-body {
-    width: 300px;
-    height: 400px;
+* {
     margin: 0;
-    padding: 20px;
-    font-family: Arial, sans-serif;
-    background-color: #f5f5f5;
+    padding: 0;
+    box-sizing: border-box;
 }
 
-h1 {
-    color: #333;
-    text-align: center;
-    margin-bottom: 20px;
-    font-size: 24px;
+body {
+    width: 320px;
+    height: 450px;
+    margin: 0;
+    padding: 0;
+    font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #100f0f;
+    color: white;
+    overflow: hidden;
 }
 
 .container {
-    background-color: white;
-    border-radius: 8px;
+    height: 100%;
     padding: 20px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-} 
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* Toggle Section */
+.toggle-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 30px 0;
+}
+
+.toggle-button {
+    background-color: #2a2a2a;
+    border: 3px solid rgba(255, 152, 35, 0.3);
+    border-radius: 20px;
+    padding: 30px 40px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    min-width: 220px;
+    outline: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.button-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.toggle-button .logo {
+    width: 40px;
+    height: 47px;
+    transition: filter 0.3s ease;
+    flex-shrink: 0;
+}
+
+.button-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+}
+
+.title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.5px;
+}
+
+.status {
+    font-size: 12px;
+    font-weight: 500;
+    opacity: 0.8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.toggle-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.toggle-button:active {
+    transform: translateY(0);
+}
+
+.toggle-button.enabled {
+    background-color: #ff9823;
+    border-color: #ff9823;
+    color: white;
+}
+
+.toggle-button.enabled .logo {
+    /* Dark logo when enabled - invert to make it dark */
+    filter: brightness(0) saturate(100%) invert(0%) sepia(0%) saturate(0%)
+        hue-rotate(0deg) brightness(20%) contrast(100%);
+}
+
+.toggle-button.enabled:hover {
+    background-color: #e5851f;
+    border-color: #e5851f;
+}
+
+.toggle-button.disabled {
+    background-color: #2a2a2a;
+    border-color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.toggle-button.disabled .logo {
+    /* Orange logo when disabled */
+    filter: brightness(0) saturate(100%) invert(70%) sepia(85%) saturate(2613%)
+        hue-rotate(11deg) brightness(104%) contrast(101%);
+}
+
+.toggle-button.disabled:hover {
+    background-color: #3a3a3a;
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Stats Section */
+.stats-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.stats-header h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.stat-item {
+    background: rgba(255, 152, 35, 0.1);
+    border: 1px solid rgba(255, 152, 35, 0.2);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    transition:
+        background-color 0.3s ease,
+        border-color 0.3s ease;
+}
+
+.stat-item:hover {
+    background: rgba(255, 152, 35, 0.15);
+    border-color: rgba(255, 152, 35, 0.4);
+}
+
+.stat-number {
+    font-size: 24px;
+    font-weight: 700;
+    color: #ff9823;
+    line-height: 1;
+    margin-bottom: 4px;
+}
+
+.stat-label {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    font-weight: 500;
+}
+
+.last-activity {
+    text-align: center;
+    padding: 12px;
+    background: rgba(42, 42, 42, 0.5);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#lastActivity {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    font-style: italic;
+}
+
+/* Footer */
+.footer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.version {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.4);
+    font-weight: 500;
+}
+
+/* Animations */
+.stat-number {
+    transition:
+        color 0.3s ease,
+        transform 0.2s ease;
+}
+
+.stat-item:hover .stat-number {
+    transform: scale(1.05);
+}
+
+/* Loading state for stats */
+.loading {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.loading .stat-number::after {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid transparent;
+    border-top: 2px solid #ff9823;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-left: 8px;
+}
+
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* Responsive adjustments */
+@media (max-height: 400px) {
+    .container {
+        gap: 15px;
+        padding: 15px;
+    }
+
+    .toggle-section {
+        padding: 15px 0;
+    }
+
+    .stats-grid {
+        gap: 12px;
+    }
+
+    .stat-item {
+        padding: 12px;
+    }
+}

@@ -1,5 +1,102 @@
+// Statistics tracking
+let extensionEnabled = true;
+let siteStats = {}; // Track stats per site hostname
+let globalStats = {
+  totalBlocked: 0,
+  lastActivity: null,
+};
+
+// Initialize stats from storage
+async function initializeStats() {
+  try {
+    const result = await chrome.storage.local.get([
+      "topazSiteStats",
+      "topazGlobalStats",
+      "extensionEnabled",
+    ]);
+
+    if (result.extensionEnabled !== undefined) {
+      extensionEnabled = result.extensionEnabled;
+    }
+
+    if (result.topazSiteStats) {
+      siteStats = result.topazSiteStats;
+    }
+
+    if (result.topazGlobalStats) {
+      globalStats = { ...globalStats, ...result.topazGlobalStats };
+    }
+
+    console.log("📊 Site stats initialized:", siteStats);
+    console.log("📊 Global stats initialized:", globalStats);
+    console.log("🔧 Extension enabled:", extensionEnabled);
+  } catch (error) {
+    console.error("💥 Error initializing stats:", error);
+  }
+}
+
+// Save stats to storage
+async function saveStats() {
+  try {
+    await chrome.storage.local.set({
+      topazSiteStats: siteStats,
+      topazGlobalStats: globalStats,
+    });
+    console.log("💾 Stats saved");
+  } catch (error) {
+    console.error("💥 Error saving stats:", error);
+  }
+}
+
+// Update stats when content is blocked
+async function updateBlockedStats(blockedCount = 1, url = null) {
+  // Extract hostname from URL
+  let hostname = "unknown";
+  if (url) {
+    try {
+      hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    } catch (error) {
+      console.error("💥 Error parsing URL for stats:", url, error);
+    }
+  }
+
+  // Initialize site stats if needed
+  if (!siteStats[hostname]) {
+    siteStats[hostname] = {
+      blockedOnSite: 0,
+      lastActivity: null,
+    };
+  }
+
+  // Update site and global stats
+  siteStats[hostname].blockedOnSite += blockedCount;
+  siteStats[hostname].lastActivity = new Date().toISOString();
+  globalStats.totalBlocked += blockedCount;
+  globalStats.lastActivity = new Date().toISOString();
+
+  await saveStats();
+
+  // Notify popup of stats update
+  try {
+    await chrome.runtime.sendMessage({
+      type: "CONTENT_BLOCKED",
+      hostname: hostname,
+      siteStats: siteStats[hostname],
+      globalStats: globalStats,
+    });
+  } catch (error) {
+    // Popup might not be open, that's okay
+    console.log("📱 Popup not available for stats update");
+  }
+
+  console.log("📈 Stats updated for", hostname, ":", siteStats[hostname]);
+}
+
+// Initialize stats when background script starts
+initializeStats();
+
 const API = {
-  baseUrl: 'http://localhost:8000', // Change this to your API base URL
+  baseUrl: "http://localhost:8000", // Change this to your API base URL
   async fetchDistractingChunks(text, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
     
@@ -17,35 +114,20 @@ const API = {
       console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
       
       const response = await fetch(url, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json'
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify(requestBody)
+
+        body: JSON.stringify({ html_text: text, currentUrl: currentUrl }),
       });
-      
+
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
       const data = await response.json();
-      
-      // DEBUG: Log response data
-      console.log('✅ API RESPONSE - Distracting chunks fetched successfully:', {
-        chunksCount: data.chunks ? data.chunks.length : 0,
-        chunks: data.chunks,
-        fullResponse: data
-      });
-      
-      // Log each chunk individually
-      if (data.chunks && data.chunks.length > 0) {
-        console.log('📋 Individual chunks:');
-        data.chunks.forEach((chunk, index) => {
-          console.log(`  Chunk ${index + 1}: "${chunk}"`);
-        });
-      }
-      
+
       return { success: true, data };
-      
     } catch (error) {
       console.error('💥 Chunk fetching failed:', error);
       console.error('💥 Error details:', {
@@ -54,61 +136,70 @@ const API = {
       });
       return { success: false, error: error.message };
     }
-  }
-};  
+  },
+};
 
 // Track tab URLs to detect navigation
 const tabUrls = new Map();
 
 // Allowed websites for content filtering
 const ALLOWED_WEBSITES = [
-  'youtube.com',
-  'twitter.com', 
-  'x.com', // Twitter's new domain
-  'reddit.com',
-  'linkedin.com',
-  'tiktok.com',
-  'instagram.com',
-  'threads.net',
-  'facebook.com'
+  "youtube.com",
+  "twitter.com",
+  "x.com", // Twitter's new domain
+  "reddit.com",
+  "linkedin.com",
+  "tiktok.com",
+  "instagram.com",
+  "threads.net",
+  "facebook.com",
 ];
 
 // Check if URL is from an allowed website
 function isAllowedWebsite(url) {
   if (!url) return false;
-  
+
   try {
     const hostname = new URL(url).hostname.toLowerCase();
     // Remove 'www.' prefix if present
-    const cleanHostname = hostname.replace(/^www\./, '');
-    
-    return ALLOWED_WEBSITES.some(allowedSite => {
+    const cleanHostname = hostname.replace(/^www\./, "");
+
+    return ALLOWED_WEBSITES.some((allowedSite) => {
       // Check if hostname matches exactly or is a subdomain
-      return cleanHostname === allowedSite || cleanHostname.endsWith('.' + allowedSite);
+      return (
+        cleanHostname === allowedSite ||
+        cleanHostname.endsWith("." + allowedSite)
+      );
     });
   } catch (error) {
-    console.error('💥 Error parsing URL:', url, error);
+    console.error("💥 Error parsing URL:", url, error);
     return false;
   }
 }
 
 // Function to trigger initial extraction with retry logic
-function triggerInitialExtractionWithRetry(tabId, maxRetries = 9999, delay = 10) {
+function triggerInitialExtractionWithRetry(
+  tabId,
+  maxRetries = 9999,
+  delay = 10,
+) {
   let attempts = 0;
-  
+
   function attemptExtraction() {
     attempts++;
-    console.log(`🔄 Attempt ${attempts}/${maxRetries} to trigger initial extraction on tab ${tabId}`);
-    
+    console.log(
+      `🔄 Attempt ${attempts}/${maxRetries} to trigger initial extraction on tab ${tabId}`,
+    );
+
     // First check if the tab still exists and is in a good state
     chrome.tabs.get(tabId, (tab) => {
       if (chrome.runtime.lastError) {
         console.log(`❌ Tab ${tabId} no longer exists or accessible`);
         return;
       }
-      
+
       // Check if tab is fully loaded
-      if (tab.status !== 'complete') {
+      if (tab.status !== "complete") {
         console.log(`⏳ Tab ${tabId} status: ${tab.status}, waiting...`);
         if (attempts < maxRetries) {
           setTimeout(attemptExtraction, delay);
@@ -117,33 +208,43 @@ function triggerInitialExtractionWithRetry(tabId, maxRetries = 9999, delay = 10)
         }
         return;
       }
-      
+
       // Check if website is allowed
       if (!isAllowedWebsite(tab.url)) {
         console.log(`🚫 Tab ${tabId} is not on an allowed website: ${tab.url}`);
         return;
       }
-      
+
       // Tab is complete and on allowed website, now try to send initial extraction message
-      chrome.tabs.sendMessage(tabId, {
-        type: 'INITIAL_EXTRACTION'
-      }, (response) => {
-        if (chrome.runtime.lastError) {
-          console.log(`💭 Content script not ready on tab ${tabId}, attempt ${attempts}/${maxRetries}`);
-          
-          // If content script isn't ready yet, retry
-          if (attempts < maxRetries) {
-            setTimeout(attemptExtraction, delay);
+      chrome.tabs.sendMessage(
+        tabId,
+        {
+          type: "INITIAL_EXTRACTION",
+        },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            console.log(
+              `💭 Content script not ready on tab ${tabId}, attempt ${attempts}/${maxRetries}`,
+            );
+
+            // If content script isn't ready yet, retry
+            if (attempts < maxRetries) {
+              setTimeout(attemptExtraction, delay);
+            } else {
+              console.log(
+                `⚠️ Max retries reached for tab ${tabId}, content script never became ready`,
+              );
+            }
           } else {
-            console.log(`⚠️ Max retries reached for tab ${tabId}, content script never became ready`);
+            console.log(
+              `✅ Initial extraction triggered successfully on tab ${tabId} after ${attempts} attempts`,
+            );
           }
-        } else {
-          console.log(`✅ Initial extraction triggered successfully on tab ${tabId} after ${attempts} attempts`);
-        }
-      });
+        },
+      );
     });
   }
-  
+
   // Start the first attempt
   attemptExtraction();
 }
@@ -151,70 +252,99 @@ function triggerInitialExtractionWithRetry(tabId, maxRetries = 9999, delay = 10)
 // Function to start observing with retry logic
 function startObservingWithRetry(tabId, maxRetries = 3, delay = 100) {
   let attempts = 0;
-  
+
   function attemptStartObserving() {
     attempts++;
-    console.log(`🔄 Attempt ${attempts}/${maxRetries} to start observing on tab ${tabId}`);
-    
-    chrome.tabs.sendMessage(tabId, {
-      type: 'START_OBSERVING'
-    }, (response) => {
-      if (chrome.runtime.lastError) {
-        console.log(`💭 Could not start observing on tab ${tabId}, attempt ${attempts}/${maxRetries}`);
-        
-        if (attempts < maxRetries) {
-          setTimeout(attemptStartObserving, delay);
+    console.log(
+      `🔄 Attempt ${attempts}/${maxRetries} to start observing on tab ${tabId}`,
+    );
+
+    chrome.tabs.sendMessage(
+      tabId,
+      {
+        type: "START_OBSERVING",
+      },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          console.log(
+            `💭 Could not start observing on tab ${tabId}, attempt ${attempts}/${maxRetries}`,
+          );
+
+          if (attempts < maxRetries) {
+            setTimeout(attemptStartObserving, delay);
+          } else {
+            console.log(
+              `⚠️ Max retries reached for starting observing on tab ${tabId}`,
+            );
+          }
         } else {
-          console.log(`⚠️ Max retries reached for starting observing on tab ${tabId}`);
+          console.log(`✅ Started observing successfully on tab ${tabId}`);
         }
-      } else {
-        console.log(`✅ Started observing successfully on tab ${tabId}`);
-      }
-    });
+      },
+    );
   }
-  
+
   attemptStartObserving();
 }
 
 // Function to reset state on tab
 function resetTabState(tabId) {
-  chrome.tabs.sendMessage(tabId, {
-    type: 'RESET_STATE'
-  }, (response) => {
-    if (chrome.runtime.lastError) {
-      console.log(`💭 Could not reset state on tab ${tabId} (tab may be closing)`);
-    } else {
-      console.log(`✅ State reset successfully on tab ${tabId}`);
-    }
-  });
+  chrome.tabs.sendMessage(
+    tabId,
+    {
+      type: "RESET_STATE",
+    },
+    (response) => {
+      if (chrome.runtime.lastError) {
+        console.log(
+          `💭 Could not reset state on tab ${tabId} (tab may be closing)`,
+        );
+      } else {
+        console.log(`✅ State reset successfully on tab ${tabId}`);
+      }
+    },
+  );
 }
 
 // Listen for new tabs being created
 chrome.tabs.onCreated.addListener((tab) => {
   console.log("🆕 New tab created:", tab.id);
-  if (tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
+  if (
+    tab.url &&
+    (tab.url.startsWith("http://") || tab.url.startsWith("https://"))
+  ) {
     if (isAllowedWebsite(tab.url)) {
       tabUrls.set(tab.id, tab.url);
       triggerInitialExtractionWithRetry(tab.id);
     } else {
-      console.log(`🚫 New tab ${tab.id} is not on an allowed website: ${tab.url}`);
+      console.log(
+        `🚫 New tab ${tab.id} is not on an allowed website: ${tab.url}`,
+      );
     }
   }
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.status === 'complete' && tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
+  if (
+    changeInfo.status === "complete" &&
+    tab.url &&
+    (tab.url.startsWith("http://") || tab.url.startsWith("https://"))
+  ) {
     console.log("🔄 Tab updated and loaded:", tabId, tab.url);
-    
+
     if (!isAllowedWebsite(tab.url)) {
-      console.log(`🚫 Tab ${tabId} updated but not on an allowed website: ${tab.url}`);
+      console.log(
+        `🚫 Tab ${tabId} updated but not on an allowed website: ${tab.url}`,
+      );
       return;
     }
-    
+
     // Check if URL changed (navigation)
     const previousUrl = tabUrls.get(tabId);
     if (previousUrl && previousUrl !== tab.url) {
-      console.log("🌐 URL changed, resetting state and triggering initial extraction");
+      console.log(
+        "🌐 URL changed, resetting state and triggering initial extraction",
+      );
       resetTabState(tabId);
       setTimeout(() => {
         triggerInitialExtractionWithRetry(tabId);
@@ -223,7 +353,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       // Same URL or first time seeing this tab
       triggerInitialExtractionWithRetry(tabId);
     }
-    
+
     tabUrls.set(tabId, tab.url);
   }
 });
@@ -231,15 +361,21 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 // Listen for active tab changes (when user switches tabs)
 chrome.tabs.onActivated.addListener((activeInfo) => {
   console.log("🎯 Tab activated:", activeInfo.tabId);
-  
+
   // Get tab details and check if fully loaded before extracting
   chrome.tabs.get(activeInfo.tabId, (tab) => {
-    if (tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://')) && tab.status === 'complete') {
+    if (
+      tab.url &&
+      (tab.url.startsWith("http://") || tab.url.startsWith("https://")) &&
+      tab.status === "complete"
+    ) {
       if (!isAllowedWebsite(tab.url)) {
-        console.log(`🚫 Activated tab ${activeInfo.tabId} is not on an allowed website: ${tab.url}`);
+        console.log(
+          `🚫 Activated tab ${activeInfo.tabId} is not on an allowed website: ${tab.url}`,
+        );
         return;
       }
-      
+
       // Only trigger if we haven't seen this URL before
       const previousUrl = tabUrls.get(activeInfo.tabId);
       if (!previousUrl || previousUrl !== tab.url) {
@@ -259,13 +395,20 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // Function to process page text and handle content hiding
 async function analyzePageText(text, url, tabId) {
+  // Check if extension is enabled
+  if (!extensionEnabled) {
+    console.log("🚫 Extension disabled, skipping analysis");
+    return;
+  }
+
+
   console.log('🔍 ANALYZE PAGE TEXT - Starting analysis:', {
     tabId: tabId,
     url: url,
     textLength: text.length,
     textSample: text.substring(0, 500) + '...'
   });
-  
+
   const result = await API.fetchDistractingChunks(text, url);
   
   console.log('📊 ANALYZE PAGE TEXT - API Result:', {
@@ -277,35 +420,44 @@ async function analyzePageText(text, url, tabId) {
   });
   
   if (result.success && result.data && result.data.chunks) {
-    console.log('📨 Sending chunks to content script for hiding:', {
-      tabId: tabId,
-      chunksCount: result.data.chunks.length,
-      chunks: result.data.chunks
-    });
-    
-    chrome.tabs.sendMessage(tabId, {
-      type: 'HIDE_CONTENT_BY_TEXT',
-      textChunks: result.data.chunks
-    }, (response) => {
-      if (chrome.runtime.lastError) {
-        console.log('💭 Could not send hide instructions to tab:', tabId, chrome.runtime.lastError);
-      } else {
-        console.log('✅ Content hide instructions sent successfully:', response);
-        console.log('🎯 Hidden count from content script:', response?.hiddenCount);
-      }
-    });
+    chrome.tabs.sendMessage(
+      tabId,
+      {
+        type: "HIDE_CONTENT_BY_TEXT",
+        textChunks: result.data.chunks,
+      },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          console.log("💭 Could not send hide instructions to tab:", tabId);
+        } else {
+          console.log(
+            "✅ Content hide instructions sent successfully:",
+            response,
+          );
+          // Update stats when content is successfully blocked
+          const blockedCount = response?.hiddenCount || 0;
+          if (blockedCount > 0) {
+            updateBlockedStats(blockedCount, url);
+          }
+        }
+      },
+    );
+
   } else if (result.success) {
-    console.log('ℹ️ No distracting content to hide from this page');
+    console.log("ℹ️ No distracting content to hide from this page");
   } else {
-    console.error('❌ API processing failed:', result.error);
+    console.error("❌ API processing failed:", result.error);
   }
 }
 
 // Event listener for messages from content scripts or popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  console.log('📨 Message received:', message);
-  console.log('👤 From sender:', sender.tab ? `Tab ${sender.tab.id} (${sender.tab.url})` : 'Extension');
-  
+  console.log("📨 Message received:", message);
+  console.log(
+    "👤 From sender:",
+    sender.tab ? `Tab ${sender.tab.id} (${sender.tab.url})` : "Extension",
+  );
+
   switch (message.type) {
     case 'ANALYZE_TEXT':
       console.log('🔍 Raw text received for analysis from tab:', sender.tab?.id);
@@ -320,27 +472,81 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         message.currentUrl, 
         sender.tab?.id
       );
-      
-      sendResponse({ 
-        success: true, 
-        message: 'Page text sent for AI analysis',
-        textLength: message.text?.length 
+
+      // Call the analysis function with page text
+      analyzePageText(message.text, message.currentUrl, sender.tab?.id);
+
+      sendResponse({
+        success: true,
+        message: "Page text sent for AI analysis",
+        textLength: message.text?.length,
       });
       break;
-      
-    case 'EXTRACTION_COMPLETE':
-      console.log('✅ Initial extraction complete on tab:', sender.tab?.id);
+
+    case "EXTRACTION_COMPLETE":
+      console.log("✅ Initial extraction complete on tab:", sender.tab?.id);
       // Start observing after initial extraction is done
       if (sender.tab?.id) {
         startObservingWithRetry(sender.tab.id);
       }
-      sendResponse({ success: true, message: 'Starting observer' });
+      sendResponse({ success: true, message: "Starting observer" });
       break;
-      
+
+    case "EXTENSION_TOGGLED":
+      console.log("🔄 Extension toggled:", message.enabled);
+      extensionEnabled = message.enabled;
+      // Save to storage
+      chrome.storage.local.set({ extensionEnabled: extensionEnabled });
+      sendResponse({
+        success: true,
+        message: `Extension ${extensionEnabled ? "enabled" : "disabled"}`,
+        enabled: extensionEnabled,
+      });
+      break;
+
+    case "GET_STATS":
+      console.log("📊 Stats requested by popup");
+      // Get current tab to determine site stats
+      chrome.tabs
+        .query({ active: true, currentWindow: true })
+        .then((tabs) => {
+          let currentSiteStats = { blockedOnSite: 0, lastActivity: null };
+          let hostname = "unknown";
+
+          if (tabs[0] && tabs[0].url) {
+            try {
+              hostname = new URL(tabs[0].url).hostname
+                .toLowerCase()
+                .replace(/^www\./, "");
+              currentSiteStats = siteStats[hostname] || currentSiteStats;
+            } catch (error) {
+              console.error("💥 Error parsing current tab URL:", error);
+            }
+          }
+
+          sendResponse({
+            success: true,
+            siteStats: currentSiteStats,
+            globalStats: globalStats,
+            enabled: extensionEnabled,
+            hostname: hostname,
+          });
+        })
+        .catch((error) => {
+          console.error("💥 Error getting current tab for stats:", error);
+          sendResponse({
+            success: true,
+            siteStats: { blockedOnSite: 0, lastActivity: null },
+            globalStats: globalStats,
+            enabled: extensionEnabled,
+            hostname: "unknown",
+          });
+        });
+      return true; // Keep message channel open for async response
+      break;
     default:
-      sendResponse({ error: 'Unknown message type' });
+      sendResponse({ error: "Unknown message type" });
   }
-  
+
   return true;
 });
-
