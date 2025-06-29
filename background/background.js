@@ -110,7 +110,10 @@ const API = {
     });
     
     try {
-      const requestBody = { html_text: text, currentUrl: currentUrl};
+      const requestBody = { 
+        html_text: text, 
+        currentUrl: currentUrl
+      };
       console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
       
       const response = await fetch(url, {
@@ -119,7 +122,7 @@ const API = {
           "Content-Type": "application/json",
         },
 
-        body: JSON.stringify({ html_text: text, currentUrl: currentUrl }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
@@ -181,7 +184,7 @@ function isAllowedWebsite(url) {
 function triggerInitialExtractionWithRetry(
   tabId,
   maxRetries = 9999,
-  delay = 10,
+  delay = 100,
 ) {
   let attempts = 0;
 
@@ -244,48 +247,10 @@ function triggerInitialExtractionWithRetry(
       );
     });
   }
-
-  // Start the first attempt
   attemptExtraction();
 }
 
-// Function to start observing with retry logic
-function startObservingWithRetry(tabId, maxRetries = 3, delay = 100) {
-  let attempts = 0;
 
-  function attemptStartObserving() {
-    attempts++;
-    console.log(
-      `🔄 Attempt ${attempts}/${maxRetries} to start observing on tab ${tabId}`,
-    );
-
-    chrome.tabs.sendMessage(
-      tabId,
-      {
-        type: "START_OBSERVING",
-      },
-      (response) => {
-        if (chrome.runtime.lastError) {
-          console.log(
-            `💭 Could not start observing on tab ${tabId}, attempt ${attempts}/${maxRetries}`,
-          );
-
-          if (attempts < maxRetries) {
-            setTimeout(attemptStartObserving, delay);
-          } else {
-            console.log(
-              `⚠️ Max retries reached for starting observing on tab ${tabId}`,
-            );
-          }
-        } else {
-          console.log(`✅ Started observing successfully on tab ${tabId}`);
-        }
-      },
-    );
-  }
-
-  attemptStartObserving();
-}
 
 // Function to reset state on tab
 function resetTabState(tabId) {
@@ -336,62 +301,39 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       console.log(
         `🚫 Tab ${tabId} updated but not on an allowed website: ${tab.url}`,
       );
+      // Clean up tracking for non-allowed sites
+      tabUrls.delete(tabId);
       return;
     }
 
-    // Check if URL changed (navigation)
+    // Check if URL changed (navigation) or first time seeing this tab
     const previousUrl = tabUrls.get(tabId);
-    if (previousUrl && previousUrl !== tab.url) {
+    if (!previousUrl) {
+      // First time seeing this tab with an allowed URL
+      console.log("🆕 First time seeing tab with allowed URL, triggering initial extraction");
+      tabUrls.set(tabId, tab.url);
+      triggerInitialExtractionWithRetry(tabId);
+    } else if (previousUrl !== tab.url) {
+      // URL changed to a different allowed site
       console.log(
-        "🌐 URL changed, resetting state and triggering initial extraction",
+        "🌐 URL changed from", previousUrl, "to", tab.url, "- resetting state and triggering initial extraction",
       );
+      resetTabState(tabId);
+      tabUrls.set(tabId, tab.url);
+      setTimeout(() => {
+        triggerInitialExtractionWithRetry(tabId);
+      }, 1000);
+    } else {
+      // Same URL, just reloaded - still trigger extraction for fresh content
+      console.log("🔄 Same URL reloaded, triggering initial extraction");
       resetTabState(tabId);
       setTimeout(() => {
         triggerInitialExtractionWithRetry(tabId);
-      }, 100);
-    } else {
-      // Same URL or first time seeing this tab
-      triggerInitialExtractionWithRetry(tabId);
+      }, 1000);
     }
-
-    tabUrls.set(tabId, tab.url);
   }
 });
 
-// Listen for active tab changes (when user switches tabs)
-chrome.tabs.onActivated.addListener((activeInfo) => {
-  console.log("🎯 Tab activated:", activeInfo.tabId);
-
-  // Get tab details and check if fully loaded before extracting
-  chrome.tabs.get(activeInfo.tabId, (tab) => {
-    if (
-      tab.url &&
-      (tab.url.startsWith("http://") || tab.url.startsWith("https://")) &&
-      tab.status === "complete"
-    ) {
-      if (!isAllowedWebsite(tab.url)) {
-        console.log(
-          `🚫 Activated tab ${activeInfo.tabId} is not on an allowed website: ${tab.url}`,
-        );
-        return;
-      }
-
-      // Only trigger if we haven't seen this URL before
-      const previousUrl = tabUrls.get(activeInfo.tabId);
-      if (!previousUrl || previousUrl !== tab.url) {
-        triggerInitialExtractionWithRetry(activeInfo.tabId);
-        tabUrls.set(activeInfo.tabId, tab.url);
-      }
-    }
-  });
-});
-
-// Listen for tab removal to clean up
-chrome.tabs.onRemoved.addListener((tabId) => {
-  console.log("🗑️ Tab removed:", tabId);
-  tabUrls.delete(tabId);
-  // No need to send reset message since tab is being removed
-});
 
 // Function to process page text and handle content hiding
 async function analyzePageText(text, url, tabId) {
@@ -400,8 +342,6 @@ async function analyzePageText(text, url, tabId) {
     console.log("🚫 Extension disabled, skipping analysis");
     return;
   }
-
-
   console.log('🔍 ANALYZE PAGE TEXT - Starting analysis:', {
     tabId: tabId,
     url: url,
@@ -419,26 +359,28 @@ async function analyzePageText(text, url, tabId) {
     error: result.error
   });
   
-  if (result.success && result.data && result.data.chunks) {
+  if (result.success && result.data && result.data) {
     chrome.tabs.sendMessage(
       tabId,
       {
         type: "HIDE_CONTENT_BY_TEXT",
-        textChunks: result.data.chunks,
+        videoAnalysis: result.data,
       },
       (response) => {
         if (chrome.runtime.lastError) {
           console.log("💭 Could not send hide instructions to tab:", tabId);
         } else {
           console.log(
-            "✅ Content hide instructions sent successfully:",
+            "✅ Content mark instructions sent successfully:",
             response,
           );
-          // Update stats when content is successfully blocked
-          const blockedCount = response?.hiddenCount || 0;
-          if (blockedCount > 0) {
-            updateBlockedStats(blockedCount, url);
+          // Update stats when content is successfully marked
+          const markedCount = response?.markedCount || 0;
+          if (markedCount > 0) {
+            updateBlockedStats(markedCount, url);
           }
+          
+
         }
       },
     );
@@ -459,38 +401,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   );
 
   switch (message.type) {
-    case 'ANALYZE_TEXT':
+    case 'ANALYZE_PAGE_TEXT':
       console.log('🔍 Raw text received for analysis from tab:', sender.tab?.id);
-      console.log('📊 Text length received:', message.text?.length, 'characters');
-      console.log('🌐 Current URL:', message.currentUrl);
-      console.log('⏰ Timestamp:', new Date(message.timestamp).toLocaleTimeString());
-      console.log('📝 First 500 chars of text:', message.text?.substring(0, 500) + '...');
+      console.log('📊 Text length received:', message.pageText?.length, 'characters');
+      console.log('🌐 Current URL:', sender.tab?.url);
+      console.log('📝 First 500 chars of text:', message.pageText?.substring(0, 500) + '...');
       
       // Call the analysis function with page text
       analyzePageText(
-        message.text, 
-        message.currentUrl, 
+        message.pageText, 
+        sender.tab?.url, 
         sender.tab?.id
       );
-
-      // Call the analysis function with page text
-      analyzePageText(message.text, message.currentUrl, sender.tab?.id);
 
       sendResponse({
         success: true,
         message: "Page text sent for AI analysis",
-        textLength: message.text?.length,
+        textLength: message.pageText?.length,
       });
       break;
 
-    case "EXTRACTION_COMPLETE":
-      console.log("✅ Initial extraction complete on tab:", sender.tab?.id);
-      // Start observing after initial extraction is done
-      if (sender.tab?.id) {
-        startObservingWithRetry(sender.tab.id);
-      }
-      sendResponse({ success: true, message: "Starting observer" });
-      break;
+
 
     case "EXTENSION_TOGGLED":
       console.log("🔄 Extension toggled:", message.enabled);
