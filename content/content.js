@@ -76,18 +76,15 @@ function normalise(str) {
 }
 
 function removeCollapseTags() {
-  let removedCount = 0;
+  let hiddenCount = 0;
   ytTagsToCollapse.forEach(selector => {
     const elements = document.querySelectorAll(selector);
     elements.forEach(element => {
-      if (element.parentNode) {
-        element.parentNode.removeChild(element);
-        removedCount++;
-      }
+      element.style.display = 'none';
+      hiddenCount++;
     });
   });
-  
-  return removedCount;
+  return hiddenCount;
 }
 
 function extractFullPageText() {
@@ -359,45 +356,34 @@ function markContentByText(textArray) {
     const processedElements = new Set();
 
     textArray.forEach((searchText, index) => {
-        console.log(`Trying to delete: "${searchText}"`);
+        console.log(`Trying to hide: "${searchText}"`);
         
         try {
             const anchorElement = findAnchorElement(searchText);
             if (!anchorElement) {
-                console.log(`Failed to delete: "${searchText}" - No anchor element found`);
+                console.log(`Failed to hide: "${searchText}" - No anchor element found`);
                 return;
             }
 
             const cardElement = findCardAncestor(anchorElement);
             if (!cardElement) {
-                console.log(`Failed to delete: "${searchText}" - No card ancestor found`);
+                console.log(`Failed to hide: "${searchText}" - No card ancestor found`);
                 return;
             }
 
             if (processedElements.has(cardElement)) {
-                console.log(`Failed to delete: "${searchText}" - Element already processed`);
+                console.log(`Failed to hide: "${searchText}" - Element already processed`);
                 return;
             }
             processedElements.add(cardElement);
 
-            // Add transition for smooth animation
-            cardElement.style.transition = 'opacity 0.5s ease-out, transform 0.5s ease-out';
-            
-            // Start fade out animation
-            cardElement.style.opacity = '0';
-            cardElement.style.transform = 'scale(0.8)';
-            
-            // Make element invisible and non-clickable after animation completes
-            setTimeout(() => {
-                cardElement.style.display = 'none';
-                cardElement.style.pointerEvents = 'none';
-            }, 100);
+            // Hide distracting content
+            cardElement.style.display = 'none';
             
             markedCount++;
-            console.log(`Successfully deleted: "${searchText}"`);
-
+            console.log(`Successfully hidden: "${searchText}"`);
         } catch (error) {
-            console.log(`Failed to delete: "${searchText}" - Error occurred`);
+            console.log(`Failed to mark: "${searchText}" - Error occurred`);
         }
     });
     
