@@ -7,11 +7,28 @@ function loadCSS() {
 }
 
 loadCSS();
-
-let observer = null;
-let isObserving = false;
-let queue = new Set();
 let loadingOverlay = null;
+let contentObserver = null;
+
+function resetState() {
+  // Stop observing mutations
+  if (contentObserver) {
+    contentObserver.disconnect();
+    contentObserver = null;
+  }
+  
+  // Clear any pending batch timeout
+  if (batchTimeout !== null) {
+    clearTimeout(batchTimeout);
+    batchTimeout = null;
+  }
+  
+  // Clear the mutation batch
+  if (mutationBatch.length > 0) {
+    mutationBatch = [];
+  }
+
+}
 
 function createLoadingScreen() {
   if (loadingOverlay) return loadingOverlay;
@@ -58,157 +75,166 @@ function normalise(str) {
   return str.replace(/\s+/g, ' ').trim();
 }
 
-function debounce(func, delay) {
-  let timeoutId;
-  return function (...args) {
-    clearTimeout(timeoutId);
-    timeoutId = setTimeout(() => func.apply(this, args), delay);
-  };
+function removeCollapseTags() {
+  let removedCount = 0;
+  ytTagsToCollapse.forEach(selector => {
+    const elements = document.querySelectorAll(selector);
+    elements.forEach(element => {
+      if (element.parentNode) {
+        element.parentNode.removeChild(element);
+        removedCount++;
+      }
+    });
+  });
+  
+  return removedCount;
 }
 
 function extractFullPageText() {
   if (!document.body) {
-    console.log('⚠️ EXTRACT TEXT: No document body found');
     return '';
   }
-  const text = document.body.innerText;
-  console.log('📄 EXTRACT TEXT - Full page text extracted:', {
-    length: text.length,
-    preview: text.substring(0, 500) + '...',
-    fullText: text // Log full text for debugging
-  });
+  // Extract text only from elements matching ytTagToWatch
+  const targetElements = document.querySelectorAll(ytTagToWatch);
+  const text = Array.from(targetElements)
+    .map(el => el.innerText || '')
+    .join(' ');
   return text.toLowerCase();
 }
 
-async function handleInitialExtraction() {
-  console.log('🚀 INITIAL EXTRACTION: Starting...');
-  showLoadingScreen();
+// Define which tags/selectors to watch for changes
+const ytTagToWatch = 'ytd-rich-item-renderer';
+const ytTagsToCollapse = ['ytd-rich-section-renderer']
+
+// Batching variables for mutation observer
+let mutationBatch = [];
+let batchTimeout = null;
+const BATCH_DELAY = 500; // 500ms batching window
+
+function startObserving() {
+  contentObserver = new MutationObserver(handleMutation);
+  contentObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: false,     // Don't watch attribute changes
+    characterData: false   // Don't watch text content changes
+  });
+}
+
+function handleMutation(mutations) {
+  let relevantChanges = [];
   
+  for (const mutation of mutations) {
+    if (mutation.type === 'childList') {
+      // Check added nodes
+      for (const node of mutation.addedNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          // Check if the added node itself matches our watched tags
+          const matchingElements = findMatchingElements(node);
+          if (matchingElements.length > 0) {
+            relevantChanges.push(...matchingElements);
+          }
+        }
+      }
+    }
+  }
+  
+  if (relevantChanges.length > 0) {
+    // Add relevant changes to the current batch
+    mutationBatch.push(...relevantChanges);
+    
+    // Set up batch processing timeout if not already set
+    if (batchTimeout === null) {
+      batchTimeout = setTimeout(() => {
+        processMutationBatch();
+      }, BATCH_DELAY);
+    }
+  }
+}
+
+function processMutationBatch() {
+  if (mutationBatch.length > 0) {
+    // Remove duplicates based on element reference
+    const uniqueElements = [...new Set(mutationBatch)];
+    
+    // Process the batched elements
+    handleRelevantChanges(uniqueElements);
+    
+    // Clear the batch and timeout
+    mutationBatch = [];
+    batchTimeout = null;
+  } else {
+    batchTimeout = null;
+  }
+}
+
+function findMatchingElements(element) {
+  const matches = [];
+  
+  // Check if element itself matches
+  if (element.matches && element.matches(ytTagToWatch)) {
+    matches.push(element);
+  }
+  
+  // Check if element contains matching children
+  try {
+    const childMatches = element.querySelectorAll(ytTagToWatch);
+    if (childMatches.length > 0) {
+      matches.push(...Array.from(childMatches));
+    }
+  } catch (error) {
+    // Silently handle error
+  }
+  
+  return matches;
+}
+
+function handleRelevantChanges(elements) {
+  // Remove predefined tags before text extraction
+  removeCollapseTags();
+  
+  const combinedText = elements
+    .map(el => el.innerText || '')
+    .join(' ')
+    .toLowerCase();
+
+  if (combinedText.length > 100) {
+    sendMessageToBackground({
+      type: 'ANALYZE_PAGE_TEXT',
+      pageText: combinedText
+    });
+  }
+}
+
+async function handleInitialExtraction() {
   if (document.readyState !== 'complete') {
-    console.log('⏳ INITIAL EXTRACTION: Document not ready, waiting...');
     window.addEventListener('load', () => {
-      setTimeout(() => handleInitialExtraction(), 100);
+      setTimeout(() => handleInitialExtraction(), 1000);
     });
     return;
   }
   
   if (!document.body || document.body.innerText.trim().length < 100) {
-    console.log('⏳ INITIAL EXTRACTION: Not enough content yet, waiting...');
-    setTimeout(() => handleInitialExtraction(), 100);
+    setTimeout(() => handleInitialExtraction(), 1000);
     return;
   }
   
   try {
+    // Remove predefined tags before text extraction
+    removeCollapseTags();
+    
     const pageText = extractFullPageText();
     
     if (pageText.length > 100) {
-      console.log('📤 INITIAL EXTRACTION: Sending text to background:', {
-        textLength: pageText.length,
-        url: window.location.href
-      });
-      
+      // Send message to background script for initial extraction
       sendMessageToBackground({
-        type: 'ANALYZE_TEXT',
-        text: pageText,
-        currentUrl: window.location.href,
-        timestamp: Date.now()
+        type: 'ANALYZE_PAGE_TEXT',
+        pageText: pageText
       });
-    } else {
-      console.log('⚠️ INITIAL EXTRACTION: Text too short, not sending');
-      setTimeout(() => hideLoadingScreen(), 1000);
     }
-    
-    sendMessageToBackground({
-      type: 'EXTRACTION_COMPLETE',
-      timestamp: Date.now()
-    });
-    
   } catch (error) {
-    console.error('❌ INITIAL EXTRACTION: Error occurred:', error);
-    hideLoadingScreen();
+    // Silently handle error
   }
-}
-
-function startObserving() {
-  if (isObserving || !document.body) {
-    console.log('⚠️ OBSERVER: Already observing or no body element');
-    return;
-  }
-  
-  console.log('👁️ OBSERVER: Starting DOM observation...');
-  
-  const debouncedUpload = debounce(async () => {
-    if (queue.size === 0) return;
-    
-    const latestNewText = Array.from(queue).pop();
-    queue.clear();
-    
-    console.log('📤 OBSERVER: Sending new dynamic content to background:', {
-      textLength: latestNewText.length,
-      preview: latestNewText.substring(0, 200) + '...'
-    });
-    
-    sendMessageToBackground({
-      type: 'ANALYZE_TEXT',
-      text: latestNewText,
-      currentUrl: window.location.href,
-      timestamp: Date.now()
-    });
-  }, 300);
-  
-  observer = new MutationObserver((mutations) => {
-    const newTextChunks = [];
-    let mutationCount = 0;
-    
-    for (const mutation of mutations) {
-      mutationCount++;
-      if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
-        for (const node of mutation.addedNodes) {
-          if (node.nodeType === Node.ELEMENT_NODE || node.nodeType === Node.TEXT_NODE) {
-            const text = node.textContent || '';
-            const normalizedText = normalise(text);
-            if (normalizedText.length >= 30) {
-              newTextChunks.push(normalizedText.toLowerCase());
-            }
-          }
-        }
-      } else if (mutation.type === 'characterData') {
-        const text = mutation.target.textContent || '';
-        const normalizedText = normalise(text);
-        if (normalizedText.length >= 30) {
-          newTextChunks.push(normalizedText.toLowerCase());
-        }
-      }
-    }
-    
-    if (newTextChunks.length > 0) {
-      console.log(`👁️ OBSERVER: Detected ${newTextChunks.length} new text chunks from ${mutationCount} mutations`);
-      const combinedNewText = newTextChunks.join(' ');
-      queue.add(combinedNewText);
-      debouncedUpload();
-    }
-  });
-  
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    characterData: true
-  });
-  
-  isObserving = true;
-  console.log('✅ OBSERVER: DOM observation started successfully');
-}
-
-function resetState() {
-  hideLoadingScreen();
-  queue.clear();
-  
-  if (observer) {
-    observer.disconnect();
-    observer = null;
-  }
-  
-  isObserving = false;
 }
 
 function findAnchorElement(searchText) {
@@ -328,83 +354,69 @@ function getCurrentSite() {
     return 'unknown';
 }
 
-function hideContentByText(textArray) {
-    console.log('🎯 HIDE CONTENT: Starting to hide distracting content');
-    console.log('📋 HIDE CONTENT: Received chunks to hide:', {
-        count: textArray.length,
-        chunks: textArray
-    });
-    
-    let hiddenCount = 0;
+function markContentByText(textArray) {
+    let markedCount = 0;
     const processedElements = new Set();
 
     textArray.forEach((searchText, index) => {
-        console.log(`\n🔍 Processing chunk ${index + 1}/${textArray.length}: "${searchText}"`);
+        console.log(`Trying to delete: "${searchText}"`);
         
         try {
             const anchorElement = findAnchorElement(searchText);
             if (!anchorElement) {
-                console.log(`  ❌ No anchor element found for: "${searchText}"`);
+                console.log(`Failed to delete: "${searchText}" - No anchor element found`);
                 return;
             }
-            console.log(`  ✅ Found anchor element:`, {
-                tag: anchorElement.tagName,
-                text: anchorElement.innerText.substring(0, 100) + '...',
-                element: anchorElement
-            });
 
             const cardElement = findCardAncestor(anchorElement);
             if (!cardElement) {
-                console.log(`  ❌ No card ancestor found for anchor element`);
+                console.log(`Failed to delete: "${searchText}" - No card ancestor found`);
                 return;
             }
-            console.log(`  ✅ Found card element:`, {
-                tag: cardElement.tagName,
-                className: cardElement.className,
-                innerText: cardElement.innerText.substring(0, 200) + '...',
-                element: cardElement
-            });
 
             if (processedElements.has(cardElement)) {
-                console.log(`  ⚠️ Card element already processed, skipping`);
+                console.log(`Failed to delete: "${searchText}" - Element already processed`);
                 return;
             }
             processedElements.add(cardElement);
 
-            cardElement.classList.add('topaz-distracting-content');
+            // Add transition for smooth animation
+            cardElement.style.transition = 'opacity 0.5s ease-out, transform 0.5s ease-out';
             
-            const overlay = document.createElement('div');
-            overlay.className = 'topaz-distracting-overlay';
-            overlay.textContent = '🚫 DISTRACTING';
+            // Start fade out animation
+            cardElement.style.opacity = '0';
+            cardElement.style.transform = 'scale(0.8)';
             
-            cardElement.appendChild(overlay);
+            // Make element invisible and non-clickable after animation completes
+            setTimeout(() => {
+                cardElement.style.display = 'none';
+                cardElement.style.pointerEvents = 'none';
+            }, 100);
             
-            hiddenCount++;
-            console.log(`  ✅ Successfully hidden element ${hiddenCount}`);
+            markedCount++;
+            console.log(`Successfully deleted: "${searchText}"`);
 
         } catch (error) {
-            console.error(`  ❌ Error processing chunk "${searchText}":`, error);
+            console.log(`Failed to delete: "${searchText}" - Error occurred`);
         }
     });
     
-    console.log(`\n📊 HIDE CONTENT: Summary - Hidden ${hiddenCount} elements out of ${textArray.length} chunks`);
-    
-    setTimeout(() => {
-        hideLoadingScreen();
-    }, 500);
-    
-    return hiddenCount;
+    return markedCount;
 }
 
 let isInitialized = false;
 
 function initializeTopaz() {
-  if (isInitialized) return;
+  if (isInitialized) {
+    return;
+  }
+  
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', setupTopaz);
   } else {
     setupTopaz();
   }
+  
   isInitialized = true;
 }
 
@@ -413,60 +425,69 @@ function setupTopaz() {
 }
 
 function sendMessageToBackground(message) {
-  chrome.runtime.sendMessage(message).catch(error => {
-  });
+  try {
+    if (!chrome.runtime || !chrome.runtime.id) {
+      return;
+    }
+    
+    chrome.runtime.sendMessage(message).catch(error => {
+      // Silently handle error
+    });
+  } catch (error) {
+    // Silently handle error
+  }
 }
 
 function setupMessageListener() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    console.log('📨 CONTENT SCRIPT: Received message:', {
-      type: message.type,
-      message: message,
-      sender: sender
-    });
-    
     switch (message.type) {
       case 'INITIAL_EXTRACTION':
-        console.log('🚀 CONTENT SCRIPT: Initial extraction requested');
+        showLoadingScreen();
         handleInitialExtraction();
         sendResponse({ success: true, message: 'Initial extraction started' });
         break;
-        
-      case 'START_OBSERVING':
-        console.log('👁️ CONTENT SCRIPT: Start observing requested');
-        startObserving();
-        sendResponse({ success: true, message: 'DOM observation started' });
-        break;
-        
+
       case 'RESET_STATE':
-        console.log('🔄 CONTENT SCRIPT: Reset state requested');
         resetState();
         sendResponse({ success: true, message: 'State reset complete' });
         break;
         
       case 'HIDE_CONTENT_BY_TEXT':
-        console.log('🎯 CONTENT SCRIPT: Hide content requested');
-        if (message.textChunks && message.textChunks.length > 0) {
-          console.log('📋 Text chunks received:', message.textChunks);
-          const hiddenCount = hideContentByText(message.textChunks);
-          sendResponse({ 
-            success: true, 
-            message: 'Content hidden using text chunks',
-            hiddenCount: hiddenCount
-          });
+        // Handle new structured video data
+        if (message.videoAnalysis && message.videoAnalysis.chunks) {
+          const brainrotTitles = message.videoAnalysis.chunks.map(v => v.title);
+          
+          if (brainrotTitles.length > 0) {
+            const markedCount = markContentByText(brainrotTitles);
+            
+            sendResponse({ 
+              success: true, 
+              message: 'Content marked',
+              markedCount: markedCount
+            });
+          } else {
+            sendResponse({ 
+              success: true, 
+              message: 'No content to mark',
+              markedCount: 0
+            });
+          }
+          
+          // Hide loading screen and start observer after initial processing
+          hideLoadingScreen();
+          if (!contentObserver) {
+            startObserving();
+          }
         } else {
-          console.log('⚠️ No text chunks to hide');
-          setTimeout(() => hideLoadingScreen(), 500);
           sendResponse({ 
             success: true, 
-            message: 'No content to hide',
-            hiddenCount: 0
+            message: 'No content to mark',
+            markedCount: 0
           });
         }
         break;
         
       default:
-        console.warn('⚠️ CONTENT SCRIPT: Unknown message type:', message.type);
         sendResponse({ error: 'Unknown message type' });
     }
     
@@ -474,5 +495,4 @@ function setupMessageListener() {
   });
 }
 
-initializeTopaz(); 
-
+initializeTopaz();
