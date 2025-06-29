@@ -10,6 +10,10 @@ loadCSS();
 let loadingOverlay = null;
 let contentObserver = null;
 
+// Site-specific configuration (will be set by background script)
+let ytTagToWatch = ['ytd-rich-item-renderer']; // Default fallback
+let ytTagsToCollapse = ['ytd-rich-section-renderer', 'ytd-item-section-renderer']; // Default fallback
+
 function resetState() {
   console.log(`🔄 MutationObserver: Resetting state...`);
   
@@ -28,6 +32,12 @@ function resetState() {
   const pendingCount = pending.size;
   pending.clear();
   console.log(`🧹 MutationObserver: Cleared ${pendingCount} pending elements`);
+  
+  // Ensure body scrolling is restored in case loading screen was interrupted
+  document.body.style.overflow = '';
+  
+  // Hide loading screen if it's still showing
+  hideLoadingScreen();
 }
 
 function createLoadingScreen() {
@@ -55,6 +65,10 @@ function showLoadingScreen() {
   if (!document.body.contains(overlay)) {
     document.body.appendChild(overlay);
   }
+  
+  // Prevent body scrolling while loading screen is active
+  document.body.style.overflow = 'hidden';
+  
   setTimeout(() => {
     overlay.style.opacity = '1';
   }, 10);
@@ -63,6 +77,10 @@ function showLoadingScreen() {
 function hideLoadingScreen() {
   if (loadingOverlay) {
     loadingOverlay.style.opacity = '0';
+    
+    // Restore body scrolling
+    document.body.style.overflow = '';
+    
     setTimeout(() => {
       if (loadingOverlay && document.body.contains(loadingOverlay)) {
         document.body.removeChild(loadingOverlay);
@@ -93,8 +111,9 @@ function extractFullPageText() {
     return '';
   }
   
-  const targetElements = document.querySelectorAll(ytTagToWatch);
-  console.log(`🔍 MutationObserver: Found ${targetElements.length} elements matching "${ytTagToWatch}"`);
+  const selector = ytTagToWatch.join(', ');
+  const targetElements = document.querySelectorAll(selector);
+  console.log(`🔍 MutationObserver: Found ${targetElements.length} elements matching "${ytTagToWatch.join(', ')}"`);
   
   if (targetElements.length > 0) {
     console.log(`📋 MutationObserver: Sample elements:`, Array.from(targetElements).slice(0, 3).map(el => ({
@@ -111,9 +130,6 @@ function extractFullPageText() {
   console.log(`📝 MutationObserver: Extracted ${text.length} characters total`);
   return text.toLowerCase();
 }
-
-const ytTagToWatch = 'ytd-rich-item-renderer';
-const ytTagsToCollapse = ['ytd-rich-section-renderer']
 
 const pending = new Set();        
 let batchTimer = null;
@@ -155,7 +171,7 @@ function flush() {
 }
 
 function startObserving() {
-  console.log(`👀 MutationObserver: Starting to observe mutations for "${ytTagToWatch}"`);
+  console.log(`👀 MutationObserver: Starting to observe mutations for "${ytTagToWatch.join(', ')}"`);
   
   contentObserver = new MutationObserver(muts => {
     console.log(`🔍 MutationObserver: Received ${muts.length} mutations`);
@@ -172,15 +188,17 @@ function startObserving() {
         m.addedNodes.forEach(node => {
           if (node.nodeType !== Node.ELEMENT_NODE) return;
 
-          // a) the node *itself* matches
-          if (node.matches && node.matches(ytTagToWatch)) {
+          // a) the node *itself* matches any of our watched tags
+          const matchesAnyTag = ytTagToWatch.some(tag => node.matches && node.matches(tag));
+          if (matchesAnyTag) {
             console.log(`✅ MutationObserver: Direct match found - ${node.tagName}.${node.className}`);
             queue(node);
             elementsQueued++;
           }
 
           // b) or it *contains* matches
-          const childMatches = node.querySelectorAll?.(ytTagToWatch);
+          const selector = ytTagToWatch.join(', ');
+          const childMatches = node.querySelectorAll?.(selector);
           if (childMatches && childMatches.length > 0) {
             console.log(`✅ MutationObserver: Found ${childMatches.length} child matches in ${node.tagName}.${node.className}`);
             childMatches.forEach(child => {
@@ -193,7 +211,8 @@ function startObserving() {
       if (m.type === 'characterData') {
         characterDataCount++;
         console.log(`📝 MutationObserver: characterData mutation on`, m.target);
-        const container = m.target.parentElement?.closest(ytTagToWatch);
+        const selector = ytTagToWatch.join(', ');
+        const container = m.target.parentElement?.closest(selector);
         if (container) {
           console.log(`✅ MutationObserver: Text change detected in container ${container.tagName}.${container.className}`);
           queue(container);
@@ -266,7 +285,7 @@ async function handleInitialExtraction() {
   
   try {
     console.log('🔄 Pipeline: Starting initial extraction...');
-    
+    showLoadingScreen();
     // Remove predefined tags before text extraction
     removeCollapseTags();
     
@@ -478,8 +497,17 @@ function sendMessageToBackground(message) {
 function setupMessageListener() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
+      case 'SET_CONFIG':
+        console.log('📋 Pipeline: Received site configuration', message.config);
+        if (message.config) {
+          ytTagToWatch = message.config.tagsToWatch || ytTagToWatch;
+          ytTagsToCollapse = message.config.tagsToCollapse || ytTagsToCollapse;
+          console.log('✅ Pipeline: Updated tags - Watch:', ytTagToWatch, 'Collapse:', ytTagsToCollapse);
+        }
+        sendResponse({ success: true, message: 'Configuration updated' });
+        break;
+
       case 'INITIAL_EXTRACTION':
-        showLoadingScreen();
         handleInitialExtraction();
         sendResponse({ success: true, message: 'Initial extraction started' });
         break;

@@ -7,14 +7,21 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(2px);
-  z-index: 999999;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(3px);
+  z-index: 2147483647; /* Maximum z-index value */
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
   transition: opacity 0.3s ease-in-out;
+  
+  /* Block all interactions with content behind */
+  pointer-events: auto;
+  user-select: none;
+  
+  /* Prevent scrolling on the page behind */
+  overflow: hidden;
 }
 
 /* Loading Screen Container */
