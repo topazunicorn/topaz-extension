@@ -11,23 +11,23 @@ let loadingOverlay = null;
 let contentObserver = null;
 
 function resetState() {
-  // Stop observing mutations
+  console.log(`🔄 MutationObserver: Resetting state...`);
+  
   if (contentObserver) {
+    console.log(`🛑 MutationObserver: Disconnecting existing observer`);
     contentObserver.disconnect();
     contentObserver = null;
   }
-  
-  // Clear any pending batch timeout
-  if (batchTimeout !== null) {
-    clearTimeout(batchTimeout);
-    batchTimeout = null;
-  }
-  
-  // Clear the mutation batch
-  if (mutationBatch.length > 0) {
-    mutationBatch = [];
-  }
 
+  if (batchTimer !== null) {
+    console.log(`⏰ MutationObserver: Clearing batch timer`);
+    clearTimeout(batchTimer);
+    batchTimer = null;
+  }
+  
+  const pendingCount = pending.size;
+  pending.clear();
+  console.log(`🧹 MutationObserver: Cleared ${pendingCount} pending elements`);
 }
 
 function createLoadingScreen() {
@@ -89,102 +89,146 @@ function removeCollapseTags() {
 
 function extractFullPageText() {
   if (!document.body) {
+    console.log(`⚠️ MutationObserver: No document.body found`);
     return '';
   }
-  // Extract text only from elements matching ytTagToWatch
+  
   const targetElements = document.querySelectorAll(ytTagToWatch);
+  console.log(`🔍 MutationObserver: Found ${targetElements.length} elements matching "${ytTagToWatch}"`);
+  
+  if (targetElements.length > 0) {
+    console.log(`📋 MutationObserver: Sample elements:`, Array.from(targetElements).slice(0, 3).map(el => ({
+      tagName: el.tagName,
+      className: el.className,
+      textPreview: el.innerText?.substring(0, 50) + '...'
+    })));
+  }
+  
   const text = Array.from(targetElements)
     .map(el => el.innerText || '')
     .join(' ');
+    
+  console.log(`📝 MutationObserver: Extracted ${text.length} characters total`);
   return text.toLowerCase();
 }
 
-// Define which tags/selectors to watch for changes
 const ytTagToWatch = 'ytd-rich-item-renderer';
 const ytTagsToCollapse = ['ytd-rich-section-renderer']
 
-// Batching variables for mutation observer
-let mutationBatch = [];
-let batchTimeout = null;
-const BATCH_DELAY = 500; // 500ms batching window
+const pending = new Set();        
+let batchTimer = null;
+const BATCH_DELAY = 500;         
+
+function queue(el) {
+  const wasEmpty = pending.size === 0;
+  pending.add(el);
+  
+  console.log(`🎯 MutationObserver: Queued element`, {
+    tagName: el.tagName,
+    className: el.className,
+    innerTextPreview: el.innerText?.substring(0, 100) + '...',
+    pendingCount: pending.size,
+    isNewTimer: batchTimer === null
+  });
+  
+  if (batchTimer === null) {
+    console.log(`⏱️ MutationObserver: Starting batch timer (${BATCH_DELAY}ms)`);
+    batchTimer = setTimeout(flush, BATCH_DELAY);
+  }
+}
+
+function flush() {
+  const toProcess = [...pending];
+  pending.clear();
+  batchTimer = null;
+  
+  console.log(`🚀 MutationObserver: Flushing batch with ${toProcess.length} elements`);
+  toProcess.forEach((el, index) => {
+    console.log(`  ${index + 1}. ${el.tagName}.${el.className} - "${el.innerText?.substring(0, 50)}..."`);
+  });
+  
+  if (toProcess.length > 0) {
+    handleRelevantChanges(toProcess);
+  } else {
+    console.log(`⚠️ MutationObserver: No elements to process in batch`);
+  }
+}
 
 function startObserving() {
-  contentObserver = new MutationObserver(handleMutation);
-  contentObserver.observe(document.body, {
-    childList: true,
+  console.log(`👀 MutationObserver: Starting to observe mutations for "${ytTagToWatch}"`);
+  
+  contentObserver = new MutationObserver(muts => {
+    console.log(`🔍 MutationObserver: Received ${muts.length} mutations`);
+    
+    let addedNodeCount = 0;
+    let characterDataCount = 0;
+    let elementsQueued = 0;
+    
+    for (const m of muts) {
+      if (m.type === 'childList') {
+        addedNodeCount += m.addedNodes.length;
+        console.log(`📋 MutationObserver: childList mutation - ${m.addedNodes.length} nodes added, ${m.removedNodes.length} removed`);
+        
+        m.addedNodes.forEach(node => {
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+          // a) the node *itself* matches
+          if (node.matches && node.matches(ytTagToWatch)) {
+            console.log(`✅ MutationObserver: Direct match found - ${node.tagName}.${node.className}`);
+            queue(node);
+            elementsQueued++;
+          }
+
+          // b) or it *contains* matches
+          const childMatches = node.querySelectorAll?.(ytTagToWatch);
+          if (childMatches && childMatches.length > 0) {
+            console.log(`✅ MutationObserver: Found ${childMatches.length} child matches in ${node.tagName}.${node.className}`);
+            childMatches.forEach(child => {
+              queue(child);
+              elementsQueued++;
+            });
+          }
+        });
+      }
+      if (m.type === 'characterData') {
+        characterDataCount++;
+        console.log(`📝 MutationObserver: characterData mutation on`, m.target);
+        const container = m.target.parentElement?.closest(ytTagToWatch);
+        if (container) {
+          console.log(`✅ MutationObserver: Text change detected in container ${container.tagName}.${container.className}`);
+          queue(container);
+          elementsQueued++;
+        } else {
+          console.log(`❌ MutationObserver: Text change detected but no container found for`, m.target);
+        }
+      }
+
+    }
+    
+    console.log(`📊 MutationObserver: Summary - Added nodes: ${addedNodeCount}, Text changes: ${characterDataCount}, Elements queued: ${elementsQueued}`);
+  });
+
+  /* Start observing the whole document */
+  console.log(`🎬 MutationObserver: Starting observation with config:`, {
     subtree: true,
-    attributes: false,     // Don't watch attribute changes
-    characterData: false   // Don't watch text content changes
+    childList: true,
+    characterData: true,
+    attributes: false
+  });
+  
+  contentObserver.observe(document.body, {
+    subtree: true,
+    childList: true,
+
+    /* Detect text-node edits */
+    characterData: true,
+
+    /* Detect attribute edits (disabled for performance) */
+    attributes: false
   });
 }
 
-function handleMutation(mutations) {
-  let relevantChanges = [];
-  
-  for (const mutation of mutations) {
-    if (mutation.type === 'childList') {
-      // Check added nodes
-      for (const node of mutation.addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          // Check if the added node itself matches our watched tags
-          const matchingElements = findMatchingElements(node);
-          if (matchingElements.length > 0) {
-            relevantChanges.push(...matchingElements);
-          }
-        }
-      }
-    }
-  }
-  
-  if (relevantChanges.length > 0) {
-    // Add relevant changes to the current batch
-    mutationBatch.push(...relevantChanges);
-    
-    // Set up batch processing timeout if not already set
-    if (batchTimeout === null) {
-      batchTimeout = setTimeout(() => {
-        processMutationBatch();
-      }, BATCH_DELAY);
-    }
-  }
-}
 
-function processMutationBatch() {
-  if (mutationBatch.length > 0) {
-    // Remove duplicates based on element reference
-    const uniqueElements = [...new Set(mutationBatch)];
-    
-    // Process the batched elements
-    handleRelevantChanges(uniqueElements);
-    
-    // Clear the batch and timeout
-    mutationBatch = [];
-    batchTimeout = null;
-  } else {
-    batchTimeout = null;
-  }
-}
-
-function findMatchingElements(element) {
-  const matches = [];
-  
-  // Check if element itself matches
-  if (element.matches && element.matches(ytTagToWatch)) {
-    matches.push(element);
-  }
-  
-  // Check if element contains matching children
-  try {
-    const childMatches = element.querySelectorAll(ytTagToWatch);
-    if (childMatches.length > 0) {
-      matches.push(...Array.from(childMatches));
-    }
-  } catch (error) {
-    // Silently handle error
-  }
-  
-  return matches;
-}
 
 function handleRelevantChanges(elements) {
   // Remove predefined tags before text extraction
@@ -196,10 +240,14 @@ function handleRelevantChanges(elements) {
     .toLowerCase();
 
   if (combinedText.length > 100) {
+    console.log(`🔄 Pipeline: New content detected, sending ${combinedText.length} chars for analysis`);
+    
     sendMessageToBackground({
       type: 'ANALYZE_PAGE_TEXT',
       pageText: combinedText
     });
+  } else {
+    console.log('⚠️ Pipeline: New content too short, skipping analysis');
   }
 }
 
@@ -217,20 +265,26 @@ async function handleInitialExtraction() {
   }
   
   try {
+    console.log('🔄 Pipeline: Starting initial extraction...');
+    
     // Remove predefined tags before text extraction
     removeCollapseTags();
     
     const pageText = extractFullPageText();
     
     if (pageText.length > 100) {
+      console.log(`📤 Pipeline: Sending ${pageText.length} chars to backend for analysis`);
+      
       // Send message to background script for initial extraction
       sendMessageToBackground({
         type: 'ANALYZE_PAGE_TEXT',
         pageText: pageText
       });
+    } else {
+      console.log('⚠️ Pipeline: Not enough text extracted, skipping analysis');
     }
   } catch (error) {
-    // Silently handle error
+    console.log('❌ Pipeline: Error during initial extraction:', error);
   }
 }
 
@@ -347,17 +401,14 @@ function getCurrentSite() {
     } else if (hostname.includes('facebook.com')) {
         return 'facebook';
     }
-    
     return 'unknown';
 }
 
 function markContentByText(textArray) {
     let markedCount = 0;
     const processedElements = new Set();
-
     textArray.forEach((searchText, index) => {
         console.log(`Trying to hide: "${searchText}"`);
-        
         try {
             const anchorElement = findAnchorElement(searchText);
             if (!anchorElement) {
@@ -439,12 +490,18 @@ function setupMessageListener() {
         break;
         
       case 'HIDE_CONTENT_BY_TEXT':
+        console.log('📥 Pipeline: Received analysis results from backend');
+        
         // Handle new structured video data
         if (message.videoAnalysis && message.videoAnalysis.chunks) {
           const brainrotTitles = message.videoAnalysis.chunks.map(v => v.title);
           
+          console.log(`🎯 Pipeline: Processing ${brainrotTitles.length} distracting titles`);
+          
           if (brainrotTitles.length > 0) {
             const markedCount = markContentByText(brainrotTitles);
+            
+            console.log(`✅ Pipeline: Successfully hidden ${markedCount} elements`);
             
             sendResponse({ 
               success: true, 
@@ -452,6 +509,8 @@ function setupMessageListener() {
               markedCount: markedCount
             });
           } else {
+            console.log('ℹ️ Pipeline: No distracting content found');
+            
             sendResponse({ 
               success: true, 
               message: 'No content to mark',
@@ -462,9 +521,14 @@ function setupMessageListener() {
           // Hide loading screen and start observer after initial processing
           hideLoadingScreen();
           if (!contentObserver) {
+            console.log(`🚀 Pipeline: Starting mutation observer after processing results`);
             startObserving();
+          } else {
+            console.log(`👁️ Pipeline: Mutation observer already running`);
           }
         } else {
+          console.log('⚠️ Pipeline: Invalid message format received');
+          
           sendResponse({ 
             success: true, 
             message: 'No content to mark',
