@@ -6,69 +6,403 @@ function loadCSS() {
   document.head.appendChild(link);
 }
 
+const SIMPLE_CONTENT_TAGS = new Set(['P', 'SPAN', 'A', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'EM', 'STRONG', 'I', 'B', 'U', 'SUB', 'SUP', 'CODE', 'IMG']);
+
 loadCSS();
 let loadingOverlay = null;
 let contentObserver = null;
 
-// Site-specific configuration (will be set by background script)
-let ytTagToWatch = ['ytd-rich-item-renderer']; // Default fallback
-let ytTagsToCollapse = ['ytd-rich-section-renderer', 'ytd-item-section-renderer']; // Default fallback
+class GridTracker {
+  constructor() {
+    this.grids = [];
+    this.gridIndex = 0;
+  }
+
+  findAllGridContainers() {
+    console.time("GridScanDuration");
+    
+    const foundGrids = new Set();
+    const allElements = Array.from(document.querySelectorAll('body *'));
+
+    for (const element of allElements) {
+      if (element.offsetWidth === 0 || element.offsetHeight === 0) continue;
+      
+      let isProcessed = false;
+      for (const grid of foundGrids) {
+        if (grid.contains(element)) {
+          isProcessed = true;
+          break;
+        }
+      }
+      if (isProcessed) continue;
+
+      const gridContainer = findGridContainer(element);
+
+      if (gridContainer && !foundGrids.has(gridContainer) && isGridValid(gridContainer)) {
+        foundGrids.add(gridContainer);
+        
+        let existingGrid = this.getGridByElement(gridContainer);
+        if (existingGrid) {
+          this.updateGridChildren(existingGrid);
+        } else {
+          this.addGrid(gridContainer);
+        }
+      }
+    }
+    
+    console.timeEnd("GridScanDuration");
+    console.log(`🔍 Grid Discovery: Found ${foundGrids.size} grids with ${this.getAllChildren().length} total children`);
+    
+    // Highlight all discovered grids
+    this.highlightAllGrids();
+    console.log("foundGrids");
+    console.log(JSON.stringify(this.getAllGrids(), null, 2));
+  }
+  
+ 
+
+  getGridJSON() {
+    const gridStructure = {
+      timestamp: new Date().toISOString(),
+      totalGrids: this.grids.length,
+      grids: []
+    };
+
+    for (const grid of this.grids) {
+      const gridData = {
+        id: grid.id,
+        totalChildren: grid.children.length,
+        gridText: grid.element.innerText,
+        children: []
+      };
+
+      for (const child of grid.children) {
+        const childData = {
+          id: child.id,
+          text: child.text,
+        };
+        gridData.children.push(childData);
+      }
+      gridStructure.grids.push(gridData);
+    }
+    return gridStructure;
+  }
+
+  addGrid(gridElement) {
+    if (!gridElement || !gridElement.nodeType) {
+      return null;
+    }
+
+    const existingGrid = this.grids.find(g => g.element === gridElement);
+    if (existingGrid) {
+      return existingGrid;
+    }
+
+    const gridId = `g${++this.gridIndex}`;
+    const gridObject = {
+      id: gridId,
+      element: gridElement,
+      children: []
+    };
+
+    this.updateGridChildren(gridObject);
+    this.grids.push(gridObject);
+    
+    return gridObject;
+  }
+  updateGridChildren(gridObject) {
+    if (!gridObject || !gridObject.element || !document.contains(gridObject.element)) {
+      return false;
+    }
+  
+    const children = Array.from(gridObject.element.children);
+    const newChildren = [];
+    const TAGS_TO_IGNORE = new Set(['SCRIPT', 'STYLE', 'LINK', 'NOSCRIPT']);
+  
+    children.forEach((child, index) => {
+      if (TAGS_TO_IGNORE.has(child.tagName)) {
+        return;
+      }
+  
+      if (child.offsetParent === null) {
+        return;
+      }
+  
+      const childId = `${gridObject.id}c${index}`;
+      const childObject = {
+        id: childId,
+        element: child,
+        text: child.innerText
+      };
+  
+      newChildren.push(childObject);
+    });
+  
+    gridObject.children = newChildren;
+    return true;
+  }
+
+  refreshAllGrids() {
+    let updatedCount = 0;
+    for (const grid of this.grids) {
+      if (this.updateGridChildren(grid)) {
+        updatedCount++;
+      }
+    }
+    return updatedCount;
+  }
+
+  getGridByElement(element) {
+    return this.grids.find(g => g.element === element);
+  }
+
+  getGridById(id) {
+    return this.grids.find(g => g.id === id);
+  }
+  getAllGrids() {
+    return this.grids;
+  }
+  getAllChildren() {
+    return this.grids.flatMap(grid => grid.children);
+  }
+
+  highlightAllGrids() {
+    this.clearAllHighlights();
+    
+    if (this.grids.length === 0) {
+      console.warn("No valid grid containers to highlight.");
+      return;
+    }
+    
+    const highestZIndex = Array.from(document.querySelectorAll('body *'))
+      .reduce((max, el) => Math.max(max, parseInt(window.getComputedStyle(el).zIndex, 10) || 0), 0);
+    
+    console.log(`🎨 Highlighting ${this.grids.length} stored grids`);
+
+    this.grids.forEach((gridObj, index) => {
+      const grid = gridObj.element;
+      const hue = (index * 137.5) % 360;
+      const gridColor = `hsl(${hue}, 90%, 55%)`;
+      const gridShadow = `0 0 25px 5px hsla(${hue}, 90%, 55%, 0.6)`;
+      const gridBg = `hsla(${hue}, 90%, 55%, 0.1)`;
+
+      if (window.getComputedStyle(grid).position === 'static') grid.style.position = 'relative';
+      grid.style.zIndex = highestZIndex + 1;
+      grid.style.backgroundColor = gridBg;
+      grid.style.outline = `4px solid ${gridColor}`;
+      grid.style.outlineOffset = '2px';
+      grid.style.boxShadow = gridShadow;
+      grid.style.borderRadius = '12px';
+      grid.style.transition = 'outline 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease';
+      grid.setAttribute('data-highlighted', 'grid');
+
+      // Highlight children with a dotted outline
+      for (const childObj of gridObj.children) {
+        const child = childObj.element;
+        if (window.getComputedStyle(child).position === 'static') child.style.position = 'relative';
+        child.style.zIndex = highestZIndex + 1;
+        child.style.outline = `2px dotted ${gridColor}`;
+        child.style.outlineOffset = '1px';
+        child.style.borderRadius = '8px';
+        child.setAttribute('data-highlighted', 'child');
+      }
+    });
+    
+    return this.grids;
+  }
+
+  clearAllHighlights() {
+    const highlightedElements = document.querySelectorAll('[data-highlighted]');
+    const markedElements = document.querySelectorAll('[data-topaz-state="marked-for-deletion"]');
+    
+    if (highlightedElements.length > 0) {
+      console.log(`🎨 Clearing highlights from ${highlightedElements.length} elements`);
+      highlightedElements.forEach(el => {
+        el.style.cssText = '';
+        el.removeAttribute('data-highlighted');
+      });
+    }
+    
+    if (markedElements.length > 0) {
+      console.log(`🎨 Clearing deletion marks from ${markedElements.length} elements`);
+      markedElements.forEach(el => {
+        el.style.outline = '';
+        el.style.outlineOffset = '';
+        el.style.backgroundColor = '';
+        el.style.boxShadow = '';
+        el.removeAttribute('data-topaz-state');
+      });
+    }
+  }
+}
+
+
+const gridTracker = new GridTracker();
+
+function hideGridChildrenByIds(gridInstructions) {
+  let totalMarkedCount = 0;
+  const markedSample = [];
+
+  for (const instructionObj of gridInstructions) {
+    for (const [gridId, childIdsToHide] of Object.entries(instructionObj)) {
+      const grid = gridTracker.getGridById(gridId);
+      if (!grid) {
+        continue;
+      }
+
+      for (const childId of childIdsToHide) {
+        const child = grid.children.find(c => c.id === childId);
+        if (!child) {
+          continue;
+        }
+
+        if (child.element && document.contains(child.element)) {
+          // TEMPORARILY HIGHLIGHTING INSTEAD OF HIDING
+          child.element.style.outline = '4px solid red';
+          child.element.style.outlineOffset = '2px';
+          child.element.style.backgroundColor = 'rgba(255, 0, 0, 0.2)';
+          child.element.style.boxShadow = '0 0 15px rgba(255, 0, 0, 0.5)';
+          child.element.dataset.topazState = 'marked-for-deletion';
+          
+          // COMMENTED OUT HIDING CODE - WILL USE LATER
+          // child.element.style.display = 'none';
+          // child.element.dataset.topazState = 'hidden';
+          // child.isHidden = true;
+          
+          totalMarkedCount++;
+
+          if (markedSample.length < 3) {
+            markedSample.push(child.text?.substring(0, 80) + '...');
+          }
+        }
+      }
+    }
+  }
+
+  console.log(`🎯 Marked for Deletion: ${totalMarkedCount} items highlighted. Sample: ${markedSample.join(' | ')}`);
+  return totalMarkedCount;
+}
+
+
+
+function findGridContainer(startElement) {
+  const cardElement = findCardAncestor(startElement);
+  return (cardElement && cardElement.parentElement) ? cardElement.parentElement : null;
+}
+
+function isGridValid(gridElement) {
+  if (!gridElement || gridElement.children.length < 2) return false;
+  const childrenWithText = Array.from(gridElement.children)
+      .filter(child => child.innerText && child.innerText.trim().length > 10);
+  const MIN_VALID_CHILDREN = 2;
+  return childrenWithText.length >= MIN_VALID_CHILDREN;
+}
+
+
+function generateDeepSignature(el) {
+  if (!el) return "";
+  const signatureParts = [el.tagName];
+  const maxDepth = 3;
+
+  function traverse(node, depth, counts) {
+      if (depth > maxDepth) return;
+
+      for (const child of node.children) {
+          const key = `d${depth}_${child.tagName}`;
+          counts[key] = (counts[key] || 0) + 1;
+          traverse(child, depth + 1, counts);
+      }
+  }
+  
+  const counts = {};
+  traverse(el, 1, counts);
+  const sortedKeys = Object.keys(counts).sort();
+  const structure = sortedKeys.map(key => `${key}:${counts[key]}`).join(',');
+  
+  signatureParts.push(structure);
+  return signatureParts.join('|');
+}
+
+
+function findCardAncestor(anchorElement) {
+  let currentNode = anchorElement;
+  let bestCandidate = null;
+  let highestScore = 0;
+  
+  const maxDepth = 15;
+  const viewportWidth = document.documentElement.clientWidth;
+  const MIN_SIMILAR_ITEMS = 3;
+
+  for (let i = 0; i < maxDepth && currentNode && currentNode.parentElement; i++) {
+      currentNode = currentNode.parentElement;
+      if (currentNode.tagName === 'BODY' || currentNode.tagName === 'HTML') break;
+
+      const elementWidth = currentNode.getBoundingClientRect().width;
+      if (elementWidth / viewportWidth > 0.9) continue;
+
+      const parent = currentNode.parentElement;
+      if (!parent) continue;
+
+      const siblings = Array.from(parent.children);
+      const ourSignature = generateDeepSignature(currentNode);
+      const matchCount = siblings.filter(s => generateDeepSignature(s) === ourSignature).length;
+
+      if (matchCount < MIN_SIMILAR_ITEMS) continue;
+      const CLUSTER_SCORE_CAP = 10;
+      const clusterStrengthScore = Math.min(matchCount, CLUSTER_SCORE_CAP) / CLUSTER_SCORE_CAP;
+
+      const children = Array.from(currentNode.children);
+      let containmentScore = 0.5;
+      if (children.length > 0) {
+          const simpleChildrenCount = children.filter(c => SIMPLE_CONTENT_TAGS.has(c.tagName)).length;
+          const simplicityRatio = simpleChildrenCount / children.length;
+          containmentScore = 1 - simplicityRatio;
+      }
+
+      const finalScore = (clusterStrengthScore * 0.6) + (containmentScore * 0.4);
+
+      if (finalScore > highestScore) {
+          highestScore = finalScore;
+          bestCandidate = currentNode;
+      }
+  }
+
+  return bestCandidate;
+}
+
 
 function resetState() {
-  console.log(`🔄 MutationObserver: Resetting state...`);
-  
   if (contentObserver) {
-    console.log(`🛑 MutationObserver: Disconnecting existing observer`);
     contentObserver.disconnect();
     contentObserver = null;
   }
 
-  if (batchTimer !== null) {
-    console.log(`⏰ MutationObserver: Clearing batch timer`);
-    clearTimeout(batchTimer);
-    batchTimer = null;
-  }
-  
-  const pendingCount = pending.size;
-  pending.clear();
-  console.log(`🧹 MutationObserver: Cleared ${pendingCount} pending elements`);
-  
-  // Ensure body scrolling is restored in case loading screen was interrupted
   document.body.style.overflow = '';
-  
-  // Hide loading screen if it's still showing
   hideLoadingScreen();
 }
 
-function createLoadingScreen() {
+async function createLoadingScreen() {
   if (loadingOverlay) return loadingOverlay;
+  
   loadingOverlay = document.createElement('div');
   loadingOverlay.id = 'topaz-loading-overlay';
-  loadingOverlay.innerHTML = `
-    <div class="topaz-loading-container">
-      <div class="topaz-loading-content">
-        <div class="topaz-loading-spinner"></div>
-        <div class="topaz-loading-title">
-          🔍 Analyzing Content
-        </div>
-        <div class="topaz-loading-subtitle">
-          Detecting distracting elements...
-        </div>
-      </div>
-    </div>
-  `;
+  
+  try {
+    const response = await fetch(chrome.runtime.getURL('content/loading.html'));
+    const html = await response.text();
+    loadingOverlay.innerHTML = html;
+  } catch (error) {
+    console.error('Failed to load loading screen HTML:', error);
+  }
   return loadingOverlay;
 }
 
-function showLoadingScreen() {
-  const overlay = createLoadingScreen();
+async function showLoadingScreen() {
+  const overlay = await createLoadingScreen();
   if (!document.body.contains(overlay)) {
     document.body.appendChild(overlay);
   }
-  
-  // Prevent body scrolling while loading screen is active
   document.body.style.overflow = 'hidden';
-  
   setTimeout(() => {
     overlay.style.opacity = '1';
   }, 10);
@@ -77,10 +411,7 @@ function showLoadingScreen() {
 function hideLoadingScreen() {
   if (loadingOverlay) {
     loadingOverlay.style.opacity = '0';
-    
-    // Restore body scrolling
     document.body.style.overflow = '';
-    
     setTimeout(() => {
       if (loadingOverlay && document.body.contains(loadingOverlay)) {
         document.body.removeChild(loadingOverlay);
@@ -89,375 +420,45 @@ function hideLoadingScreen() {
   }
 }
 
-function normalise(str) {
-  return str.replace(/\s+/g, ' ').trim();
-}
-
 function removeCollapseTags() {
   let hiddenCount = 0;
-  ytTagsToCollapse.forEach(selector => {
-    const elements = document.querySelectorAll(selector);
-    elements.forEach(element => {
-      element.style.display = 'none';
-      hiddenCount++;
+  if (tagsToCollapse && tagsToCollapse.length > 0) {
+    tagsToCollapse.forEach(selector => {
+      const elements = document.querySelectorAll(selector);
+      elements.forEach(element => {
+        element.style.display = 'none';
+        hiddenCount++;
+      });
     });
-  });
+  }
   return hiddenCount;
-}
-
-function extractFullPageText() {
-  if (!document.body) {
-    console.log(`⚠️ MutationObserver: No document.body found`);
-    return '';
-  }
-  
-  const selector = ytTagToWatch.join(', ');
-  const targetElements = document.querySelectorAll(selector);
-  console.log(`🔍 MutationObserver: Found ${targetElements.length} elements matching "${ytTagToWatch.join(', ')}"`);
-  
-  if (targetElements.length > 0) {
-    console.log(`📋 MutationObserver: Sample elements:`, Array.from(targetElements).slice(0, 3).map(el => ({
-      tagName: el.tagName,
-      className: el.className,
-      textPreview: el.innerText?.substring(0, 50) + '...'
-    })));
-  }
-  
-  const text = Array.from(targetElements)
-    .map(el => el.innerText || '')
-    .join(' ');
-    
-  console.log(`📝 MutationObserver: Extracted ${text.length} characters total`);
-  return text.toLowerCase();
-}
-
-const pending = new Set();        
-let batchTimer = null;
-const BATCH_DELAY = 500;         
-
-function queue(el) {
-  const wasEmpty = pending.size === 0;
-  pending.add(el);
-  
-  console.log(`🎯 MutationObserver: Queued element`, {
-    tagName: el.tagName,
-    className: el.className,
-    innerTextPreview: el.innerText?.substring(0, 100) + '...',
-    pendingCount: pending.size,
-    isNewTimer: batchTimer === null
-  });
-  
-  if (batchTimer === null) {
-    console.log(`⏱️ MutationObserver: Starting batch timer (${BATCH_DELAY}ms)`);
-    batchTimer = setTimeout(flush, BATCH_DELAY);
-  }
-}
-
-function flush() {
-  const toProcess = [...pending];
-  pending.clear();
-  batchTimer = null;
-  
-  console.log(`🚀 MutationObserver: Flushing batch with ${toProcess.length} elements`);
-  toProcess.forEach((el, index) => {
-    console.log(`  ${index + 1}. ${el.tagName}.${el.className} - "${el.innerText?.substring(0, 50)}..."`);
-  });
-  
-  if (toProcess.length > 0) {
-    handleRelevantChanges(toProcess);
-  } else {
-    console.log(`⚠️ MutationObserver: No elements to process in batch`);
-  }
-}
-
-function startObserving() {
-  console.log(`👀 MutationObserver: Starting to observe mutations for "${ytTagToWatch.join(', ')}"`);
-  
-  contentObserver = new MutationObserver(muts => {
-    console.log(`🔍 MutationObserver: Received ${muts.length} mutations`);
-    
-    let addedNodeCount = 0;
-    let characterDataCount = 0;
-    let elementsQueued = 0;
-    
-    for (const m of muts) {
-      if (m.type === 'childList') {
-        addedNodeCount += m.addedNodes.length;
-        console.log(`📋 MutationObserver: childList mutation - ${m.addedNodes.length} nodes added, ${m.removedNodes.length} removed`);
-        
-        m.addedNodes.forEach(node => {
-          if (node.nodeType !== Node.ELEMENT_NODE) return;
-
-          // a) the node *itself* matches any of our watched tags
-          const matchesAnyTag = ytTagToWatch.some(tag => node.matches && node.matches(tag));
-          if (matchesAnyTag) {
-            console.log(`✅ MutationObserver: Direct match found - ${node.tagName}.${node.className}`);
-            queue(node);
-            elementsQueued++;
-          }
-
-          // b) or it *contains* matches
-          const selector = ytTagToWatch.join(', ');
-          const childMatches = node.querySelectorAll?.(selector);
-          if (childMatches && childMatches.length > 0) {
-            console.log(`✅ MutationObserver: Found ${childMatches.length} child matches in ${node.tagName}.${node.className}`);
-            childMatches.forEach(child => {
-              queue(child);
-              elementsQueued++;
-            });
-          }
-        });
-      }
-      if (m.type === 'characterData') {
-        characterDataCount++;
-        console.log(`📝 MutationObserver: characterData mutation on`, m.target);
-        const selector = ytTagToWatch.join(', ');
-        const container = m.target.parentElement?.closest(selector);
-        if (container) {
-          console.log(`✅ MutationObserver: Text change detected in container ${container.tagName}.${container.className}`);
-          queue(container);
-          elementsQueued++;
-        } else {
-          console.log(`❌ MutationObserver: Text change detected but no container found for`, m.target);
-        }
-      }
-
-    }
-    
-    console.log(`📊 MutationObserver: Summary - Added nodes: ${addedNodeCount}, Text changes: ${characterDataCount}, Elements queued: ${elementsQueued}`);
-  });
-
-  /* Start observing the whole document */
-  console.log(`🎬 MutationObserver: Starting observation with config:`, {
-    subtree: true,
-    childList: true,
-    characterData: true,
-    attributes: false
-  });
-  
-  contentObserver.observe(document.body, {
-    subtree: true,
-    childList: true,
-
-    /* Detect text-node edits */
-    characterData: true,
-
-    /* Detect attribute edits (disabled for performance) */
-    attributes: false
-  });
-}
-
-
-
-function handleRelevantChanges(elements) {
-  // Remove predefined tags before text extraction
-  removeCollapseTags();
-  
-  const combinedText = elements
-    .map(el => el.innerText || '')
-    .join(' ')
-    .toLowerCase();
-
-  if (combinedText.length > 100) {
-    console.log(`🔄 Pipeline: New content detected, sending ${combinedText.length} chars for analysis`);
-    
-    sendMessageToBackground({
-      type: 'ANALYZE_PAGE_TEXT',
-      pageText: combinedText
-    });
-  } else {
-    console.log('⚠️ Pipeline: New content too short, skipping analysis');
-  }
 }
 
 async function handleInitialExtraction() {
   if (document.readyState !== 'complete') {
-    window.addEventListener('load', () => {
-      setTimeout(() => handleInitialExtraction(), 1000);
-    });
+    window.addEventListener('load', () => setTimeout(handleInitialExtraction, 1000));
     return;
   }
-  
+
   if (!document.body || document.body.innerText.trim().length < 100) {
-    setTimeout(() => handleInitialExtraction(), 1000);
+    setTimeout(handleInitialExtraction, 1000);
     return;
   }
-  
-  try {
-    console.log('🔄 Pipeline: Starting initial extraction...');
-    showLoadingScreen();
-    // Remove predefined tags before text extraction
-    removeCollapseTags();
-    
-    const pageText = extractFullPageText();
-    
-    if (pageText.length > 100) {
-      console.log(`📤 Pipeline: Sending ${pageText.length} chars to backend for analysis`);
-      
-      // Send message to background script for initial extraction
-      sendMessageToBackground({
-        type: 'ANALYZE_PAGE_TEXT',
-        pageText: pageText
-      });
-    } else {
-      console.log('⚠️ Pipeline: Not enough text extracted, skipping analysis');
-    }
-  } catch (error) {
-    console.log('❌ Pipeline: Error during initial extraction:', error);
-  }
-}
 
-function findAnchorElement(searchText) {
-    const normalizedText = searchText.toLowerCase();
-    let bestCandidate = null;
-    const allElements = document.querySelectorAll('body *');
-
-    for (const el of allElements) {
-        if (el.offsetWidth === 0 && el.offsetHeight === 0) continue;
-        if (!el.innerText || !el.innerText.toLowerCase().includes(normalizedText)) continue;
-        
-        let isDeepest = true;
-        for (const child of el.children) {
-            if (child.innerText && child.innerText.toLowerCase().includes(normalizedText)) {
-                isDeepest = false;
-                break;
-            }
-        }
-
-        if (isDeepest) {
-            bestCandidate = el;
-            break; 
-        }
-    }
-    return bestCandidate;
-}
-
-function generateDeepSignature(el) {
-    if (!el) return "";
-    const signatureParts = [el.tagName];
-    const maxDepth = 3;
-
-    function traverse(node, depth, counts) {
-        if (depth > maxDepth) return;
-
-        for (const child of node.children) {
-            const key = `d${depth}_${child.tagName}`;
-            counts[key] = (counts[key] || 0) + 1;
-            traverse(child, depth + 1, counts);
-        }
-    }
-    
-    const counts = {};
-    traverse(el, 1, counts);
-
-    const sortedKeys = Object.keys(counts).sort();
-    const structure = sortedKeys.map(key => `${key}:${counts[key]}`).join(',');
-    
-    signatureParts.push(structure);
-    return signatureParts.join('|');
-}
-
-function findCardAncestor(anchorElement) {
-    let currentNode = anchorElement;
-    let bestCandidate = null;
-    let highestScore = 0;
-
-    const maxDepth = 100;
-    const minSiblings = 2;
-    
-    for (let i = 0; i < maxDepth && currentNode && currentNode.parentElement; i++) {
-        currentNode = currentNode.parentElement;
-        if (currentNode.tagName === 'BODY') break;
-
-        const parent = currentNode.parentElement;
-        if (!parent) continue;
-
-        const siblings = Array.from(parent.children).filter(c => c !== currentNode);
-        
-        if (siblings.length < minSiblings) continue;
-
-        const ourSignature = generateDeepSignature(currentNode);
-
-        let matchCount = 0;
-        for (const sibling of siblings) {
-            if (generateDeepSignature(sibling) === ourSignature) {
-                matchCount++;
-            }
-        }
-        
-        if (matchCount < 4) continue;
-
-        const matchPercentage = matchCount / siblings.length;
-        const siblingCountFactor = Math.min(siblings.length, 10) / 10;
-        const confidenceScore = (matchPercentage * 0.7) + (siblingCountFactor * 0.3);
-
-        if (confidenceScore > highestScore) {
-            highestScore = confidenceScore;
-            bestCandidate = currentNode;
-        }
-    }
-
-    return bestCandidate;
-}
-
-function getCurrentSite() {
-    const hostname = window.location.hostname.toLowerCase();
-    
-    if (hostname.includes('youtube.com')) {
-        return 'youtube';
-    } else if (hostname.includes('twitter.com') || hostname.includes('x.com')) {
-        return 'twitter';
-    } else if (hostname.includes('reddit.com')) {
-        return 'reddit';
-    } else if (hostname.includes('linkedin.com')) {
-        return 'linkedin';
-    } else if (hostname.includes('tiktok.com')) {
-        return 'tiktok';
-    } else if (hostname.includes('instagram.com')) {
-        return 'instagram';
-    } else if (hostname.includes('threads.net')) {
-        return 'threads';
-    } else if (hostname.includes('facebook.com')) {
-        return 'facebook';
-    }
-    return 'unknown';
-}
-
-function markContentByText(textArray) {
-    let markedCount = 0;
-    const processedElements = new Set();
-    textArray.forEach((searchText, index) => {
-        console.log(`Trying to hide: "${searchText}"`);
-        try {
-            const anchorElement = findAnchorElement(searchText);
-            if (!anchorElement) {
-                console.log(`Failed to hide: "${searchText}" - No anchor element found`);
-                return;
-            }
-
-            const cardElement = findCardAncestor(anchorElement);
-            if (!cardElement) {
-                console.log(`Failed to hide: "${searchText}" - No card ancestor found`);
-                return;
-            }
-
-            if (processedElements.has(cardElement)) {
-                console.log(`Failed to hide: "${searchText}" - Element already processed`);
-                return;
-            }
-            processedElements.add(cardElement);
-
-            // Hide distracting content
-            cardElement.style.display = 'none';
-            
-            markedCount++;
-            console.log(`Successfully hidden: "${searchText}"`);
-        } catch (error) {
-            console.log(`Failed to mark: "${searchText}" - Error occurred`);
-        }
+  await showLoadingScreen();
+  removeCollapseTags();
+  gridTracker.findAllGridContainers();
+  const gridStructure = gridTracker.getGridJSON();
+  if (gridStructure && gridStructure.totalGrids > 0) {
+    console.log(`📤 Sending Analysis: ${gridStructure.totalGrids} grids, ${gridStructure.grids.reduce((sum, grid) => sum + grid.totalChildren, 0)} total items`);
+    sendMessageToBackground({
+      type: 'ANALYZE_GRID_STRUCTURE',
+      gridStructure: gridStructure
     });
-    
-    return markedCount;
+  } else {
+    console.log('⚠️ No grids found for analysis');
+    hideLoadingScreen();
+  }
 }
 
 let isInitialized = false;
@@ -466,18 +467,12 @@ function initializeTopaz() {
   if (isInitialized) {
     return;
   }
-  
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupTopaz);
+    document.addEventListener('DOMContentLoaded', setupMessageListener);
   } else {
-    setupTopaz();
+    setupMessageListener();
   }
-  
   isInitialized = true;
-}
-
-function setupTopaz() {
-  setupMessageListener();
 }
 
 function sendMessageToBackground(message) {
@@ -486,85 +481,49 @@ function sendMessageToBackground(message) {
       return;
     }
     
-    chrome.runtime.sendMessage(message).catch(error => {
-      // Silently handle error
-    });
-  } catch (error) {
-    // Silently handle error
-  }
+    chrome.runtime.sendMessage(message).catch(error => {});
+  } catch (error) {}
 }
+
 
 function setupMessageListener() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
-      case 'SET_CONFIG':
-        console.log('📋 Pipeline: Received site configuration', message.config);
+      case 'Initialize':
         if (message.config) {
-          ytTagToWatch = message.config.tagsToWatch || ytTagToWatch;
-          ytTagsToCollapse = message.config.tagsToCollapse || ytTagsToCollapse;
-          console.log('✅ Pipeline: Updated tags - Watch:', ytTagToWatch, 'Collapse:', ytTagsToCollapse);
+          tagsToIgnore = message.config.tagsToIgnore;
+          tagsToCollapse = message.config.tagsToCollapse;
         }
-        sendResponse({ success: true, message: 'Configuration updated' });
-        break;
-
-      case 'INITIAL_EXTRACTION':
         handleInitialExtraction();
-        sendResponse({ success: true, message: 'Initial extraction started' });
+        sendResponse({ success: true });
         break;
 
       case 'RESET_STATE':
         resetState();
-        sendResponse({ success: true, message: 'State reset complete' });
+        gridTracker.clearAllHighlights();
+        sendResponse({ success: true });
         break;
         
-      case 'HIDE_CONTENT_BY_TEXT':
-        console.log('📥 Pipeline: Received analysis results from backend');
-        
-        // Handle new structured video data
-        if (message.videoAnalysis && message.videoAnalysis.chunks) {
-          const brainrotTitles = message.videoAnalysis.chunks.map(v => v.title);
-          
-          console.log(`🎯 Pipeline: Processing ${brainrotTitles.length} distracting titles`);
-          
-          if (brainrotTitles.length > 0) {
-            const markedCount = markContentByText(brainrotTitles);
-            
-            console.log(`✅ Pipeline: Successfully hidden ${markedCount} elements`);
-            
+              case 'HIDE_GRID_CHILDREN':
+          if (message.gridInstructions && Array.isArray(message.gridInstructions)) {
+            console.log(`📥 Analysis Complete - Received ${message.gridInstructions.length} grid instructions:`);
+            console.log(JSON.stringify(message.gridInstructions, null, 2));
+            const markedCount = hideGridChildrenByIds(message.gridInstructions);
             sendResponse({ 
               success: true, 
-              message: 'Content marked',
               markedCount: markedCount
             });
-          } else {
-            console.log('ℹ️ Pipeline: No distracting content found');
-            
+            hideLoadingScreen();
+          } else { 
+            console.log('📥 Analysis Complete: No content to hide');
+            hideLoadingScreen();
             sendResponse({ 
               success: true, 
-              message: 'No content to mark',
               markedCount: 0
             });
           }
-          
-          // Hide loading screen and start observer after initial processing
-          hideLoadingScreen();
-          if (!contentObserver) {
-            console.log(`🚀 Pipeline: Starting mutation observer after processing results`);
-            startObserving();
-          } else {
-            console.log(`👁️ Pipeline: Mutation observer already running`);
-          }
-        } else {
-          console.log('⚠️ Pipeline: Invalid message format received');
-          
-          sendResponse({ 
-            success: true, 
-            message: 'No content to mark',
-            markedCount: 0
-          });
-        }
-        break;
-        
+          break;
+
       default:
         sendResponse({ error: 'Unknown message type' });
     }
@@ -573,4 +532,4 @@ function setupMessageListener() {
   });
 }
 
-initializeTopaz();
+initializeTopaz(); 

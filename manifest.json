@@ -42,7 +42,7 @@
   "host_permissions": ["http://*/*", "https://*/*"],
   "web_accessible_resources": [
     {
-      "resources": ["content/content.css", "topaz.svg", "config.json"],
+      "resources": ["content/content.css", "content/loading.html", "topaz.svg", "config.json"],
       "matches": ["http://*/*", "https://*/*"]
     }
   ]
