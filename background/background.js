@@ -1,20 +1,22 @@
+let extensionEnabled = true;
+
 const API = {
   baseUrl: "http://localhost:8000", // Change this to your API base URL
-  async fetchDistractingChunks(text, currentUrl) {
+  async fetchDistractingChunks(gridStructure, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
     
     // DEBUG: Log request data
     console.log('🔤 API REQUEST - fetchDistractingChunks:', {
       url: url,
       currentUrl: currentUrl,
-      textLength: text.length,
-      textPreview: text.substring(0, 200) + '...',
-      fullText: text // Log full text for debugging
+      totalGrids: gridStructure.totalGrids,
+      totalChildren: gridStructure.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0,
+      gridStructure: gridStructure // Log full grid structure for debugging
     });
     
     try {
       const requestBody = { 
-        html_text: text, 
+        gridStructure: gridStructure, 
         currentUrl: currentUrl
       };
       console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
@@ -78,12 +80,8 @@ function getConfigForUrl(url) {
   }
 }
 
-
-
 // Initialize configurations when background script starts
 loadSiteConfigs();
-
-
 
 // Track tab URLs to detect navigation
 const tabUrls = new Map();
@@ -279,43 +277,43 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 });
 
 
-// Function to process page text and handle content hiding
-async function analyzePageText(text, url, tabId) {
+// Function to process grid structure and handle content hiding
+async function analyzeGridStructure(gridStructure, url, tabId) {
   // Check if extension is enabled
   if (!extensionEnabled) {
     console.log("🚫 Extension disabled, skipping analysis");
     return;
   }
-  console.log('🔍 ANALYZE PAGE TEXT - Starting analysis:', {
+  
+  console.log('🔍 ANALYZE GRID STRUCTURE - Starting analysis:', {
     tabId: tabId,
     url: url,
-    textLength: text.length,
-    textSample: text.substring(0, 500) + '...'
+    totalGrids: gridStructure.totalGrids,
+    totalChildren: gridStructure.grids.reduce((sum, grid) => sum + grid.totalChildren, 0)
   });
 
-  const result = await API.fetchDistractingChunks(text, url);
+  const result = await API.fetchDistractingChunks(gridStructure, url);
   
-  console.log('📊 ANALYZE PAGE TEXT - API Result:', {
+  console.log('📊 ANALYZE GRID STRUCTURE - API Result:', {
     success: result.success,
     hasData: !!result.data,
-    hasChunks: !!(result.data && result.data.chunks),
-    chunksCount: result.data && result.data.chunks ? result.data.chunks.length : 0,
+    gridInstructions: result.data || [],
     error: result.error
   });
   
-  if (result.success && result.data && result.data) {
+  if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
       tabId,
       {
-        type: "HIDE_CONTENT_BY_TEXT",
-        videoAnalysis: result.data,
+        type: "HIDE_GRID_CHILDREN",
+        gridInstructions: result.data,
       },
       (response) => {
         if (chrome.runtime.lastError) {
-          console.log("💭 Could not send hide instructions to tab:", tabId);
+          console.log("💭 Could not send grid hide instructions to tab:", tabId);
         } else {
           console.log(
-            "✅ Content mark instructions sent successfully:",
+            "✅ Grid hide instructions sent successfully:",
             response,
           );
         }
@@ -338,23 +336,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   );
 
   switch (message.type) {
-    case 'ANALYZE_PAGE_TEXT':
-      console.log('🔍 Raw text received for analysis from tab:', sender.tab?.id);
-      console.log('📊 Text length received:', message.pageText?.length, 'characters');
+    case 'ANALYZE_GRID_STRUCTURE':
+      console.log('🔍 Grid structure received for analysis from tab:', sender.tab?.id);
+      console.log('📊 Grid structure received:', {
+        totalGrids: message.gridStructure?.totalGrids || 0,
+        totalChildren: message.gridStructure?.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0
+      });
       console.log('🌐 Current URL:', sender.tab?.url);
-      console.log('📝 First 500 chars of text:', message.pageText?.substring(0, 500) + '...');
       
-      // Call the analysis function with page text
-      analyzePageText(
-        message.pageText, 
+      // Call the analysis function with grid structure
+      analyzeGridStructure(
+        message.gridStructure, 
         sender.tab?.url, 
         sender.tab?.id
       );
 
       sendResponse({
         success: true,
-        message: "Page text sent for AI analysis",
-        textLength: message.pageText?.length,
+        message: "Grid structure sent for AI analysis",
+        totalGrids: message.gridStructure?.totalGrids || 0,
       });
       break;
 
