@@ -1,188 +1,22 @@
-// Statistics tracking
 let extensionEnabled = true;
-let siteStats = {}; // Track stats per site hostname
-let globalStats = {
-  totalBlocked: 0,
-  lastActivity: null,
-};
-
-// Initialize stats from storage
-async function initializeStats() {
-  try {
-    const result = await chrome.storage.local.get([
-      "topazSiteStats",
-      "topazGlobalStats",
-      "extensionEnabled",
-    ]);
-
-    if (result.extensionEnabled !== undefined) {
-      extensionEnabled = result.extensionEnabled;
-    }
-
-    if (result.topazSiteStats) {
-      siteStats = result.topazSiteStats;
-    }
-
-    if (result.topazGlobalStats) {
-      globalStats = { ...globalStats, ...result.topazGlobalStats };
-    }
-
-    console.log("📊 Site stats initialized:", siteStats);
-    console.log("📊 Global stats initialized:", globalStats);
-    console.log("🔧 Extension enabled:", extensionEnabled);
-  } catch (error) {
-    console.error("💥 Error initializing stats:", error);
-  }
-}
-
-// Save stats to storage
-async function saveStats() {
-  try {
-    await chrome.storage.local.set({
-      topazSiteStats: siteStats,
-      topazGlobalStats: globalStats,
-    });
-    console.log("💾 Stats saved");
-  } catch (error) {
-    console.error("💥 Error saving stats:", error);
-  }
-}
-
-// Update stats when content is blocked
-async function updateBlockedStats(blockedCount = 1, url = null) {
-  // Extract hostname from URL
-  let hostname = "unknown";
-  if (url) {
-    try {
-      hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
-    } catch (error) {
-      console.error("💥 Error parsing URL for stats:", url, error);
-    }
-  }
-
-  // Initialize site stats if needed
-  if (!siteStats[hostname]) {
-    siteStats[hostname] = {
-      blockedOnSite: 0,
-      lastActivity: null,
-    };
-  }
-
-  // Update site and global stats
-  siteStats[hostname].blockedOnSite += blockedCount;
-  siteStats[hostname].lastActivity = new Date().toISOString();
-  globalStats.totalBlocked += blockedCount;
-  globalStats.lastActivity = new Date().toISOString();
-
-  await saveStats();
-
-  // Notify popup of stats update
-  try {
-    await chrome.runtime.sendMessage({
-      type: "CONTENT_BLOCKED",
-      hostname: hostname,
-      siteStats: siteStats[hostname],
-      globalStats: globalStats,
-    });
-  } catch (error) {
-    // Popup might not be open, that's okay
-    console.log("📱 Popup not available for stats update");
-  }
-
-  console.log("📈 Stats updated for", hostname, ":", siteStats[hostname]);
-}
-
-// Initialize stats when background script starts
-initializeStats();
-
-// Site configuration
-let siteConfigs = [];
-
-// Load site configurations from config.json
-async function loadSiteConfigs() {
-  try {
-    const response = await fetch(chrome.runtime.getURL('config.json'));
-    siteConfigs = await response.json();
-    console.log('📋 Site configurations loaded:', siteConfigs);
-  } catch (error) {
-    console.error('💥 Error loading site configurations:', error);
-    // Fallback to default YouTube config
-    siteConfigs = [{
-      url: "youtube.com",
-      tagsToWatch: ["ytd-rich-item-renderer"],
-      tagsToCollapse: ["ytd-rich-section-renderer", "ytd-item-section-renderer"]
-    }];
-  }
-}
-
-// Find appropriate config for a given URL
-function getConfigForUrl(url) {
-  if (!url) return null;
-  
-  try {
-    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
-    
-    // Find config where the hostname matches or is a subdomain
-    const config = siteConfigs.find(config => {
-      return hostname === config.url || hostname.endsWith('.' + config.url);
-    });
-    
-    console.log(`📋 Config for ${hostname}:`, config);
-    return config;
-  } catch (error) {
-    console.error('💥 Error finding config for URL:', url, error);
-    return null;
-  }
-}
-
-// Send configuration to content script
-function sendConfigToTab(tabId, config) {
-  return new Promise((resolve) => {
-    if (!config) {
-      console.log(`📋 No config found for tab ${tabId}, using defaults`);
-      resolve(true);
-      return;
-    }
-    
-    chrome.tabs.sendMessage(
-      tabId,
-      {
-        type: "SET_CONFIG",
-        config: config
-      },
-      (response) => {
-        if (chrome.runtime.lastError) {
-          console.log(`💭 Could not send config to tab ${tabId}:`, chrome.runtime.lastError.message);
-          resolve(false);
-        } else {
-          console.log(`✅ Config sent successfully to tab ${tabId}:`, response);
-          resolve(true);
-        }
-      }
-    );
-  });
-}
-
-// Initialize configurations when background script starts
-loadSiteConfigs();
 
 const API = {
   baseUrl: "http://localhost:8000", // Change this to your API base URL
-  async fetchDistractingChunks(text, currentUrl) {
+  async fetchDistractingChunks(gridStructure, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
     
     // DEBUG: Log request data
     console.log('🔤 API REQUEST - fetchDistractingChunks:', {
       url: url,
       currentUrl: currentUrl,
-      textLength: text.length,
-      textPreview: text.substring(0, 200) + '...',
-      fullText: text // Log full text for debugging
+      totalGrids: gridStructure.totalGrids,
+      totalChildren: gridStructure.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0,
+      gridStructure: gridStructure // Log full grid structure for debugging
     });
     
     try {
       const requestBody = { 
-        html_text: text, 
+        gridStructure: gridStructure, 
         currentUrl: currentUrl
       };
       console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
@@ -212,6 +46,42 @@ const API = {
     }
   },
 };
+// Site configuration
+let siteConfigs = [];
+
+// Load site configurations from config.json
+async function loadSiteConfigs() {
+  try {
+    const response = await fetch(chrome.runtime.getURL('config.json'));
+    siteConfigs = await response.json();
+    console.log('📋 Site configurations loaded:', siteConfigs);
+  } catch (error) {
+    console.error('💥 Error loading site configurations:', error);
+  }
+}
+
+// Find appropriate config for a given URL
+function getConfigForUrl(url) {
+  if (!url) return null;
+  
+  try {
+    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    
+    // Find config where the hostname matches or is a subdomain
+    const config = siteConfigs.find(config => {
+      return hostname === config.url || hostname.endsWith('.' + config.url);
+    });
+    
+    console.log(`📋 Config for ${hostname}:`, config);
+    return config;
+  } catch (error) {
+    console.error('💥 Error finding config for URL:', url, error);
+    return null;
+  }
+}
+
+// Initialize configurations when background script starts
+loadSiteConfigs();
 
 // Track tab URLs to detect navigation
 const tabUrls = new Map();
@@ -264,14 +134,12 @@ function triggerInitialExtractionWithRetry(
     console.log(
       `🔄 Attempt ${attempts}/${maxRetries} to trigger initial extraction on tab ${tabId}`,
     );
-
     // First check if the tab still exists and is in a good state
     chrome.tabs.get(tabId, (tab) => {
       if (chrome.runtime.lastError) {
         console.log(`❌ Tab ${tabId} no longer exists or accessible`);
         return;
       }
-
       // Check if tab is fully loaded
       if (tab.status !== "complete") {
         console.log(`⏳ Tab ${tabId} status: ${tab.status}, waiting...`);
@@ -289,44 +157,41 @@ function triggerInitialExtractionWithRetry(
         return;
       }
 
-      // Tab is complete and on allowed website, first send config then trigger extraction
+      // Tab is complete and on allowed website, send initialization message with config
       const config = getConfigForUrl(tab.url);
       
-      // Send configuration first
-      sendConfigToTab(tabId, config).then((configSent) => {
-        // Then send initial extraction message
-        chrome.tabs.sendMessage(
-          tabId,
-          {
-            type: "INITIAL_EXTRACTION",
-          },
-          (response) => {
-            if (chrome.runtime.lastError) {
-              console.log(
-                `💭 Content script not ready on tab ${tabId}, attempt ${attempts}/${maxRetries}`,
-              );
+      // Send initialization message with bundled config
+      chrome.tabs.sendMessage(
+        tabId,
+        {
+          type: "Initialize",
+          config: config
+        },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            console.log(
+              `💭 Content script not ready on tab ${tabId}, attempt ${attempts}/${maxRetries}`,
+            );
 
-              // If content script isn't ready yet, retry
-              if (attempts < maxRetries) {
-                setTimeout(attemptExtraction, delay);
-              } else {
-                console.log(
-                  `⚠️ Max retries reached for tab ${tabId}, content script never became ready`,
-                );
-              }
+            // If content script isn't ready yet, retry
+            if (attempts < maxRetries) {
+              setTimeout(attemptExtraction, delay);
             } else {
               console.log(
-                `✅ Initial extraction triggered successfully on tab ${tabId} after ${attempts} attempts`,
+                `⚠️ Max retries reached for tab ${tabId}, content script never became ready`,
               );
             }
-          },
-        );
-      });
+          } else {
+            console.log(
+              `✅ Initialization completed successfully on tab ${tabId} after ${attempts} attempts`,
+            );
+          }
+        },
+      );
     });
   }
   attemptExtraction();
 }
-
 
 
 // Function to reset state on tab
@@ -412,52 +277,45 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 });
 
 
-// Function to process page text and handle content hiding
-async function analyzePageText(text, url, tabId) {
+// Function to process grid structure and handle content hiding
+async function analyzeGridStructure(gridStructure, url, tabId) {
   // Check if extension is enabled
   if (!extensionEnabled) {
     console.log("🚫 Extension disabled, skipping analysis");
     return;
   }
-  console.log('🔍 ANALYZE PAGE TEXT - Starting analysis:', {
+  
+  console.log('🔍 ANALYZE GRID STRUCTURE - Starting analysis:', {
     tabId: tabId,
     url: url,
-    textLength: text.length,
-    textSample: text.substring(0, 500) + '...'
+    totalGrids: gridStructure.totalGrids,
+    totalChildren: gridStructure.grids.reduce((sum, grid) => sum + grid.totalChildren, 0)
   });
 
-  const result = await API.fetchDistractingChunks(text, url);
+  const result = await API.fetchDistractingChunks(gridStructure, url);
   
-  console.log('📊 ANALYZE PAGE TEXT - API Result:', {
+  console.log('📊 ANALYZE GRID STRUCTURE - API Result:', {
     success: result.success,
     hasData: !!result.data,
-    hasChunks: !!(result.data && result.data.chunks),
-    chunksCount: result.data && result.data.chunks ? result.data.chunks.length : 0,
+    gridInstructions: result.data || [],
     error: result.error
   });
   
-  if (result.success && result.data && result.data) {
+  if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
       tabId,
       {
-        type: "HIDE_CONTENT_BY_TEXT",
-        videoAnalysis: result.data,
+        type: "HIDE_GRID_CHILDREN",
+        gridInstructions: result.data,
       },
       (response) => {
         if (chrome.runtime.lastError) {
-          console.log("💭 Could not send hide instructions to tab:", tabId);
+          console.log("💭 Could not send grid hide instructions to tab:", tabId);
         } else {
           console.log(
-            "✅ Content mark instructions sent successfully:",
+            "✅ Grid hide instructions sent successfully:",
             response,
           );
-          // Update stats when content is successfully marked
-          const markedCount = response?.markedCount || 0;
-          if (markedCount > 0) {
-            updateBlockedStats(markedCount, url);
-          }
-          
-
         }
       },
     );
@@ -478,27 +336,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   );
 
   switch (message.type) {
-    case 'ANALYZE_PAGE_TEXT':
-      console.log('🔍 Raw text received for analysis from tab:', sender.tab?.id);
-      console.log('📊 Text length received:', message.pageText?.length, 'characters');
+    case 'ANALYZE_GRID_STRUCTURE':
+      console.log('🔍 Grid structure received for analysis from tab:', sender.tab?.id);
+      console.log('📊 Grid structure received:', {
+        totalGrids: message.gridStructure?.totalGrids || 0,
+        totalChildren: message.gridStructure?.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0
+      });
       console.log('🌐 Current URL:', sender.tab?.url);
-      console.log('📝 First 500 chars of text:', message.pageText?.substring(0, 500) + '...');
       
-      // Call the analysis function with page text
-      analyzePageText(
-        message.pageText, 
+      // Call the analysis function with grid structure
+      analyzeGridStructure(
+        message.gridStructure, 
         sender.tab?.url, 
         sender.tab?.id
       );
 
       sendResponse({
         success: true,
-        message: "Page text sent for AI analysis",
-        textLength: message.pageText?.length,
+        message: "Grid structure sent for AI analysis",
+        totalGrids: message.gridStructure?.totalGrids || 0,
       });
       break;
-
-
 
     case "EXTENSION_TOGGLED":
       console.log("🔄 Extension toggled:", message.enabled);
@@ -512,46 +370,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       break;
 
-    case "GET_STATS":
-      console.log("📊 Stats requested by popup");
-      // Get current tab to determine site stats
-      chrome.tabs
-        .query({ active: true, currentWindow: true })
-        .then((tabs) => {
-          let currentSiteStats = { blockedOnSite: 0, lastActivity: null };
-          let hostname = "unknown";
-
-          if (tabs[0] && tabs[0].url) {
-            try {
-              hostname = new URL(tabs[0].url).hostname
-                .toLowerCase()
-                .replace(/^www\./, "");
-              currentSiteStats = siteStats[hostname] || currentSiteStats;
-            } catch (error) {
-              console.error("💥 Error parsing current tab URL:", error);
-            }
-          }
-
-          sendResponse({
-            success: true,
-            siteStats: currentSiteStats,
-            globalStats: globalStats,
-            enabled: extensionEnabled,
-            hostname: hostname,
-          });
-        })
-        .catch((error) => {
-          console.error("💥 Error getting current tab for stats:", error);
-          sendResponse({
-            success: true,
-            siteStats: { blockedOnSite: 0, lastActivity: null },
-            globalStats: globalStats,
-            enabled: extensionEnabled,
-            hostname: "unknown",
-          });
-        });
-      return true; // Keep message channel open for async response
-      break;
     default:
       sendResponse({ error: "Unknown message type" });
   }
