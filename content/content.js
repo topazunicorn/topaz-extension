@@ -577,60 +577,68 @@ function handleMutation(mutationsList, observer) {
   }, timeoutDuration);
 }
   
-function processMutations(mutationsList) {
-  const affectedGrids = new Set();
-  
-  for (const mutation of mutationsList) {
-    let targetGrid = null;
-    for (const grid of gridTracker.getAllGrids()) {
-      if (grid.element === mutation.target || grid.element.contains(mutation.target)) {
-        targetGrid = grid;
-        break;
-      }
-    }
-    if (targetGrid) {
-      affectedGrids.add(targetGrid);
-    }
-  }
-  
-  if (affectedGrids.size === 0) {
-    return;
-  }
-  
-  const newGridChanges = [];
-  
-  for (const grid of affectedGrids) {
-    const oldChildrenIds = new Set(grid.children.map(child => child.id));
+  function processMutations(mutationsList) {
+    const affectedGrids = new Set();
     
-    if (gridTracker.updateGridChildren(grid)) {
-      const newChildren = grid.children.filter(child => !oldChildrenIds.has(child.id));
-      
-      if (newChildren.length > 0) {
-        const gridData = {
-          id: grid.id,
-          gridText: grid.element.innerText,
-          children: newChildren.map(child => ({
-            id: child.id,
-            text: child.text,
-          }))
-        };
-        
-        newGridChanges.push(gridData);
+    for (const mutation of mutationsList) {
+      let targetGrid = null;
+      for (const grid of gridTracker.getAllGrids()) {
+        if (grid.element === mutation.target || grid.element.contains(mutation.target)) {
+          targetGrid = grid;
+          break;
+        }
+      }
+      if (targetGrid) {
+        affectedGrids.add(targetGrid);
       }
     }
-  }
-  
-  if (newGridChanges.length > 0) {
-    sendMessageToBackground({
-      type: 'ANALYZE_GRID_STRUCTURE',
-      gridStructure: {
-        timestamp: new Date().toISOString(),
-        totalGrids: newGridChanges.length,
-        grids: newGridChanges
+    
+    if (affectedGrids.size === 0) {
+      return;
+    }
+    
+    const newGridChanges = [];
+    const allNewChildren = [];
+    
+    for (const grid of affectedGrids) {
+      const oldChildrenIds = new Set(grid.children.map(child => child.id));
+      
+      if (gridTracker.updateGridChildren(grid)) {
+        const newChildren = grid.children.filter(child => !oldChildrenIds.has(child.id));
+        
+        if (newChildren.length > 0) {
+          // Blur new children as they're found
+          newChildren.forEach(child => {
+            gridTracker.blurElementById(child.id);
+          });
+          
+          allNewChildren.push(...newChildren);
+          
+          const gridData = {
+            id: grid.id,
+            gridText: grid.element.innerText,
+            children: newChildren.map(child => ({
+              id: child.id,
+              text: child.text,
+            }))
+          };
+          
+          newGridChanges.push(gridData);
+        }
       }
-    });
+    }
+    
+    if (newGridChanges.length > 0) {
+      sendMessageToBackground({
+        type: 'ANALYZE_GRID_STRUCTURE',
+        gridStructure: {
+          timestamp: new Date().toISOString(),
+          totalGrids: newGridChanges.length,
+          grids: newGridChanges
+        }
+      });
+    }
   }
-}
 
 async function handleInitialExtraction() {
   // Wait for document to be complete
