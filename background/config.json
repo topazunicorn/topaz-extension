@@ -1,7 +1,7 @@
 {
   "youtube": {
     "url": "youtube.com",
-    "tagsToIgnore": [],
+    "tagsToIgnore": ["ytd-continuation-item-renderer"],
     "tagsToCollapse": ["ytd-rich-section-renderer"]
   }
 }
