@@ -570,7 +570,7 @@ function stopObserving() {
 }
 
 function handleMutation(mutationsList, observer) {
-  const timeoutDuration = 300;
+  const timeoutDuration = 100;
   clearTimeout(window.topazMutationTimeout);
   window.topazMutationTimeout = setTimeout(() => {
     processMutations(mutationsList);
@@ -671,7 +671,7 @@ async function handleInitialExtraction() {
 
 async function waitForDynamicContent() {
   const maxWaitTime = 10000; // Max 10 seconds
-  const checkInterval = 300; // Check every 500ms
+  const checkInterval = 50; // Check every 500ms
   const startTime = Date.now();
   let lastContentLength = 0;
   let stableCount = 0;
