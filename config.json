@@ -1,7 +1,15 @@
 [
   {
-    "url": "youtube.com",
-    "tagsToCollapse": ["ytd-rich-section-renderer", "ytd-item-section-renderer"],
+    "url": "^(https?:\/\/)?(www\\.)?youtube\\.com\\/?$",
+    "tagsToCollapse": [
+      "ytd-rich-section-renderer",
+      "ytd-item-section-renderer"
+    ],
     "tagsToIgnore": ["ytd-continuation-item-renderer", "body"]
+  },
+  {
+    "url": "^(https?://)?(www\\.)?youtube\\.com/results",
+    "tagsToCollapse": [],
+    "tagsToIgnore": ["body"]
   }
-] 
+]
