@@ -4,27 +4,23 @@ const API = {
   baseUrl: "http://localhost:8000", // Change this to your API base URL
   async fetchDistractingChunks(gridStructure, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
-
+    
     // DEBUG: Log request data
-    console.log("🔤 API REQUEST - fetchDistractingChunks:", {
+    console.log('🔤 API REQUEST - fetchDistractingChunks:', {
       url: url,
       currentUrl: currentUrl,
       totalGrids: gridStructure.totalGrids,
-      totalChildren:
-        gridStructure.grids?.reduce(
-          (sum, grid) => sum + grid.totalChildren,
-          0,
-        ) || 0,
-      gridStructure: gridStructure, // Log full grid structure for debugging
+      totalChildren: gridStructure.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0,
+      gridStructure: gridStructure // Log full grid structure for debugging
     });
-
+    
     try {
-      const requestBody = {
-        gridStructure: gridStructure,
-        currentUrl: currentUrl,
+      const requestBody = { 
+        gridStructure: gridStructure, 
+        currentUrl: currentUrl
       };
-      console.log("📤 Request body:", JSON.stringify(requestBody, null, 2));
-
+      console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
+      
       const response = await fetch(url, {
         method: "POST",
         headers: {
@@ -41,10 +37,10 @@ const API = {
 
       return { success: true, data };
     } catch (error) {
-      console.error("💥 Chunk fetching failed:", error);
-      console.error("💥 Error details:", {
+      console.error('💥 Chunk fetching failed:', error);
+      console.error('💥 Error details:', {
         message: error.message,
-        stack: error.stack,
+        stack: error.stack
       });
       return { success: false, error: error.message };
     }
@@ -56,40 +52,30 @@ let siteConfigs = [];
 // Load site configurations from config.json
 async function loadSiteConfigs() {
   try {
-    const response = await fetch(chrome.runtime.getURL("config.json"));
+    const response = await fetch(chrome.runtime.getURL('config.json'));
     siteConfigs = await response.json();
-    console.log("📋 Site configurations loaded:", siteConfigs);
+    console.log('📋 Site configurations loaded:', siteConfigs);
   } catch (error) {
-    console.error("💥 Error loading site configurations:", error);
+    console.error('💥 Error loading site configurations:', error);
   }
 }
 
 // Find appropriate config for a given URL
 function getConfigForUrl(url) {
   if (!url) return null;
-
+  
   try {
-    const cleanUrl = url.toLowerCase().replace(/^https?:\/\/(www\.)?/, "");
-
-    // Find config where the URL matches the regex pattern
-    const config = siteConfigs.find((config) => {
-      try {
-        const regex = new RegExp(config.url);
-        return regex.test(cleanUrl);
-      } catch (regexError) {
-        console.error(
-          "💥 Invalid regex pattern in config:",
-          config.url,
-          regexError,
-        );
-        return false;
-      }
+    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    
+    // Find config where the hostname matches or is a subdomain
+    const config = siteConfigs.find(config => {
+      return hostname === config.url || hostname.endsWith('.' + config.url);
     });
-
-    console.log(`📋 Config for ${cleanUrl}:`, config);
+    
+    console.log(`📋 Config for ${hostname}:`, config);
     return config;
   } catch (error) {
-    console.error("💥 Error finding config for URL:", url, error);
+    console.error('💥 Error finding config for URL:', url, error);
     return null;
   }
 }
@@ -173,13 +159,13 @@ function triggerInitialExtractionWithRetry(
 
       // Tab is complete and on allowed website, send initialization message with config
       const config = getConfigForUrl(tab.url);
-
+      
       // Send initialization message with bundled config
       chrome.tabs.sendMessage(
         tabId,
         {
           type: "Initialize",
-          config: config,
+          config: config
         },
         (response) => {
           if (chrome.runtime.lastError) {
@@ -206,6 +192,7 @@ function triggerInitialExtractionWithRetry(
   }
   attemptExtraction();
 }
+
 
 // Function to reset state on tab
 function resetTabState(tabId) {
@@ -265,19 +252,13 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     const previousUrl = tabUrls.get(tabId);
     if (!previousUrl) {
       // First time seeing this tab with an allowed URL
-      console.log(
-        "🆕 First time seeing tab with allowed URL, triggering initial extraction",
-      );
+      console.log("🆕 First time seeing tab with allowed URL, triggering initial extraction");
       tabUrls.set(tabId, tab.url);
       triggerInitialExtractionWithRetry(tabId);
     } else if (previousUrl !== tab.url) {
       // URL changed to a different allowed site
       console.log(
-        "🌐 URL changed from",
-        previousUrl,
-        "to",
-        tab.url,
-        "- resetting state and triggering initial extraction",
+        "🌐 URL changed from", previousUrl, "to", tab.url, "- resetting state and triggering initial extraction",
       );
       resetTabState(tabId);
       tabUrls.set(tabId, tab.url);
@@ -295,6 +276,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   }
 });
 
+
 // Function to process grid structure and handle content hiding
 async function analyzeGridStructure(gridStructure, url, tabId) {
   // Check if extension is enabled
@@ -302,26 +284,23 @@ async function analyzeGridStructure(gridStructure, url, tabId) {
     console.log("🚫 Extension disabled, skipping analysis");
     return;
   }
-
-  console.log("🔍 ANALYZE GRID STRUCTURE - Starting analysis:", {
+  
+  console.log('🔍 ANALYZE GRID STRUCTURE - Starting analysis:', {
     tabId: tabId,
     url: url,
     totalGrids: gridStructure.totalGrids,
-    totalChildren: gridStructure.grids.reduce(
-      (sum, grid) => sum + grid.totalChildren,
-      0,
-    ),
+    totalChildren: gridStructure.grids.reduce((sum, grid) => sum + grid.totalChildren, 0)
   });
 
   const result = await API.fetchDistractingChunks(gridStructure, url);
-
-  console.log("📊 ANALYZE GRID STRUCTURE - API Result:", {
+  
+  console.log('📊 ANALYZE GRID STRUCTURE - API Result:', {
     success: result.success,
     hasData: !!result.data,
     gridInstructions: result.data || [],
-    error: result.error,
+    error: result.error
   });
-
+  
   if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
       tabId,
@@ -331,15 +310,16 @@ async function analyzeGridStructure(gridStructure, url, tabId) {
       },
       (response) => {
         if (chrome.runtime.lastError) {
-          console.log(
-            "💭 Could not send grid hide instructions to tab:",
-            tabId,
-          );
+          console.log("💭 Could not send grid hide instructions to tab:", tabId);
         } else {
-          console.log("✅ Grid hide instructions sent successfully:", response);
+          console.log(
+            "✅ Grid hide instructions sent successfully:",
+            response,
+          );
         }
       },
     );
+
   } else if (result.success) {
     console.log("ℹ️ No distracting content to hide from this page");
   } else {
@@ -356,26 +336,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   );
 
   switch (message.type) {
-    case "ANALYZE_GRID_STRUCTURE":
-      console.log(
-        "🔍 Grid structure received for analysis from tab:",
-        sender.tab?.id,
-      );
-      console.log("📊 Grid structure received:", {
+    case 'ANALYZE_GRID_STRUCTURE':
+      console.log('🔍 Grid structure received for analysis from tab:', sender.tab?.id);
+      console.log('📊 Grid structure received:', {
         totalGrids: message.gridStructure?.totalGrids || 0,
-        totalChildren:
-          message.gridStructure?.grids?.reduce(
-            (sum, grid) => sum + grid.totalChildren,
-            0,
-          ) || 0,
+        totalChildren: message.gridStructure?.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0
       });
-      console.log("🌐 Current URL:", sender.tab?.url);
-
+      console.log('🌐 Current URL:', sender.tab?.url);
+      
       // Call the analysis function with grid structure
       analyzeGridStructure(
-        message.gridStructure,
-        sender.tab?.url,
-        sender.tab?.id,
+        message.gridStructure, 
+        sender.tab?.url, 
+        sender.tab?.id
       );
 
       sendResponse({
