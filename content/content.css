@@ -93,7 +93,7 @@
   font-weight: bold;
   z-index: 9999;
   pointer-events: none;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);  
 }
 
 /* Animations */
@@ -107,4 +107,32 @@
   transition: opacity 0.3s ease-out, transform 0.3s ease-out;
   opacity: 0;
   transform: scale(0.95);
+}
+
+/* Blur Overlay */
+.topaz-blur-overlay {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 8px;
+  z-index: 9999;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  opacity: 0;
+}
+
+/* Grid Highlighting */
+.topaz-grid-highlighted {
+  position: relative;
+  border-radius: 12px;
+  outline-offset: 2px;
+  transition: outline 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+}
+
+/* Child Highlighting */
+.topaz-child-highlighted {
+  position: relative;
+  border-radius: 8px;
+  outline-offset: 1px;
 } 

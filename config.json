@@ -1,7 +1,7 @@
 [
   {
     "url": "youtube.com",
-    "tagsToWatch": ["ytd-rich-item-renderer"],
-    "tagsToCollapse": ["ytd-rich-section-renderer", "ytd-item-section-renderer"]
+    "tagsToCollapse": ["ytd-rich-section-renderer", "ytd-item-section-renderer"],
+    "tagsToIgnore": ["ytd-continuation-item-renderer", "body"]
   }
 ] 
