@@ -479,24 +479,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.blockedCount && message.currentUrl) {
         updateStats(message.blockedCount, message.currentUrl);
 
-        // Send blocked items to popup if available
-        if (
-          message.blockedItems &&
-          Array.isArray(message.blockedItems) &&
-          message.blockedItems.length > 0
-        ) {
-          // Send message to popup (runtime.sendMessage will reach popup if it's open)
-          chrome.runtime
-            .sendMessage({
-              type: "BLOCKED_ITEMS_UPDATE",
-              blockedItems: message.blockedItems,
-              currentUrl: message.currentUrl,
-            })
-            .catch(() => {
-              // Popup might not be open, ignore error
-            });
-        }
-
         sendResponse({
           success: true,
           message: "Stats updated",
@@ -505,6 +487,61 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({
           success: false,
           message: "Missing required data for stats update",
+        });
+      }
+      break;
+    case "UNDO_BLOCK":
+      console.log(`📨 BACKGROUND: Received UNDO_BLOCK message:`, message);
+      if (message.elementId) {
+        // Get current active tab since popup doesn't have sender.tab
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          if (tabs[0]) {
+            console.log(
+              `🎯 BACKGROUND: Sending UNHIDE_ELEMENT to tab ${tabs[0].id} for element ${message.elementId}`,
+            );
+            chrome.tabs.sendMessage(
+              tabs[0].id,
+              {
+                type: "UNHIDE_ELEMENT",
+                elementId: message.elementId,
+              },
+              (response) => {
+                if (chrome.runtime.lastError) {
+                  console.log(
+                    `❌ BACKGROUND: Error sending unhide message:`,
+                    chrome.runtime.lastError,
+                  );
+                  sendResponse({
+                    success: false,
+                    message: "Failed to unhide element",
+                  });
+                } else {
+                  console.log(
+                    `✅ BACKGROUND: Unhide response received:`,
+                    response,
+                  );
+                  sendResponse({
+                    success: true,
+                    message: "Element unhidden successfully",
+                  });
+                }
+              },
+            );
+          } else {
+            console.log(`❌ BACKGROUND: No active tab found`);
+            sendResponse({
+              success: false,
+              message: "No active tab found",
+            });
+          }
+        });
+      } else {
+        console.log(`❌ BACKGROUND: Missing element ID:`, {
+          elementId: message.elementId,
+        });
+        sendResponse({
+          success: false,
+          message: "Missing element ID",
         });
       }
       break;

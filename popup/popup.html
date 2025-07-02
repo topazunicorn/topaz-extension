@@ -7,6 +7,9 @@
     </head>
     <body>
         <div class="container">
+            <!-- Version -->
+            <div class="version">v0.0.1</div>
+
             <!-- Main toggle button -->
             <div class="toggle-section">
                 <button id="enableToggle" class="toggle-button enabled">
@@ -40,17 +43,19 @@
             <div class="blocked-items-section">
                 <div class="blocked-items-header">
                     <h3>Recently Blocked</h3>
+                    <button
+                        id="refreshBlockedItems"
+                        class="refresh-button"
+                        title="Refresh"
+                    >
+                        ↻
+                    </button>
                 </div>
                 <div class="blocked-items-container">
                     <div id="blockedItemsList" class="blocked-items-list">
                         <div class="no-items-message">No items blocked yet</div>
                     </div>
                 </div>
-            </div>
-
-            <!-- Footer -->
-            <div class="footer">
-                <div class="version">v1.0.0</div>
             </div>
         </div>
         <script src="popup.js"></script>

@@ -161,6 +161,17 @@ class GridTracker {
       return false;
     }
 
+    // Store old children state before updating
+    const oldChildrenMap = new Map();
+    if (gridObject.children) {
+      gridObject.children.forEach((child) => {
+        oldChildrenMap.set(child.id, {
+          isHidden: child.isHidden,
+          element: child.element,
+        });
+      });
+    }
+
     const children = Array.from(gridObject.element.children);
     const newChildren = [];
 
@@ -193,6 +204,19 @@ class GridTracker {
         element: child,
         text: child.innerText,
       };
+
+      // Preserve hidden state from old children or check DOM state
+      const oldChild = oldChildrenMap.get(childId);
+      if (oldChild && oldChild.element === child && oldChild.isHidden) {
+        // Preserve isHidden if it's the same element
+        childObject.isHidden = true;
+      } else if (
+        child.style.display === "none" ||
+        child.dataset.topazState === "hidden"
+      ) {
+        // Check DOM state for hidden elements
+        childObject.isHidden = true;
+      }
 
       newChildren.push(childObject);
     });
@@ -249,6 +273,225 @@ class GridTracker {
 
   getAllChildren() {
     return this.grids.flatMap((grid) => grid.children);
+  }
+
+  syncHiddenStates() {
+    console.log(`🔄 Syncing hidden states from DOM...`);
+    let syncedCount = 0;
+
+    // First, find all DOM elements that are hidden by Topaz
+    const hiddenDomElements = document.querySelectorAll(
+      '[data-topaz-state="hidden"]',
+    );
+    console.log(`🔍 Found ${hiddenDomElements.length} hidden DOM elements`);
+
+    // Create a map of hidden elements for faster lookup
+    const hiddenElementsMap = new Set();
+    hiddenDomElements.forEach((el) => hiddenElementsMap.add(el));
+
+    // Now sync the grid children with DOM state
+    for (const grid of this.grids) {
+      // First check if the grid itself might need refreshing
+      if (grid.element && document.contains(grid.element)) {
+        // Update children to catch any new elements
+        this.updateGridChildren(grid);
+      }
+
+      for (const child of grid.children) {
+        if (!child.element || !document.contains(child.element)) {
+          continue;
+        }
+
+        // Check if this element is in our hidden set
+        const wasHidden = child.isHidden;
+        const isNowHidden =
+          hiddenElementsMap.has(child.element) ||
+          child.element.style.display === "none" ||
+          child.element.dataset.topazState === "hidden";
+
+        if (isNowHidden && !wasHidden) {
+          child.isHidden = true;
+          syncedCount++;
+          console.log(
+            `  ✅ Synced hidden state for ${child.id}: ${child.text?.substring(0, 50)}...`,
+          );
+        } else if (!isNowHidden && wasHidden) {
+          child.isHidden = false;
+          console.log(`  ✅ Synced unhidden state for ${child.id}`);
+        }
+      }
+    }
+
+    // If we found hidden DOM elements but didn't sync them all, try to find their grids
+    if (hiddenDomElements.length > syncedCount) {
+      console.log(
+        `⚠️ Found ${hiddenDomElements.length} hidden DOM elements but only synced ${syncedCount}`,
+      );
+      console.log(
+        `🔍 Attempting to find grids for unsynced hidden elements...`,
+      );
+
+      // Re-scan for grids to ensure we have all containers
+      this.findAllGridContainers();
+
+      // Try syncing again with the updated grid structure
+      let additionalSynced = 0;
+      for (const grid of this.grids) {
+        for (const child of grid.children) {
+          if (!child.element || !document.contains(child.element)) {
+            continue;
+          }
+
+          if (!child.isHidden && hiddenElementsMap.has(child.element)) {
+            child.isHidden = true;
+            additionalSynced++;
+            console.log(
+              `  ✅ Additionally synced hidden state for ${child.id}`,
+            );
+          }
+        }
+      }
+
+      syncedCount += additionalSynced;
+
+      // If still not all synced, try to find parent grids for untracked hidden elements
+      if (syncedCount < hiddenDomElements.length) {
+        console.log(
+          `🔍 Still missing ${hiddenDomElements.length - syncedCount} hidden elements. Searching for their parent grids...`,
+        );
+
+        hiddenDomElements.forEach((hiddenEl) => {
+          // Check if this element is already tracked
+          let isTracked = false;
+          for (const grid of this.grids) {
+            if (grid.children.some((child) => child.element === hiddenEl)) {
+              isTracked = true;
+              break;
+            }
+          }
+
+          if (!isTracked) {
+            // Try to find a parent grid for this element
+            let parent = hiddenEl.parentElement;
+            while (parent && parent !== document.body) {
+              // Check if this parent is a grid
+              const parentGrid = this.grids.find(
+                (grid) => grid.element === parent,
+              );
+              if (parentGrid) {
+                // Add this hidden element as a child of the grid
+                const childId = `${parentGrid.id}c${parentGrid.children.length}`;
+                const childObject = {
+                  id: childId,
+                  element: hiddenEl,
+                  text: hiddenEl.innerText,
+                  isHidden: true,
+                };
+                parentGrid.children.push(childObject);
+                syncedCount++;
+                console.log(
+                  `  ✅ Added untracked hidden element to grid ${parentGrid.id}: ${childObject.text?.substring(0, 50)}...`,
+                );
+                break;
+              }
+              parent = parent.parentElement;
+            }
+          }
+        });
+      }
+    }
+
+    console.log(
+      `🔄 Sync complete: ${syncedCount} elements marked as hidden out of ${hiddenDomElements.length} found in DOM`,
+    );
+    return syncedCount;
+  }
+
+  getHiddenElements() {
+    // First sync the hidden states from DOM
+    this.syncHiddenStates();
+
+    const hiddenElements = [];
+
+    console.log(`🔍 getHiddenElements: Starting scan...`);
+    console.log(`📊 Total grids to check: ${this.grids.length}`);
+
+    for (const grid of this.grids) {
+      console.log(
+        `\n🔍 Checking grid ${grid.id} with ${grid.children.length} children`,
+      );
+
+      for (const child of grid.children) {
+        console.log(`  🔸 Checking child ${child.id}:`);
+
+        // Check if element exists
+        if (!child.element) {
+          console.log(`    ❌ No element reference`);
+          continue;
+        }
+
+        // Check if element is in document
+        if (!document.contains(child.element)) {
+          console.log(`    ❌ Element not in document`);
+          continue;
+        }
+
+        // Log element state
+        console.log(`    📋 Element state:`, {
+          display: child.element.style.display,
+          topazState: child.element.dataset.topazState,
+          isHidden: child.isHidden,
+          tagName: child.element.tagName,
+          textPreview:
+            (child.text || child.element.innerText).substring(0, 50) + "...",
+        });
+
+        // Check if element is hidden - now simplified since we synced
+        if (child.isHidden === true) {
+          const hiddenItem = {
+            text: child.text || child.element.innerText,
+            id: child.id,
+          };
+          hiddenElements.push(hiddenItem);
+          console.log(`    ✅ Added to hidden elements:`, hiddenItem.id);
+        } else {
+          console.log(`    ⏭️ Not hidden, skipping`);
+        }
+      }
+    }
+
+    console.log(
+      `\n📊 getHiddenElements: Found ${hiddenElements.length} hidden elements`,
+    );
+    console.log(
+      `🔍 Hidden element IDs:`,
+      hiddenElements.map((e) => e.id),
+    );
+
+    // Validate the array before returning
+    if (!Array.isArray(hiddenElements)) {
+      console.error(`❌ hiddenElements is not an array!`, hiddenElements);
+      return [];
+    }
+
+    // Validate each element in the array
+    const validatedElements = hiddenElements.filter((item) => {
+      if (!item || typeof item !== "object") {
+        console.error(`❌ Invalid hidden element item:`, item);
+        return false;
+      }
+      if (!item.id || !item.text) {
+        console.error(`❌ Hidden element missing id or text:`, item);
+        return false;
+      }
+      return true;
+    });
+
+    console.log(
+      `✅ Validated ${validatedElements.length} of ${hiddenElements.length} hidden elements`,
+    );
+
+    return validatedElements;
   }
 
   highlightAllGrids() {
@@ -436,7 +679,6 @@ const gridTracker = new GridTracker();
 function hideGridChildrenByIds(gridInstructions) {
   let totalHidden = 0;
   let totalAttempted = 0;
-  let blockedItems = [];
 
   // 🗑️ DEBUG: Log deletion instructions received
   console.log("🗑️ DELETION INSTRUCTIONS:", {
@@ -477,15 +719,22 @@ function hideGridChildrenByIds(gridInstructions) {
           }
           gridTracker.removeBlurById(child.id);
 
+          console.log(`🎯 HIDING: Before state for ${childId}:`, {
+            display: child.element.style.display,
+            topazState: child.element.dataset.topazState,
+            isHidden: child.isHidden,
+          });
+
           child.element.style.display = "none";
           child.element.dataset.topazState = "hidden";
           child.isHidden = true;
           totalHidden++;
 
-          // Collect blocked item text
-          if (child.text && child.text.trim()) {
-            blockedItems.push(child.text.trim());
-          }
+          console.log(`✅ HIDING: After state for ${childId}:`, {
+            display: child.element.style.display,
+            topazState: child.element.dataset.topazState,
+            isHidden: child.isHidden,
+          });
 
           console.log(
             `✅ Hidden child ${childId} (${child.element.tagName}): "${child.text}"`,
@@ -507,17 +756,71 @@ function hideGridChildrenByIds(gridInstructions) {
         : "0%",
   });
 
+  // Verify hidden elements are tracked in GridTracker
+  console.log("🔍 VERIFICATION: Checking GridTracker state after hiding...");
+  const hiddenCount = gridTracker.getHiddenElements().length;
+  console.log(`📊 GridTracker reports ${hiddenCount} hidden elements`);
+
   // Send stats update to background script
   if (totalHidden > 0) {
     sendMessageToBackground({
       type: "CONTENT_BLOCKED",
       blockedCount: totalHidden,
       currentUrl: window.location.href,
-      blockedItems: blockedItems,
     });
   }
 
   return totalHidden;
+}
+
+function unhideElementById(elementId) {
+  console.log(`🔄 ATTEMPTING TO UNHIDE ELEMENT: ${elementId}`);
+
+  // First try to find it as a grid
+  const grid = gridTracker.getGridById(elementId);
+  if (grid && grid.element && document.contains(grid.element)) {
+    console.log(`✅ FOUND GRID TO UNHIDE: ${elementId}`);
+    grid.element.style.removeProperty("display");
+    grid.element.removeAttribute("data-topaz-state");
+    return true;
+  }
+
+  // Then try to find it as a child in any grid
+  for (const grid of gridTracker.getAllGrids()) {
+    const child = grid.children.find((c) => c.id === elementId);
+    if (child && child.element && document.contains(child.element)) {
+      console.log(`✅ FOUND CHILD TO UNHIDE: ${elementId} in grid ${grid.id}`);
+      console.log(`🔍 ELEMENT STATE BEFORE:`, {
+        display: child.element.style.display,
+        topazState: child.element.dataset.topazState,
+        isHidden: child.isHidden,
+      });
+
+      // Remove the display: none style completely
+      child.element.style.removeProperty("display");
+      child.element.removeAttribute("data-topaz-state");
+      child.isHidden = false;
+
+      console.log(`🔍 ELEMENT STATE AFTER:`, {
+        display: child.element.style.display,
+        topazState: child.element.dataset.topazState,
+        isHidden: child.isHidden,
+      });
+
+      return true;
+    }
+  }
+
+  console.log(`❌ ELEMENT NOT FOUND FOR UNHIDING: ${elementId}`);
+  console.log(
+    `🔍 AVAILABLE GRIDS:`,
+    gridTracker.getAllGrids().map((g) => ({
+      id: g.id,
+      childrenIds: g.children.map((c) => c.id),
+    })),
+  );
+
+  return false;
 }
 
 function getSearchQuery() {
@@ -985,6 +1288,8 @@ function sendMessageToBackground(message) {
 
 function setupMessageListener() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    console.log(`📨 CONTENT SCRIPT: Received message:`, message.type);
+
     switch (message.type) {
       case "Initialize":
         // Reset state first, then initialize
@@ -1042,10 +1347,121 @@ function setupMessageListener() {
         sendResponse({ success: true });
         break;
 
+      case "UNHIDE_ELEMENT":
+        console.log(`📨 RECEIVED UNHIDE_ELEMENT MESSAGE:`, message);
+        if (message.elementId) {
+          console.log(
+            `🎯 ATTEMPTING TO UNHIDE ELEMENT ID: ${message.elementId}`,
+          );
+          const success = unhideElementById(message.elementId);
+          console.log(`📊 UNHIDE RESULT:`, {
+            success,
+            elementId: message.elementId,
+          });
+          sendResponse({
+            success: success,
+            message: success ? "Element unhidden" : "Element not found",
+          });
+        } else {
+          console.log(`❌ MISSING ELEMENT ID IN UNHIDE MESSAGE`);
+          sendResponse({
+            success: false,
+            message: "Missing element ID",
+          });
+        }
+        break;
+
+      case "GET_HIDDEN_ELEMENTS":
+        console.log(`📋 GETTING HIDDEN ELEMENTS FOR POPUP`);
+        console.log(`📊 GridTracker state:`, {
+          totalGrids: gridTracker.grids.length,
+          totalChildren: gridTracker.getAllChildren().length,
+        });
+
+        const hiddenElements = gridTracker.getHiddenElements();
+        console.log(`📊 FOUND ${hiddenElements.length} HIDDEN ELEMENTS`);
+
+        // Validate the hidden elements array
+        if (!Array.isArray(hiddenElements)) {
+          console.error(
+            `❌ getHiddenElements did not return an array!`,
+            hiddenElements,
+          );
+          sendResponse({
+            success: false,
+            error: "Invalid hidden elements data",
+          });
+          break;
+        }
+
+        console.log(`🔍 Hidden elements array validation:`, {
+          isArray: Array.isArray(hiddenElements),
+          length: hiddenElements.length,
+          firstElement: hiddenElements[0] || "none",
+          allHaveId: hiddenElements.every((el) => el && el.id),
+          allHaveText: hiddenElements.every((el) => el && el.text),
+        });
+
+        if (hiddenElements.length > 0) {
+          console.log(`✅ Hidden elements details:`, hiddenElements);
+        } else {
+          console.log(
+            `⚠️ No hidden elements found. Checking for DOM elements with display:none...`,
+          );
+          let domHiddenCount = 0;
+          document
+            .querySelectorAll('[style*="display: none"]')
+            .forEach((el) => {
+              if (el.dataset.topazState === "hidden") {
+                domHiddenCount++;
+                console.log(
+                  `  Found hidden element in DOM:`,
+                  el.tagName,
+                  el.innerText.substring(0, 50),
+                );
+              }
+            });
+          console.log(
+            `  Total DOM elements with topaz hidden state: ${domHiddenCount}`,
+          );
+        }
+
+        // Create a clean copy of the array to avoid any reference issues
+        const cleanHiddenElements = hiddenElements.map((item) => ({
+          id: item.id,
+          text: item.text,
+        }));
+
+        const responseData = {
+          success: true,
+          hiddenElements: cleanHiddenElements,
+        };
+
+        console.log(`📤 SENDING RESPONSE TO POPUP:`, responseData);
+        console.log(
+          `📊 Response contains ${responseData.hiddenElements.length} items`,
+        );
+        console.log(
+          `🔍 Response data structure:`,
+          JSON.stringify(responseData, null, 2),
+        );
+
+        try {
+          sendResponse(responseData);
+          console.log(`✅ Response sent successfully`);
+        } catch (error) {
+          console.error(`❌ Error sending response:`, error);
+        }
+        break;
+
       default:
+        console.log(`❌ Unknown message type: ${message.type}`);
         sendResponse({ error: "Unknown message type" });
     }
 
+    console.log(
+      `📨 CONTENT SCRIPT: Message handling complete for: ${message.type}`,
+    );
     return true;
   });
 }
