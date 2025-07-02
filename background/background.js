@@ -5,28 +5,17 @@ const API = {
   async fetchDistractingChunks(gridStructure, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
     
-    // DEBUG: Log request data
-    console.log('🔤 API REQUEST - fetchDistractingChunks:', {
-      url: url,
-      currentUrl: currentUrl,
-      totalGrids: gridStructure.totalGrids,
-      totalChildren: gridStructure.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0,
-      gridStructure: gridStructure // Log full grid structure for debugging
-    });
-    
     try {
       const requestBody = { 
         gridStructure: gridStructure, 
         currentUrl: currentUrl
       };
-      console.log('📤 Request body:', JSON.stringify(requestBody, null, 2));
       
       const response = await fetch(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-
         body: JSON.stringify(requestBody),
       });
 
@@ -37,11 +26,48 @@ const API = {
 
       return { success: true, data };
     } catch (error) {
-      console.error('💥 Chunk fetching failed:', error);
-      console.error('💥 Error details:', {
-        message: error.message,
-        stack: error.stack
+      return { success: false, error: error.message };
+    }
+  },
+
+  async fetchBetterSearchResults(gridStructure, currentUrl) {
+    const url = `${this.baseUrl}/fetch_search_results`;
+    
+    // SEARCH PIPELINE: Log search request
+    console.log('🔍 SEARCH API REQUEST:', {
+      searchQuery: gridStructure.searchQuery,
+      url: currentUrl,
+      totalGrids: gridStructure.totalGrids
+    });
+    
+    try {
+      const requestBody = { 
+        gridStructure: gridStructure, 
+        currentUrl: currentUrl
+      };
+      
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestBody),
       });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      const data = await response.json();
+
+      // SEARCH PIPELINE: Log search response
+      console.log('📊 SEARCH API RESPONSE:', {
+        success: true,
+        instructionsCount: data?.length || 0
+      });
+
+      return { success: true, data };
+    } catch (error) {
+      console.log('❌ SEARCH API ERROR:', error.message);
       return { success: false, error: error.message };
     }
   },
@@ -53,10 +79,21 @@ let siteConfigs = [];
 async function loadSiteConfigs() {
   try {
     const response = await fetch(chrome.runtime.getURL('config.json'));
-    siteConfigs = await response.json();
-    console.log('📋 Site configurations loaded:', siteConfigs);
+    const rawConfigs = await response.json();
+    
+    // Convert object to array format for easier searching
+    siteConfigs = Object.keys(rawConfigs).map(key => ({
+      ...rawConfigs[key],
+      configKey: key
+    }));
+    
+    console.log('🔧 CONFIGS LOADED:', {
+      totalConfigs: siteConfigs.length,
+      configKeys: Object.keys(rawConfigs),
+      configs: siteConfigs
+    });
   } catch (error) {
-    console.error('💥 Error loading site configurations:', error);
+    console.log('❌ CONFIG LOADING ERROR:', error.message);
   }
 }
 
@@ -65,26 +102,83 @@ function getConfigForUrl(url) {
   if (!url) return null;
   
   try {
-    const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
-    
-    // Find config where the hostname matches or is a subdomain
-    const config = siteConfigs.find(config => {
-      return hostname === config.url || hostname.endsWith('.' + config.url);
+    const urlObj = new URL(url);
+    const hostname = urlObj.hostname.toLowerCase().replace(/^www\./, "");
+    const pathname = urlObj.pathname.toLowerCase();
+    console.log('🔍 URL:', {
+      hostname: hostname,
+      pathname: pathname,
+      url: url
     });
     
-    console.log(`📋 Config for ${hostname}:`, config);
+    // Check if it's YouTube search results page
+    if ((hostname === 'youtube.com' || hostname.endsWith('.youtube.com')) && 
+        pathname.startsWith('/results')) {
+      
+      // DEBUG: Log available configs
+      console.log('🔍 AVAILABLE CONFIGS:', {
+        totalConfigs: siteConfigs.length,
+        configUrls: siteConfigs.map(c => c.url),
+        siteConfigs: siteConfigs
+      });
+      
+      // Find the search results config
+      const searchConfig = siteConfigs.find(config => config.url === 'youtube.com/results');
+      
+      console.log('🔍 SEARCH CONFIG LOOKUP:', {
+        searchingFor: 'youtube.com/results',
+        foundConfig: searchConfig,
+        configExists: !!searchConfig
+      });
+      
+      if (searchConfig) {
+        // SEARCH PIPELINE: Log search config selection
+        console.log('🔍 SEARCH CONFIG SELECTED:', {
+          url: url,
+          configCommand: searchConfig.command,
+          configUrl: searchConfig.url
+        });
+        return searchConfig;
+      } else {
+        console.log('❌ SEARCH CONFIG NOT FOUND for youtube.com/results');
+      }
+    }
+    
+    // For everything else, find config by hostname
+    const config = siteConfigs.find(siteConfig => {
+      const configUrl = siteConfig.url.toLowerCase();
+      // Only match configs that are just hostnames (no paths)
+      if (!configUrl.includes('/')) {
+        return hostname === configUrl || hostname.endsWith('.' + configUrl);
+      }
+      return false;
+    });
+    
     return config;
   } catch (error) {
-    console.error('💥 Error finding config for URL:', url, error);
     return null;
   }
 }
 
-// Initialize configurations when background script starts
+// Initialize configurations and extension state when background script starts
 loadSiteConfigs();
+
+// Load extension state from storage
+chrome.storage.local.get(['extensionEnabled'], (result) => {
+  extensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
+  listenersActive = extensionEnabled;
+  
+  console.log('🔧 EXTENSION STATE LOADED:', {
+    enabled: extensionEnabled,
+    listenersActive: listenersActive
+  });
+});
 
 // Track tab URLs to detect navigation
 const tabUrls = new Map();
+
+// Track listener state
+let listenersActive = true;
 
 // Allowed websites for content filtering
 const ALLOWED_WEBSITES = [
@@ -116,7 +210,6 @@ function isAllowedWebsite(url) {
       );
     });
   } catch (error) {
-    console.error("💥 Error parsing URL:", url, error);
     return false;
   }
 }
@@ -131,36 +224,23 @@ function triggerInitialExtractionWithRetry(
 
   function attemptExtraction() {
     attempts++;
-    console.log(
-      `🔄 Attempt ${attempts}/${maxRetries} to trigger initial extraction on tab ${tabId}`,
-    );
-    // First check if the tab still exists and is in a good state
     chrome.tabs.get(tabId, (tab) => {
       if (chrome.runtime.lastError) {
-        console.log(`❌ Tab ${tabId} no longer exists or accessible`);
         return;
       }
-      // Check if tab is fully loaded
       if (tab.status !== "complete") {
-        console.log(`⏳ Tab ${tabId} status: ${tab.status}, waiting...`);
         if (attempts < maxRetries) {
           setTimeout(attemptExtraction, delay);
-        } else {
-          console.log(`⚠️ Max retries reached for tab ${tabId}, giving up`);
         }
         return;
       }
 
-      // Check if website is allowed
       if (!isAllowedWebsite(tab.url)) {
-        console.log(`🚫 Tab ${tabId} is not on an allowed website: ${tab.url}`);
         return;
       }
 
-      // Tab is complete and on allowed website, send initialization message with config
       const config = getConfigForUrl(tab.url);
       
-      // Send initialization message with bundled config
       chrome.tabs.sendMessage(
         tabId,
         {
@@ -169,24 +249,11 @@ function triggerInitialExtractionWithRetry(
         },
         (response) => {
           if (chrome.runtime.lastError) {
-            console.log(
-              `💭 Content script not ready on tab ${tabId}, attempt ${attempts}/${maxRetries}`,
-            );
-
-            // If content script isn't ready yet, retry
             if (attempts < maxRetries) {
               setTimeout(attemptExtraction, delay);
-            } else {
-              console.log(
-                `⚠️ Max retries reached for tab ${tabId}, content script never became ready`,
-              );
             }
-          } else {
-            console.log(
-              `✅ Initialization completed successfully on tab ${tabId} after ${attempts} attempts`,
-            );
           }
-        },
+        }
       );
     });
   }
@@ -194,28 +261,46 @@ function triggerInitialExtractionWithRetry(
 }
 
 
-// Function to reset state on tab
-function resetTabState(tabId) {
-  chrome.tabs.sendMessage(
-    tabId,
-    {
-      type: "RESET_STATE",
-    },
-    (response) => {
-      if (chrome.runtime.lastError) {
-        console.log(
-          `💭 Could not reset state on tab ${tabId} (tab may be closing)`,
-        );
-      } else {
-        console.log(`✅ State reset successfully on tab ${tabId}`);
+
+// Send message to all content scripts
+function sendMessageToAllTabs(message) {
+  chrome.tabs.query({}, (tabs) => {
+    tabs.forEach((tab) => {
+      if (tab.url && isAllowedWebsite(tab.url)) {
+        chrome.tabs.sendMessage(tab.id, message, (response) => {
+          // Silent fail if content script not ready
+          if (chrome.runtime.lastError) {
+            // Ignore errors
+          }
+        });
       }
-    },
-  );
+    });
+  });
+}
+
+// Initialize all tabs with current configuration
+function initializeAllTabs() {
+  chrome.tabs.query({}, (tabs) => {
+    tabs.forEach((tab) => {
+      if (tab.url && isAllowedWebsite(tab.url)) {
+        const config = getConfigForUrl(tab.url);
+        chrome.tabs.sendMessage(tab.id, {
+          type: "Initialize",
+          config: config
+        }, (response) => {
+          if (chrome.runtime.lastError) {
+            // Ignore errors
+          }
+        });
+      }
+    });
+  });
 }
 
 // Listen for new tabs being created
 chrome.tabs.onCreated.addListener((tab) => {
-  console.log("🆕 New tab created:", tab.id);
+  if (!listenersActive || !extensionEnabled) return;
+  
   if (
     tab.url &&
     (tab.url.startsWith("http://") || tab.url.startsWith("https://"))
@@ -223,52 +308,33 @@ chrome.tabs.onCreated.addListener((tab) => {
     if (isAllowedWebsite(tab.url)) {
       tabUrls.set(tab.id, tab.url);
       triggerInitialExtractionWithRetry(tab.id);
-    } else {
-      console.log(
-        `🚫 New tab ${tab.id} is not on an allowed website: ${tab.url}`,
-      );
     }
   }
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (!listenersActive || !extensionEnabled) return;
+  
   if (
     changeInfo.status === "complete" &&
     tab.url &&
     (tab.url.startsWith("http://") || tab.url.startsWith("https://"))
   ) {
-    console.log("🔄 Tab updated and loaded:", tabId, tab.url);
-
     if (!isAllowedWebsite(tab.url)) {
-      console.log(
-        `🚫 Tab ${tabId} updated but not on an allowed website: ${tab.url}`,
-      );
-      // Clean up tracking for non-allowed sites
       tabUrls.delete(tabId);
       return;
     }
 
-    // Check if URL changed (navigation) or first time seeing this tab
     const previousUrl = tabUrls.get(tabId);
     if (!previousUrl) {
-      // First time seeing this tab with an allowed URL
-      console.log("🆕 First time seeing tab with allowed URL, triggering initial extraction");
       tabUrls.set(tabId, tab.url);
       triggerInitialExtractionWithRetry(tabId);
     } else if (previousUrl !== tab.url) {
-      // URL changed to a different allowed site
-      console.log(
-        "🌐 URL changed from", previousUrl, "to", tab.url, "- resetting state and triggering initial extraction",
-      );
-      resetTabState(tabId);
       tabUrls.set(tabId, tab.url);
       setTimeout(() => {
         triggerInitialExtractionWithRetry(tabId);
       }, 1000);
     } else {
-      // Same URL, just reloaded - still trigger extraction for fresh content
-      console.log("🔄 Same URL reloaded, triggering initial extraction");
-      resetTabState(tabId);
       setTimeout(() => {
         triggerInitialExtractionWithRetry(tabId);
       }, 1000);
@@ -276,30 +342,19 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   }
 });
 
-
-// Function to process grid structure and handle content hiding
-async function analyzeGridStructure(gridStructure, url, tabId) {
-  // Check if extension is enabled
+async function analyzeSearchResults(gridStructure, url, tabId) {
   if (!extensionEnabled) {
-    console.log("🚫 Extension disabled, skipping analysis");
     return;
   }
   
-  console.log('🔍 ANALYZE GRID STRUCTURE - Starting analysis:', {
+  // SEARCH PIPELINE: Log search analysis start
+  console.log('🔍 SEARCH ANALYSIS START:', {
     tabId: tabId,
-    url: url,
-    totalGrids: gridStructure.totalGrids,
-    totalChildren: gridStructure.grids.reduce((sum, grid) => sum + grid.totalChildren, 0)
+    searchQuery: gridStructure.searchQuery,
+    totalGrids: gridStructure.totalGrids
   });
 
-  const result = await API.fetchDistractingChunks(gridStructure, url);
-  
-  console.log('📊 ANALYZE GRID STRUCTURE - API Result:', {
-    success: result.success,
-    hasData: !!result.data,
-    gridInstructions: result.data || [],
-    error: result.error
-  });
+  const result = await API.fetchBetterSearchResults(gridStructure, url);
   
   if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
@@ -309,43 +364,44 @@ async function analyzeGridStructure(gridStructure, url, tabId) {
         gridInstructions: result.data,
       },
       (response) => {
-        if (chrome.runtime.lastError) {
-          console.log("💭 Could not send grid hide instructions to tab:", tabId);
-        } else {
-          console.log(
-            "✅ Grid hide instructions sent successfully:",
-            response,
-          );
+        if (!chrome.runtime.lastError) {
+          // SEARCH PIPELINE: Log successful filtering
+          console.log('✅ SEARCH FILTERING COMPLETE:', {
+            hiddenElements: response?.markedCount || 0
+          });
         }
-      },
+      }
     );
+  }
+}
 
-  } else if (result.success) {
-    console.log("ℹ️ No distracting content to hide from this page");
-  } else {
-    console.error("❌ API processing failed:", result.error);
+// Function to process grid structure and handle content hiding
+async function analyzeGridStructure(gridStructure, url, tabId) {
+  if (!extensionEnabled) {
+    return;
+  }
+  
+  const result = await API.fetchDistractingChunks(gridStructure, url);
+  
+  if (result.success && result.data && Array.isArray(result.data)) {
+    chrome.tabs.sendMessage(
+      tabId,
+      {
+        type: "HIDE_GRID_CHILDREN",
+        gridInstructions: result.data,
+      },
+      (response) => {
+        // Silent success
+      }
+    );
   }
 }
 
 // Event listener for messages from content scripts or popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  console.log("📨 Message received:", message);
-  console.log(
-    "👤 From sender:",
-    sender.tab ? `Tab ${sender.tab.id} (${sender.tab.url})` : "Extension",
-  );
-
   switch (message.type) {
-    case 'ANALYZE_GRID_STRUCTURE':
-      console.log('🔍 Grid structure received for analysis from tab:', sender.tab?.id);
-      console.log('📊 Grid structure received:', {
-        totalGrids: message.gridStructure?.totalGrids || 0,
-        totalChildren: message.gridStructure?.grids?.reduce((sum, grid) => sum + grid.totalChildren, 0) || 0
-      });
-      console.log('🌐 Current URL:', sender.tab?.url);
-      
-      // Call the analysis function with grid structure
-      analyzeGridStructure(
+    case 'GET_SEARCH_RESULTS':
+      analyzeSearchResults(
         message.gridStructure, 
         sender.tab?.url, 
         sender.tab?.id
@@ -353,23 +409,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       sendResponse({
         success: true,
-        message: "Grid structure sent for AI analysis",
-        totalGrids: message.gridStructure?.totalGrids || 0,
+        message: "Search results analysis initiated"
       });
       break;
-
+    case 'ANALYZE_GRID_STRUCTURE':
+      analyzeGridStructure(
+        message.gridStructure, 
+        sender.tab?.url, 
+        sender.tab?.id
+      );
+      sendResponse({
+        success: true,
+        message: "Grid structure sent for analysis"
+      });
+      break;
     case "EXTENSION_TOGGLED":
-      console.log("🔄 Extension toggled:", message.enabled);
       extensionEnabled = message.enabled;
-      // Save to storage
       chrome.storage.local.set({ extensionEnabled: extensionEnabled });
+      
+      if (extensionEnabled) {
+        // Extension enabled: activate listeners and initialize all tabs
+        console.log('🟢 EXTENSION ENABLED - initializing all tabs');
+        listenersActive = true;
+        initializeAllTabs();
+      } else {
+        // Extension disabled: deactivate listeners and reset all tabs
+        console.log('🔴 EXTENSION DISABLED - resetting all tabs');
+        listenersActive = false;
+        sendMessageToAllTabs({
+          type: "DISABLE"
+        });
+      }
+      
       sendResponse({
         success: true,
         message: `Extension ${extensionEnabled ? "enabled" : "disabled"}`,
         enabled: extensionEnabled,
       });
       break;
-
     default:
       sendResponse({ error: "Unknown message type" });
   }
