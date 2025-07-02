@@ -58,7 +58,17 @@ class GridTracker {
       }
     }
     
-    console.log(`Grids: Found ${foundGrids.size} grids, ${this.getAllChildren().length} children`);
+    // 🔍 DEBUG: Log grids found
+    console.log('🔍 GRIDS DISCOVERY:', {
+      totalGridsFound: this.grids.length,
+      gridIds: this.grids.map(g => g.id),
+      gridSummary: this.grids.map(g => ({
+        id: g.id,
+        tagName: g.element.tagName,
+        childrenCount: g.children.length,
+        textPreview: g.element.innerText
+      }))
+    });
   }
 
   getGridJSON() {
@@ -365,39 +375,64 @@ function hideGridChildrenByIds(gridInstructions) {
   let totalHidden = 0;
   let totalAttempted = 0;
 
+  // 🗑️ DEBUG: Log deletion instructions received
+  console.log('🗑️ DELETION INSTRUCTIONS:', {
+    instructionsReceived: gridInstructions,
+    totalInstructionObjects: gridInstructions.length
+  });
+
   for (const instructionObj of gridInstructions) {
     for (const [gridId, childIdsToHide] of Object.entries(instructionObj)) {
       const grid = gridTracker.getGridById(gridId);
       if (!grid) {
+        console.log(`❌ Grid ${gridId} not found`);
         continue;
       }
 
+      console.log(`🎯 Processing grid ${gridId} - attempting to hide ${childIdsToHide.length} children:`, childIdsToHide);
+
       for (const childId of childIdsToHide) {
         totalAttempted++;
-        
         const child = grid.children.find(c => c.id === childId);
         if (!child) {
+          console.log(`❌ Child ${childId} not found in grid ${gridId}`);
           continue;
         }
         
         if (child.element && document.contains(child.element)) {
           if (tagsToIgnore && tagsToIgnore.includes(child.element.tagName.toLowerCase())) {
+            console.log(`⏭️ Child ${childId} skipped (tag ignored): ${child.element.tagName}`);
             continue;
           }
-          
           gridTracker.removeBlurById(child.id);
           
           child.element.style.display = 'none';
           child.element.dataset.topazState = 'hidden';
           child.isHidden = true;
           totalHidden++;
+          console.log(`✅ Hidden child ${childId} (${child.element.tagName}): "${child.text}"`);
+        } else {
+          console.log(`❌ Child ${childId} element not found or not in DOM`);
         }
       }
     }
   }
 
-  console.log(`Hide: Attempted ${totalAttempted}, hidden ${totalHidden}`);
+  // 🗑️ DEBUG: Log deletion summary
+  console.log('🗑️ DELETION SUMMARY:', {
+    totalAttempted: totalAttempted,
+    totalHidden: totalHidden,
+    successRate: totalAttempted > 0 ? `${Math.round((totalHidden / totalAttempted) * 100)}%` : '0%'
+  });
+
   return totalHidden;
+}
+
+function getSearchQuery() {
+  const searchInput = document.querySelector('input[name="search_query"]') || 
+                     document.querySelector('.ytSearchboxComponentInput') ||
+                     document.querySelector('input[placeholder*="Search"]');
+  return searchInput ? searchInput.value.trim() : "";
 }
 
 function findGridContainer(startElement) {
@@ -409,7 +444,7 @@ function isGridValid(gridElement) {
   if (!gridElement || gridElement.children.length < 2) return false;
   const childrenWithText = Array.from(gridElement.children)
       .filter(child => child.innerText && child.innerText.trim().length > 10);
-  const MIN_VALID_CHILDREN = 2;
+  const MIN_VALID_CHILDREN = 3;
   return childrenWithText.length >= MIN_VALID_CHILDREN;
 }
 
@@ -484,12 +519,63 @@ function findCardAncestor(anchorElement) {
 }
 
 function resetState() {
+  console.log('🔄 RESETTING STATE - starting comprehensive cleanup');
+  
+  // 1. Stop and clear observer
   if (contentObserver) {
     contentObserver.disconnect();
     contentObserver = null;
   }
+  
+  // 2. Clear timeout if it exists
+  if (window.topazMutationTimeout) {
+    clearTimeout(window.topazMutationTimeout);
+    window.topazMutationTimeout = null;
+  }
+  
+  // 3. Reset GridTracker state
   gridTracker.grids = [];
   gridTracker.gridIndex = 0;
+  
+  // 4. Clear all visual modifications (highlights, blurs, marks)
+  gridTracker.clearAllHighlights();
+  gridTracker.clearAllBlurs();
+  
+  
+  // 6. Remove any remaining topaz-specific attributes and classes
+  const topazElements = document.querySelectorAll('[data-topaz-state], [data-topaz-blur-id], [data-highlighted]');
+  topazElements.forEach(el => {
+    el.removeAttribute('data-topaz-state');
+    el.removeAttribute('data-topaz-blur-id');
+    el.removeAttribute('data-highlighted');
+    el.classList.remove('topaz-grid-highlighted', 'topaz-child-highlighted');
+    // Reset any inline styles that might have been applied
+    if (el.style.cssText) {
+      el.style.cssText = '';
+    }
+  });
+  
+  // 7. Remove all blur overlays
+  const blurOverlays = document.querySelectorAll('.topaz-blur-overlay');
+  blurOverlays.forEach(overlay => {
+    if (overlay.parentNode) {
+      overlay.parentNode.removeChild(overlay);
+    }
+  });
+  
+
+  
+  // 9. Reset body overflow (in case loading screen left it modified)
+  if (document.body.style.overflow) {
+    document.body.style.overflow = '';
+  }
+  
+  // 10. Reset configuration variables
+  tagsToIgnore = [];
+  tagsToCollapse = [];
+  command = null;
+  
+  console.log('✅ STATE RESET COMPLETE - all modifications cleaned up');
 }
 
 async function createLoadingScreen() {
@@ -557,9 +643,11 @@ function startObserving() {
     characterData: true 
   };
 
-  for (const grid of gridTracker.getAllGrids()) {
-    contentObserver.observe(grid.element, observerConfig);
-  }
+  // 🔄 DEBUG: Log observer setup
+  console.log('🔄 SETTING UP MUTATION OBSERVER - watching entire body');
+
+  // Watch the entire body to catch all content changes (including infinite scroll)
+  contentObserver.observe(document.body, observerConfig);
 }
 
 function stopObserving() {
@@ -571,74 +659,109 @@ function stopObserving() {
 
 function handleMutation(mutationsList, observer) {
   const timeoutDuration = 100;
+  
+  // Track grid count before processing
+  const gridCountBefore = gridTracker.getAllGrids().length;
+  
+  console.log('🔄 MUTATIONS DETECTED:', {
+    totalMutations: mutationsList.length,
+    mutationTypes: mutationsList.map(m => m.type)
+  });
+  
   clearTimeout(window.topazMutationTimeout);
   window.topazMutationTimeout = setTimeout(() => {
-    processMutations(mutationsList);
+    processMutations(mutationsList, gridCountBefore);
   }, timeoutDuration);
 }
   
-  function processMutations(mutationsList) {
-    const affectedGrids = new Set();
+function processMutations(mutationsList, gridCountBefore) {
+  // 1. Create temp variable of current grid tracker status
+  const previousGrids = gridTracker.getAllGrids().map(grid => ({
+    id: grid.id,
+    element: grid.element,
+    childrenIds: new Set(grid.children.map(child => child.id))
+  }));
+  
+  // 2. Find all grid containers (refresh)
+  gridTracker.findAllGridContainers();
+  const currentGrids = gridTracker.getAllGrids();
+  
+  // 3. Find differences and build analysis structure
+  const gridStructure = [];
+  
+  // Add new grids in their entirety
+  const newGrids = currentGrids.slice(gridCountBefore);
+  for (const grid of newGrids) {
+    // Blur all children in new grids
+    grid.children.forEach(child => gridTracker.blurElementById(child.id));
     
-    for (const mutation of mutationsList) {
-      let targetGrid = null;
-      for (const grid of gridTracker.getAllGrids()) {
-        if (grid.element === mutation.target || grid.element.contains(mutation.target)) {
-          targetGrid = grid;
-          break;
-        }
-      }
-      if (targetGrid) {
-        affectedGrids.add(targetGrid);
-      }
-    }
+    gridStructure.push({
+      id: grid.id,
+      gridText: grid.element.innerText,
+      children: grid.children.map(child => ({
+        id: child.id,
+        text: child.text
+      }))
+    });
+  }
+  
+  // Add only new children from previously existing grids
+  for (const previousGrid of previousGrids) {
+    const currentGrid = currentGrids.find(g => g.id === previousGrid.id);
+    if (!currentGrid) continue;
     
-    if (affectedGrids.size === 0) {
-      return;
-    }
+    // Update children for this grid
+    gridTracker.updateGridChildren(currentGrid);
     
-    const newGridChanges = [];
-    const allNewChildren = [];
+    // Find new children
+    const newChildren = currentGrid.children.filter(child => 
+      !previousGrid.childrenIds.has(child.id)
+    );
     
-    for (const grid of affectedGrids) {
-      const oldChildrenIds = new Set(grid.children.map(child => child.id));
+    if (newChildren.length > 0) {
+      // Blur new children
+      newChildren.forEach(child => gridTracker.blurElementById(child.id));
       
-      if (gridTracker.updateGridChildren(grid)) {
-        const newChildren = grid.children.filter(child => !oldChildrenIds.has(child.id));
-        
-        if (newChildren.length > 0) {
-          // Blur new children as they're found
-          newChildren.forEach(child => {
-            gridTracker.blurElementById(child.id);
-          });
-          
-          allNewChildren.push(...newChildren);
-          
-          const gridData = {
-            id: grid.id,
-            gridText: grid.element.innerText,
-            children: newChildren.map(child => ({
-              id: child.id,
-              text: child.text,
-            }))
-          };
-          
-          newGridChanges.push(gridData);
-        }
-      }
-    }
-    
-    if (newGridChanges.length > 0) {
-      sendMessageToBackground({
-        type: 'ANALYZE_GRID_STRUCTURE',
-        gridStructure: {
-          timestamp: new Date().toISOString(),
-          totalGrids: newGridChanges.length,
-          grids: newGridChanges
-        }
+      gridStructure.push({
+        id: currentGrid.id,
+        gridText: currentGrid.element.innerText,
+        children: newChildren.map(child => ({
+          id: child.id,
+          text: child.text
+        }))
       });
     }
   }
+  
+  // 4. Send structure for analysis if there are changes
+  if (gridStructure.length > 0) {
+    console.log('📤 SENDING CHANGES FOR ANALYSIS:', {
+      totalGrids: gridStructure.length,
+      totalChildren: gridStructure.reduce((sum, grid) => sum + grid.children.length, 0),
+      newGridsCount: newGrids.length,
+      gridIds: gridStructure.map(g => g.id)
+    });
+    
+    const analysisData = {
+      timestamp: new Date().toISOString(),
+      totalGrids: gridStructure.length,
+      grids: gridStructure
+    };
+    
+    if (command === "search") {
+      analysisData.searchQuery = getSearchQuery();
+      sendMessageToBackground({
+        type: 'GET_SEARCH_RESULTS',
+        gridStructure: analysisData
+      });
+    } else {
+      sendMessageToBackground({
+        type: 'ANALYZE_GRID_STRUCTURE',
+        gridStructure: analysisData
+      });
+    }
+  }
+}
 
 async function handleInitialExtraction() {
   // Wait for document to be complete
@@ -659,14 +782,51 @@ async function handleInitialExtraction() {
   gridTracker.findAllGridContainers();
   gridTracker.blurAllGridElements();
   const gridStructure = gridTracker.getGridJSON();
-  if (gridStructure && gridStructure.totalGrids > 0) {
-    sendMessageToBackground({
-      type: 'ANALYZE_GRID_STRUCTURE',
-      gridStructure: gridStructure
+  if (command === "search") {
+    // Extract search query from YouTube search input
+    gridStructure.searchQuery = getSearchQuery();
+    
+    // SEARCH PIPELINE: Log search query extraction
+    console.log('🔍 SEARCH QUERY EXTRACTED:', {
+      searchQuery: gridStructure.searchQuery,
+      totalGrids: gridStructure.totalGrids
     });
+    
+    if (gridStructure && gridStructure.totalGrids > 0) {
+      // 📤 DEBUG: Log data being sent for analysis
+      console.log('📤 SENDING FOR SEARCH ANALYSIS:', {
+        totalGrids: gridStructure.totalGrids,
+        totalChildren: gridStructure.grids.reduce((sum, grid) => sum + grid.totalChildren, 0),
+        searchQuery: gridStructure.searchQuery,
+        gridIds: gridStructure.grids.map(g => g.id)
+      });
+      sendMessageToBackground({
+        type: 'GET_SEARCH_RESULTS',
+        gridStructure: gridStructure
+      });
+    } else {
+      console.log('❌ No grids found for search analysis');
+      hideLoadingScreen();
+    }
   } else {
-    hideLoadingScreen();
+    if (gridStructure && gridStructure.totalGrids > 0) {
+      // 📤 DEBUG: Log data being sent for analysis
+      console.log('📤 SENDING FOR ANALYSIS:', {
+        command: command,
+        totalGrids: gridStructure.totalGrids,
+        totalChildren: gridStructure.grids.reduce((sum, grid) => sum + grid.totalChildren, 0),
+        gridIds: gridStructure.grids.map(g => g.id)
+      });
+      sendMessageToBackground({
+        type: 'ANALYZE_GRID_STRUCTURE',
+        gridStructure: gridStructure
+      });
+    } else {
+      console.log('❌ No grids found for analysis');
+      hideLoadingScreen();
+    }
   }
+  
 }
 
 async function waitForDynamicContent() {
@@ -703,11 +863,7 @@ async function waitForDynamicContent() {
   });
 }
 
-function initializeTopaz() {
-  gridTracker.clearAllHighlights();
-  resetState();
-  handleInitialExtraction();
-}
+
 
 function sendMessageToBackground(message) {
   if (chrome.runtime && chrome.runtime.sendMessage) {
@@ -719,17 +875,32 @@ function setupMessageListener() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
       case 'Initialize':
+        // Reset state first, then initialize
+        resetState();
+        
         if (message.config) {
           tagsToIgnore = message.config.tagsToIgnore;
           tagsToCollapse = message.config.tagsToCollapse;
+          command = message.config.command;
+          
+          // SEARCH PIPELINE: Log config variables being set
+          console.log('🔧 CONFIG VARIABLES SET:', {
+            command: command,
+            tagsToIgnore: tagsToIgnore,
+            tagsToCollapse: tagsToCollapse,
+            configUrl: message.config.url
+          });
+        } else {
+          console.log('⚠️ NO CONFIG RECEIVED');
         }
         handleInitialExtraction();
         sendResponse({ success: true });
         break;
 
-      case 'RESET_STATE':
+      case 'DISABLE':
+        console.log('🔴 EXTENSION DISABLED - resetting state');
         resetState();
-        gridTracker.clearAllHighlights();
+        stopObserving();
         sendResponse({ success: true });
         break;
         
