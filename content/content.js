@@ -843,7 +843,7 @@ function isGridValid(gridElement) {
   const childrenWithText = Array.from(gridElement.children).filter(
     (child) => child.innerText && child.innerText.trim().length > 10,
   );
-  const MIN_VALID_CHILDREN = 3;
+  const MIN_VALID_CHILDREN = 2;
   return childrenWithText.length >= MIN_VALID_CHILDREN;
 }
 

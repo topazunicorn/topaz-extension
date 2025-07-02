@@ -419,7 +419,6 @@ function updateBlockedItemsUI() {
       return `
       <div class="blocked-item">
         <div class="blocked-item-text">${escapeHtml(truncatedText)}</div>
-        ${itemId ? `<button class="undo-button" data-item-id="${itemId}" title="Undo">undo</button>` : ""}
       </div>
     `;
     })
