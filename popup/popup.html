@@ -24,21 +24,27 @@
 
             <!-- Stats section -->
             <div class="stats-section">
-                <div class="stats-header">
-                    <h3>Activity</h3>
-                </div>
                 <div class="stats-grid">
                     <div class="stat-item">
                         <div class="stat-number" id="blockedCount">0</div>
-                        <div class="stat-label">Blocked on this Site</div>
+                        <div class="stat-label">This Website</div>
                     </div>
                     <div class="stat-item">
                         <div class="stat-number" id="totalBlocked">0</div>
-                        <div class="stat-label">Total Blocked</div>
+                        <div class="stat-label">All Websites</div>
                     </div>
                 </div>
-                <div class="last-activity">
-                    <span id="lastActivity">No activity yet</span>
+            </div>
+
+            <!-- Blocked Items List -->
+            <div class="blocked-items-section">
+                <div class="blocked-items-header">
+                    <h3>Recently Blocked</h3>
+                </div>
+                <div class="blocked-items-container">
+                    <div id="blockedItemsList" class="blocked-items-list">
+                        <div class="no-items-message">No items blocked yet</div>
+                    </div>
                 </div>
             </div>
 
