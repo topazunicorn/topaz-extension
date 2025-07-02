@@ -1,7 +1,14 @@
-[
-  {
+{
+  "youtube": {
     "url": "youtube.com",
-    "tagsToWatch": ["ytd-rich-item-renderer"],
-    "tagsToCollapse": ["ytd-rich-section-renderer", "ytd-item-section-renderer"]
+    "tagsToIgnore": ["ytd-continuation-item-renderer", "body", "video", "html5-video-container", "video-stream"],
+    "tagsToCollapse": ["ytd-rich-section-renderer"],
+    "command": "brainrot"
+  },
+  "youtube-results": {
+    "url": "youtube.com/results",
+    "tagsToIgnore": ["ytd-continuation-item-renderer", "body", "video", "html5-video-container", "video-stream"],
+    "tagsToCollapse": ["ytd-rich-section-renderer"],
+    "command": "search"
   }
-] 
+} 
