@@ -13,6 +13,7 @@ let loadingOverlay = null;
 let contentObserver = null;
 let tagsToIgnore = [];
 let tagsToCollapse = [];
+let command = null;
 
 class GridTracker {
   constructor() {
