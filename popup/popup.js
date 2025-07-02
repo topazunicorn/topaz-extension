@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   blockedCountEl = document.getElementById("blockedCount");
   totalBlockedEl = document.getElementById("totalBlocked");
   blockedItemsList = document.getElementById("blockedItemsList");
+  const refreshButton = document.getElementById("refreshBlockedItems");
 
   // Set the logo source using chrome.runtime.getURL
   const logoImg = document.querySelector(".logo");
@@ -42,12 +43,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadExtensionState();
   await loadStats();
   await getCurrentSiteStats();
-  await loadBlockedItems();
 
   // Request fresh stats from background after a short delay to allow background to initialize
   setTimeout(async () => {
     await refreshStats();
   }, 100);
+
+  // Load blocked items directly from content script after a short delay to ensure content script is ready
+  setTimeout(async () => {
+    await loadBlockedItemsFromContentScript();
+  }, 200);
 
   // Update UI
   updateToggleUI();
@@ -59,6 +64,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 function setupEventListeners() {
   // Toggle button click handler
   enableToggle.addEventListener("click", handleToggleClick);
+
+  // Refresh button click handler
+  const refreshButton = document.getElementById("refreshBlockedItems");
+  if (refreshButton) {
+    refreshButton.addEventListener("click", () => {
+      console.log("🔄 POPUP: Refresh button clicked");
+      loadBlockedItemsFromContentScript();
+    });
+  }
 
   // Listen for messages from background script
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -85,12 +99,6 @@ function setupEventListeners() {
           globalStats.totalBlocked = message.totalBlocked;
         }
         updateStatsUI();
-        break;
-      case "BLOCKED_ITEMS_UPDATE":
-        // Update blocked items list
-        if (message.blockedItems && Array.isArray(message.blockedItems)) {
-          addBlockedItems(message.blockedItems);
-        }
         break;
     }
   });
@@ -230,58 +238,172 @@ async function getCurrentSiteStats() {
   }
 }
 
-// Load blocked items from storage
-async function loadBlockedItems() {
+// Load blocked items directly from content script with retry logic
+async function loadBlockedItemsFromContentScript(retryCount = 0) {
+  console.log(
+    `🔄 POPUP: Pulling hidden elements from content script (attempt ${retryCount + 1})`,
+  );
+
+  // Show loading state on first attempt
+  if (retryCount === 0 && blockedItems.length === 0) {
+    showBlockedItemsLoading();
+  }
+
   try {
-    if (!currentHostname) return;
-
-    const storageKey = `topaz_blocked_items_${currentHostname}`;
-    const result = await chrome.storage.local.get([storageKey]);
-
-    if (result[storageKey]) {
-      blockedItems = result[storageKey].slice(-20); // Keep only last 20 items
+    // Get the current active tab
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tabs[0]) {
+      console.log("❌ POPUP: No active tab found");
+      blockedItems = [];
+      updateBlockedItemsUI();
+      return;
     }
+
+    // Check if the tab has a valid URL (not chrome:// or other special pages)
+    if (!tabs[0].url || !tabs[0].url.startsWith("http")) {
+      console.log("❌ POPUP: Tab URL not supported for content scripts");
+      blockedItems = [];
+      updateBlockedItemsUI();
+      return;
+    }
+
+    console.log(
+      `📤 POPUP: Sending GET_HIDDEN_ELEMENTS request to tab ${tabs[0].id}`,
+    );
+
+    // Send message to content script to get hidden elements
+    chrome.tabs.sendMessage(
+      tabs[0].id,
+      { type: "GET_HIDDEN_ELEMENTS" },
+      (response) => {
+        console.log("📨 POPUP: Raw response received:", response);
+        console.log("📊 POPUP: Response type:", typeof response);
+        console.log(
+          "📋 POPUP: Response keys:",
+          response ? Object.keys(response) : "null",
+        );
+
+        if (chrome.runtime.lastError) {
+          console.log(
+            "❌ POPUP: Error getting hidden elements:",
+            chrome.runtime.lastError.message,
+          );
+
+          // Retry up to 3 times if content script isn't ready
+          if (
+            retryCount < 3 &&
+            chrome.runtime.lastError.message.includes(
+              "Receiving end does not exist",
+            )
+          ) {
+            console.log(`🔁 POPUP: Retrying in 500ms...`);
+            setTimeout(() => {
+              loadBlockedItemsFromContentScript(retryCount + 1);
+            }, 500);
+            return;
+          }
+
+          blockedItems = [];
+          updateBlockedItemsUI();
+        } else if (response && response.success && response.hiddenElements) {
+          console.log(
+            `✅ POPUP: Successfully received ${response.hiddenElements.length} hidden elements`,
+          );
+          console.log(
+            "📋 POPUP: Hidden elements array:",
+            response.hiddenElements,
+          );
+          console.log(
+            "🔍 POPUP: First hidden element:",
+            response.hiddenElements[0],
+          );
+
+          blockedItems = response.hiddenElements.slice(-20); // Keep only last 20
+          console.log(`📊 POPUP: blockedItems after assignment:`, blockedItems);
+          console.log(`📊 POPUP: blockedItems length:`, blockedItems.length);
+
+          updateBlockedItemsUI();
+        } else {
+          console.log(
+            "⚠️ POPUP: No valid response from content script",
+            response,
+          );
+          console.log("🔍 POPUP: Response details:", {
+            hasResponse: !!response,
+            hasSuccess: response ? response.success : "no response",
+            hasHiddenElements: response
+              ? !!response.hiddenElements
+              : "no response",
+            hiddenElementsLength:
+              response && response.hiddenElements
+                ? response.hiddenElements.length
+                : "N/A",
+          });
+
+          blockedItems = [];
+          updateBlockedItemsUI();
+        }
+      },
+    );
   } catch (error) {
-    // Silent fail
+    console.log("❌ POPUP: Exception while loading blocked items:", error);
+    blockedItems = [];
+    updateBlockedItemsUI();
   }
 }
 
-// Add new blocked items
-function addBlockedItems(newItems) {
-  if (!Array.isArray(newItems) || newItems.length === 0) return;
+// Handle undo button clicks
+function handleUndoClick(itemId) {
+  console.log(`🔄 POPUP: Undo clicked for item ID: ${itemId}`);
 
-  // Add new items to the beginning of the array
-  blockedItems.unshift(...newItems);
+  // Send message to background to unhide the element
+  console.log(`📤 POPUP: Sending UNDO_BLOCK message to background`);
+  sendMessageToBackground({
+    type: "UNDO_BLOCK",
+    elementId: itemId,
+  });
 
-  // Keep only the most recent 20 items
-  blockedItems = blockedItems.slice(0, 20);
+  console.log(`🗑️ POPUP: Removing item from blocked items list`);
+  console.log(`📊 POPUP: Blocked items before removal:`, blockedItems.length);
+
+  // Remove item from blocked items list
+  blockedItems = blockedItems.filter((item) => item.id !== itemId);
+
+  console.log(`📊 POPUP: Blocked items after removal:`, blockedItems.length);
 
   // Update UI
   updateBlockedItemsUI();
 
-  // Save to storage
-  saveBlockedItems();
+  // Also add a manual refresh button handler (if needed in future)
+  window.refreshBlockedItems = () => {
+    console.log("🔄 POPUP: Manual refresh requested");
+    loadBlockedItemsFromContentScript();
+  };
 }
 
-// Save blocked items to storage
-async function saveBlockedItems() {
-  try {
-    if (!currentHostname) return;
-
-    const storageKey = `topaz_blocked_items_${currentHostname}`;
-    await chrome.storage.local.set({
-      [storageKey]: blockedItems,
-    });
-  } catch (error) {
-    // Silent fail
-  }
+// Show loading state for blocked items
+function showBlockedItemsLoading() {
+  if (!blockedItemsList) return;
+  blockedItemsList.innerHTML =
+    '<div class="no-items-message">Loading blocked items...</div>';
 }
 
 // Update blocked items UI
 function updateBlockedItemsUI() {
-  if (!blockedItemsList) return;
+  console.log("🎨 POPUP: updateBlockedItemsUI called");
+  console.log("📊 POPUP: blockedItems in UI update:", blockedItems);
+  console.log(
+    "📊 POPUP: blockedItems length in UI update:",
+    blockedItems.length,
+  );
+
+  if (!blockedItemsList) {
+    console.log("❌ POPUP: blockedItemsList element not found!");
+    return;
+  }
 
   if (blockedItems.length === 0) {
+    console.log("📭 POPUP: No blocked items to display");
     blockedItemsList.innerHTML =
       '<div class="no-items-message">No items blocked yet</div>';
     return;
@@ -289,17 +411,39 @@ function updateBlockedItemsUI() {
 
   const itemsHTML = blockedItems
     .map((item) => {
+      const itemText = typeof item === "string" ? item : item.text;
+      const itemId = typeof item === "string" ? null : item.id;
       const truncatedText =
-        item.length > 100 ? item.substring(0, 100) + "..." : item;
+        itemText.length > 100 ? itemText.substring(0, 100) + "..." : itemText;
+
       return `
       <div class="blocked-item">
         <div class="blocked-item-text">${escapeHtml(truncatedText)}</div>
+        ${itemId ? `<button class="undo-button" data-item-id="${itemId}" title="Undo">undo</button>` : ""}
       </div>
     `;
     })
     .join("");
 
   blockedItemsList.innerHTML = itemsHTML;
+
+  // Add event listeners to undo buttons with a small delay to ensure DOM is ready
+  setTimeout(() => {
+    const undoButtons = blockedItemsList.querySelectorAll(".undo-button");
+    console.log(`🎯 POPUP: Found ${undoButtons.length} undo buttons`);
+    undoButtons.forEach((button) => {
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const itemId = button.getAttribute("data-item-id");
+        console.log(`🖱️ POPUP: Undo button clicked for item ID: ${itemId}`);
+        if (itemId) {
+          handleUndoClick(itemId);
+        } else {
+          console.log(`❌ POPUP: No item ID found on undo button`);
+        }
+      });
+    });
+  }, 50);
 }
 
 // Escape HTML to prevent XSS
