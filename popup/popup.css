@@ -6,12 +6,12 @@
 
 body {
     width: 320px;
-    height: 450px;
+    height: 280px;
     margin: 0;
     padding: 0;
     font-family:
         -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #100f0f;
+    background: linear-gradient(135deg, rgba(20, 20, 20, 0.8) 0%, rgba(40, 30, 25, 0.85) 50%, rgba(30, 25, 20, 0.9) 100%);
     color: white;
     overflow: hidden;
 }
@@ -22,6 +22,14 @@ body {
     display: flex;
     flex-direction: column;
     gap: 20px;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(30px);
+    border: 1px solid rgba(255, 152, 35, 0.15);
+    border-radius: 20px;
+    margin: 10px;
+    box-shadow: 
+        0 8px 32px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 152, 35, 0.1);
 }
 
 /* Toggle Section */
@@ -34,8 +42,9 @@ body {
 }
 
 .toggle-button {
-    background-color: #2a2a2a;
-    border: 3px solid rgba(255, 152, 35, 0.3);
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(20px);
+    border: 2px solid rgba(255, 152, 35, 0.3);
     border-radius: 20px;
     padding: 30px 40px;
     cursor: pointer;
@@ -48,6 +57,9 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 
+        0 8px 24px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 152, 35, 0.15);
 }
 
 .button-content {
@@ -89,7 +101,11 @@ body {
 
 .toggle-button:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.4);
+    border-color: rgba(255, 152, 35, 0.5);
+    box-shadow: 
+        0 8px 32px rgba(255, 152, 35, 0.15),
+        inset 0 1px 0 rgba(255, 152, 35, 0.2);
 }
 
 .toggle-button:active {
@@ -97,9 +113,12 @@ body {
 }
 
 .toggle-button.enabled {
-    background-color: #ff9823;
-    border-color: #ff9823;
+    background: rgba(255, 152, 35, 0.2);
+    border-color: rgba(255, 152, 35, 0.6);
     color: white;
+    box-shadow: 
+        0 8px 32px rgba(255, 152, 35, 0.25),
+        inset 0 1px 0 rgba(255, 152, 35, 0.2);
 }
 
 .toggle-button.enabled .logo {
@@ -109,14 +128,21 @@ body {
 }
 
 .toggle-button.enabled:hover {
-    background-color: #e5851f;
-    border-color: #e5851f;
+    background: rgba(255, 152, 35, 0.3);
+    border-color: rgba(255, 152, 35, 0.7);
+    transform: translateY(-2px);
+    box-shadow: 
+        0 12px 40px rgba(255, 152, 35, 0.3),
+        inset 0 1px 0 rgba(255, 152, 35, 0.25);
 }
 
 .toggle-button.disabled {
-    background-color: #2a2a2a;
-    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(0, 0, 0, 0.2);
+    border-color: rgba(255, 255, 255, 0.1);
     color: rgba(255, 255, 255, 0.6);
+    box-shadow: 
+        0 4px 16px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .toggle-button.disabled .logo {
@@ -126,16 +152,13 @@ body {
 }
 
 .toggle-button.disabled:hover {
-    background-color: #3a3a3a;
-    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(0, 0, 0, 0.3);
+    border-color: rgba(255, 255, 255, 0.15);
 }
 
-/* Stats Section */
+/* Stats Section - Hidden for now */
 .stats-section {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+    display: none;
 }
 
 .stats-header h3 {
@@ -201,14 +224,19 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 16px;
+    margin-top: auto;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 152, 35, 0.1);
+    backdrop-filter: blur(15px);
 }
 
 .version {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 152, 35, 0.8);
     font-weight: 500;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 /* Animations */
