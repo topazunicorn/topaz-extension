@@ -30,6 +30,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   blockedItemsList = document.getElementById("blockedItemsList");
   const refreshButton = document.getElementById("refreshBlockedItems");
 
+  // Set version number from manifest
+  const versionNumberEl = document.getElementById("versionNumber");
+  if (versionNumberEl) {
+    const manifest = chrome.runtime.getManifest();
+    versionNumberEl.textContent = `v${manifest.version}`;
+  }
+
   // Set the logo source using chrome.runtime.getURL
   const logoImg = document.querySelector(".logo");
   if (logoImg) {
