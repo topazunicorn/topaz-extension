@@ -184,6 +184,71 @@ body {
     transform: translateY(0);
 }
 
+.login-button.authenticated {
+    background: #2ecc71;
+    color: white;
+}
+
+.login-button.authenticated:hover {
+    background: #27ae60;
+}
+
+/* User Menu */
+.user-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    backdrop-filter: blur(2px);
+}
+
+.user-menu > div {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 20px;
+    min-width: 200px;
+    text-align: center;
+}
+
+.user-info {
+    margin-bottom: 15px;
+}
+
+.user-info strong {
+    display: block;
+    margin-bottom: 5px;
+    color: white;
+    font-size: 14px;
+}
+
+.user-info span {
+    font-size: 12px;
+    color: #999;
+}
+
+.logout-button {
+    width: 100%;
+    padding: 10px;
+    background: #e74c3c;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background 0.2s ease;
+}
+
+.logout-button:hover {
+    background: #c0392b;
+}
+
 /* Toggle Section */
 .toggle-section {
     display: flex;

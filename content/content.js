@@ -51,19 +51,7 @@ function resetState() {
   command = null;
 }
 
-function removeCollapseTags() {
-  let hiddenCount = 0;
-  if (tagsToCollapse && tagsToCollapse.length > 0) {
-    tagsToCollapse.forEach((selector) => {
-      const elements = document.querySelectorAll(selector);
-      elements.forEach((element) => {
-        element.style.display = "none";
-        hiddenCount++;
-      });
-    });
-  }
-  return hiddenCount;
-}
+
 
 function startObserving() {
   if (contentObserver) {
@@ -275,37 +263,10 @@ async function handleInitialExtraction(config = null) {
     command: command
   });
 
-  // Send grid structure for analysis using the centralized function
   sendGridStructureForAnalysis(gridStructure, command);
 }
 
-async function waitForDynamicContent() {
-  const maxWaitTime = 10000;
-  const checkInterval = 100;
-  const startTime = Date.now();
-  let lastContentLength = 0;
-  let stableCount = 0;
-  return new Promise((resolve) => {
-    const checkContent = () => {
-      const currentTime = Date.now();
-      const currentContentLength = document.body.innerText.length;
 
-      if (currentContentLength === lastContentLength) {
-        stableCount++;
-      } else {
-        stableCount = 0;
-        lastContentLength = currentContentLength;
-      }
-      if (stableCount >= 3 || currentTime - startTime >= maxWaitTime) {
-        resolve();
-        return;
-      }
-      setTimeout(checkContent, checkInterval);
-    };
-
-    checkContent();
-  });
-}
 
 function sendMessageToBackground(message) {
   if (chrome.runtime && chrome.runtime.sendMessage) {

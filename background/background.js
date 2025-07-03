@@ -1,5 +1,194 @@
 
 let extensionEnabled = true;
+const stagingWebsite = "34.38.31.126";
+
+const Auth = {
+  // Storage keys
+  STORAGE_KEYS: {
+    AUTH_STATE: 'topaz_auth_state',
+    ACCESS_TOKEN: 'topaz_access_token',
+  },
+
+  // Current auth state
+  state: {
+    isAuthenticated: false,
+    accessToken: null,
+  },
+
+  // Initialize auth system
+  async init() {
+    console.log("🔐 AUTH: Initializing auth system...");
+    await this.loadFromStorage();
+    
+    console.log("🔐 AUTH: Initialization complete:", {
+      isAuthenticated: this.state.isAuthenticated,
+      hasToken: !!this.state.accessToken
+    });
+  },
+
+  // Load auth state from Chrome storage
+  async loadFromStorage() {
+    try {
+      const keys = Object.values(this.STORAGE_KEYS);
+      const result = await chrome.storage.local.get(keys);
+      
+      this.state = {
+        isAuthenticated: result[this.STORAGE_KEYS.AUTH_STATE] || false,
+        accessToken: result[this.STORAGE_KEYS.ACCESS_TOKEN] || null,
+      };
+      
+      console.log("📦 AUTH: Loaded from storage:", {
+        isAuthenticated: this.state.isAuthenticated,
+        hasToken: !!this.state.accessToken,
+      });
+    } catch (error) {
+      console.error("❌ AUTH: Failed to load from storage:", error);
+    }
+  },
+
+  // Save auth state to Chrome storage
+  async saveToStorage() {
+    try {
+      const dataToSave = {
+        [this.STORAGE_KEYS.AUTH_STATE]: this.state.isAuthenticated,
+        [this.STORAGE_KEYS.ACCESS_TOKEN]: this.state.accessToken,
+      };
+      
+      await chrome.storage.local.set(dataToSave);
+      console.log("💾 AUTH: Saved to storage");
+    } catch (error) {
+      console.error("❌ AUTH: Failed to save to storage:", error);
+    }
+  },
+
+  // Clear all auth data
+  async clearAuthState() {
+    try {
+      const keys = Object.values(this.STORAGE_KEYS);
+      await chrome.storage.local.remove(keys);
+      
+      this.state = {
+        isAuthenticated: false,
+        accessToken: null,
+      };
+      
+      console.log("🗑️ AUTH: Cleared auth state");
+      this.notifyAuthStateChange();
+    } catch (error) {
+      console.error("❌ AUTH: Failed to clear auth state:", error);
+    }
+  },
+
+  // Set auth data after successful login
+  async setAuthData(authData) {
+    try {
+      this.state = {
+        isAuthenticated: true,
+        accessToken: authData.accessToken || authData.access_token || null,
+      };
+      
+      await this.saveToStorage();
+      console.log("✅ AUTH: Auth data set successfully");
+      this.notifyAuthStateChange();
+    } catch (error) {
+      console.error("❌ AUTH: Failed to set auth data:", error);
+    }
+  },
+
+  getAuthHeaders() {
+    const headers = {
+      'Content-Type': 'application/json'
+    };
+    
+    if (this.state.accessToken) {
+      headers['Authorization'] = `Bearer ${this.state.accessToken}`;
+    }
+    
+    return headers;
+  },
+
+  async checkAuthStatus() {
+    try {
+      const response = await fetch(`http://${stagingWebsite}/api/auth-status`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+        credentials: 'include'
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+      
+      const data = await response.json();
+      
+      if (data.isAuthenticated) {
+        if (!this.state.isAuthenticated) {
+          await this.setAuthData({
+            accessToken: this.state.accessToken, // Keep existing token
+          });
+        }
+      } else {
+        if (this.state.isAuthenticated) {
+          await this.clearAuthState();
+        }
+      }
+      return data;
+    } catch (error) {
+      console.error("❌ AUTH: Status check failed:", error);
+      
+      return {
+        isAuthenticated: this.state.isAuthenticated,
+        error: error.message
+      };
+    }
+  },
+
+
+  // Make authenticated API request
+  async makeAuthenticatedRequest(endpoint, options = {}) {
+    if (!this.state.accessToken) {
+      throw new Error("No access token available");
+    }
+    
+    const url = `http://${stagingWebsite}${endpoint}`;
+    const defaultOptions = {
+      headers: this.getAuthHeaders(),
+      credentials: 'include'
+    };
+    
+    const finalOptions = {
+      ...defaultOptions,
+      ...options,
+      headers: {
+        ...defaultOptions.headers,
+        ...options.headers
+      }
+    };
+    
+    try {
+      const response = await fetch(url, finalOptions);
+      
+      if (response.status === 401) {
+        console.log("🔄 AUTH: Got 401, clearing auth state");
+        await this.clearAuthState();
+        throw new Error("Authentication failed - please log in again");
+      }
+      
+      return response;
+    } catch (error) {
+      console.error("❌ AUTH: Authenticated request failed:", error);
+      throw error;
+    }
+  },
+
+  // Get current auth state (for other parts of extension)
+  getAuthState() {
+    return {
+      isAuthenticated: this.state.isAuthenticated,
+      hasToken: !!this.state.accessToken,
+    };
+  },
+};
 
 const API = {
   baseUrl: "http://localhost:8000",
@@ -163,6 +352,9 @@ function getConfigForUrl(url) {
 }
 
 loadSiteConfigs();
+
+// Initialize auth system
+Auth.init();
 
 chrome.storage.local.get(["extensionEnabled"], (result) => {
   extensionEnabled =
@@ -598,6 +790,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         enabled: extensionEnabled,
       });
       break;
+      
+    // Auth-related messages
+    case "CHECK_AUTH_STATUS":
+      Auth.checkAuthStatus()
+        .then(authState => sendResponse({ success: true, authState }))
+        .catch(error => sendResponse({ success: false, error: error.message }));
+      return true; // Keep channel open for async response
+
+    case "LOGIN":
+      Auth.login()
+        .then(result => sendResponse(result))
+        .catch(error => sendResponse({ success: false, error: error.message }));
+      return true;
+
+    case "LOGOUT":
+      Auth.logout()
+        .then(result => sendResponse(result))
+        .catch(error => sendResponse({ success: false, error: error.message }));
+      return true;
+
+    case "GET_AUTH_STATE":
+      sendResponse({ success: true, authState: Auth.getAuthState() });
+      break;
+
+    case "MAKE_AUTHENTICATED_REQUEST":
+      Auth.makeAuthenticatedRequest(message.endpoint, message.options)
+        .then(response => response.json())
+        .then(data => sendResponse({ success: true, data }))
+        .catch(error => sendResponse({ success: false, error: error.message }));
+      return true;
+
     default:
       sendResponse({ error: "Unknown message type" });
   }

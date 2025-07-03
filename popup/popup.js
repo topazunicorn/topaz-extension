@@ -1,3 +1,6 @@
+// Configuration
+const stagingWebsite = "34.170.30.132";
+
 // DOM elements
 let enableToggle;
 let toggleStatus;
@@ -24,7 +27,6 @@ let globalStats = {
 let currentHostname = "";
 let blockedItems = [];
 
-const stagingWebsite = "34.170.30.132";
 
 // Initialize popup when DOM is loaded
 document.addEventListener("DOMContentLoaded", async () => {
@@ -60,6 +62,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadExtensionState();
   await loadStats();
   await getCurrentSiteStats();
+  
+  // Load initial auth state
+  await loadInitialAuthState();
 
   // Request fresh stats from background after a short delay to allow background to initialize
   setTimeout(async () => {
@@ -540,6 +545,98 @@ function hideSettingsModal() {
   }
 }
 
-function handleLoginClick() {
+async function handleLoginClick() {
+  console.log("🔑 POPUP: Login button clicked");
   
+  try {
+    const authResponse = await sendMessageToBackground({
+      type: "GET_AUTH_STATE"
+    });
+    
+    if (authResponse.authState.isAuthenticated) {
+      console.log("🔐 POPUP: User already authenticated");
+      showUserMenu();
+    } else {
+      console.log("🔓 POPUP: User not authenticated - initiating login");
+    }
+  } catch (error) {
+    console.error("❌ POPUP: Error in login flow:", error);
+  }
+}
+// Update UI based on auth state
+function updateAuthUI(authState) {
+  if (loginButton) {
+    if (authState.isAuthenticated) {
+      loginButton.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        Profile
+      `;
+      loginButton.classList.add('authenticated');
+    } else {
+      loginButton.innerHTML = `
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+          <polyline points="10,17 15,12 10,7"></polyline>
+          <line x1="15" y1="12" x2="3" y2="12"></line>
+        </svg>
+        Login / Sign Up
+      `;
+      loginButton.classList.remove('authenticated');
+    }
+  }
+}
+
+// Show user menu for authenticated users
+function showUserMenu() {
+  const menu = document.createElement('div');
+  menu.className = 'user-menu';
+  menu.innerHTML = `
+    <div class="user-info">
+      <strong>Authenticated User</strong>
+    </div>
+    <button id="logoutBtn" class="logout-button">Logout</button>
+  `;
+  
+  // Add to body
+  document.body.appendChild(menu);
+  
+  // Handle logout
+  document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+    try {
+      const response = await sendMessageToBackground({ type: "LOGOUT" });
+      if (response.success) {
+        console.log("✅ POPUP: Logout successful");
+        updateAuthUI({ isAuthenticated: false, user: null });
+        menu.remove();
+      }
+    } catch (error) {
+      console.error("❌ POPUP: Logout error:", error);
+    }
+  });
+  
+  // Close menu when clicking outside
+  menu.addEventListener('click', (e) => {
+    if (e.target === menu) {
+      menu.remove();
+    }
+  });
+}
+
+// Load initial auth state when popup opens
+async function loadInitialAuthState() {
+  try {
+    const response = await sendMessageToBackground({
+      type: "GET_AUTH_STATE"
+    });
+    
+    if (response.success) {
+      console.log("📦 POPUP: Initial auth state loaded:", response.authState);
+      updateAuthUI(response.authState);
+    }
+  } catch (error) {
+    console.error("❌ POPUP: Failed to load auth state:", error);
+  }
 }
