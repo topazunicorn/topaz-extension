@@ -1,16 +1,15 @@
+
 let extensionEnabled = true;
 
 const API = {
-  baseUrl: "http://localhost:8000", // Change this to your API base URL
+  baseUrl: "http://localhost:8000",
   async fetchDistractingChunks(gridStructure, currentUrl) {
     const url = `${this.baseUrl}/fetch_chunks`;
-
     try {
       const requestBody = {
         gridStructure: gridStructure,
         currentUrl: currentUrl,
       };
-
       const response = await fetch(url, {
         method: "POST",
         headers: {
@@ -163,22 +162,18 @@ function getConfigForUrl(url) {
   }
 }
 
-// Initialize configurations and extension state when background script starts
 loadSiteConfigs();
 
-// Load extension state from storage
 chrome.storage.local.get(["extensionEnabled"], (result) => {
   extensionEnabled =
     result.extensionEnabled !== undefined ? result.extensionEnabled : true;
   listenersActive = extensionEnabled;
-
   console.log("🔧 EXTENSION STATE LOADED:", {
     enabled: extensionEnabled,
     listenersActive: listenersActive,
   });
 });
 
-// Stats tracking functions
 async function updateStats(blockedCount, currentUrl) {
   if (!currentUrl || blockedCount <= 0) return;
 
@@ -224,9 +219,6 @@ async function updateStats(blockedCount, currentUrl) {
   }
 }
 
-// Track tab URLs to detect navigation
-const tabUrls = new Map();
-
 // Track listener state
 let listenersActive = true;
 
@@ -234,7 +226,7 @@ let listenersActive = true;
 const ALLOWED_WEBSITES = [
   "youtube.com",
   "twitter.com",
-  "x.com", // Twitter's new domain
+  "x.com",
   "reddit.com",
   "linkedin.com",
   "tiktok.com",
@@ -251,7 +243,6 @@ function isAllowedWebsite(url) {
     const hostname = new URL(url).hostname.toLowerCase();
     // Remove 'www.' prefix if present
     const cleanHostname = hostname.replace(/^www\./, "");
-
     return ALLOWED_WEBSITES.some((allowedSite) => {
       // Check if hostname matches exactly or is a subdomain
       return (
@@ -264,59 +255,97 @@ function isAllowedWebsite(url) {
   }
 }
 
-// Function to trigger initial extraction with retry logic
-function triggerInitialExtractionWithRetry(
-  tabId,
-  maxRetries = 9999,
-  delay = 100,
-) {
-  let attempts = 0;
+const tabUrls = new Map();
 
-  function attemptExtraction() {
-    attempts++;
-    chrome.tabs.get(tabId, (tab) => {
-      if (chrome.runtime.lastError) {
-        return;
+// Initialize a tab with retry logic for when content script isn't ready
+function initializeTabWithRetry(tabId, config, url, maxRetries = 5, delay = 500, attempt = 1) {
+  console.log(`🔄 INITIALIZE ATTEMPT ${attempt}/${maxRetries}:`, {
+    tabId: tabId,
+    url: url,
+    config: config ? config.configKey : 'no config'
+  });
+
+  chrome.tabs.sendMessage(tabId, {
+    type: "Initialize",
+    config: config
+  }, response => {
+    if (chrome.runtime.lastError) {
+      const isContentScriptNotReady = chrome.runtime.lastError.message.includes("Receiving end does not exist");
+      
+      console.log(`❌ INITIALIZE ATTEMPT ${attempt} FAILED:`, {
+        tabId: tabId,
+        url: url,
+        error: chrome.runtime.lastError.message,
+        isContentScriptNotReady: isContentScriptNotReady,
+        willRetry: isContentScriptNotReady && attempt < maxRetries
+      });
+
+      // Retry if content script not ready and we haven't exceeded max retries
+      if (isContentScriptNotReady && attempt < maxRetries) {
+        console.log(`⏳ RETRYING IN ${delay}ms...`);
+        setTimeout(() => {
+          initializeTabWithRetry(tabId, config, url, maxRetries, delay, attempt + 1);
+        }, delay);
+      } else {
+        console.log(`💀 GIVING UP ON TAB ${tabId} AFTER ${attempt} ATTEMPTS`);
       }
-      if (tab.status !== "complete") {
-        if (attempts < maxRetries) {
-          setTimeout(attemptExtraction, delay);
-        }
-        return;
-      }
-
-      if (!isAllowedWebsite(tab.url)) {
-        return;
-      }
-
-      const config = getConfigForUrl(tab.url);
-
-      chrome.tabs.sendMessage(
-        tabId,
-        {
-          type: "Initialize",
-          config: config,
-        },
-        (response) => {
-          if (chrome.runtime.lastError) {
-            if (attempts < maxRetries) {
-              setTimeout(attemptExtraction, delay);
-            }
-          }
-        },
-      );
-    });
-  }
-  attemptExtraction();
+    } else {
+      console.log(`✅ INITIALIZE SUCCESS ON ATTEMPT ${attempt}:`, {
+        tabId: tabId,
+        url: url,
+        response: response
+      });
+    }
+  });
 }
 
-// Send message to all content scripts
+// Send URL_CHANGED message with retry logic for when content script isn't ready
+function sendUrlChangedWithRetry(tabId, config, url, maxRetries = 10, delay = 500, attempt = 1) {
+  console.log(`🔄 URL_CHANGED ATTEMPT ${attempt}/${maxRetries}:`, {
+    tabId: tabId,
+    url: url,
+    config: config ? config.configKey : 'no config'
+  });
+
+  chrome.tabs.sendMessage(tabId, {
+    type: "URL_CHANGED",
+    config: config
+  }, response => {
+    if (chrome.runtime.lastError) {
+      const isContentScriptNotReady = chrome.runtime.lastError.message.includes("Receiving end does not exist");
+      
+      console.log(`❌ URL_CHANGED ATTEMPT ${attempt} FAILED:`, {
+        tabId: tabId,
+        url: url,
+        error: chrome.runtime.lastError.message,
+        isContentScriptNotReady: isContentScriptNotReady,
+        willRetry: isContentScriptNotReady && attempt < maxRetries
+      });
+
+      // Retry if content script not ready and we haven't exceeded max retries
+      if (isContentScriptNotReady && attempt < maxRetries) {
+        console.log(`⏳ RETRYING URL_CHANGED IN ${delay}ms...`);
+        setTimeout(() => {
+          sendUrlChangedWithRetry(tabId, config, url, maxRetries, delay, attempt + 1);
+        }, delay);
+      } else {
+        console.log(`💀 GIVING UP ON URL_CHANGED FOR TAB ${tabId} AFTER ${attempt} ATTEMPTS`);
+      }
+    } else {
+      console.log(`✅ URL_CHANGED SUCCESS ON ATTEMPT ${attempt}:`, {
+        tabId: tabId,
+        url: url,
+        response: response
+      });
+    }
+  });
+}
+
 function sendMessageToAllTabs(message) {
   chrome.tabs.query({}, (tabs) => {
     tabs.forEach((tab) => {
       if (tab.url && isAllowedWebsite(tab.url)) {
         chrome.tabs.sendMessage(tab.id, message, (response) => {
-          // Silent fail if content script not ready
           if (chrome.runtime.lastError) {
             // Ignore errors
           }
@@ -326,70 +355,98 @@ function sendMessageToAllTabs(message) {
   });
 }
 
-// Initialize all tabs with current configuration
 function initializeAllTabs() {
+  console.log("🔄 INITIALIZING ALL TABS...");
   chrome.tabs.query({}, (tabs) => {
-    tabs.forEach((tab) => {
-      if (tab.url && isAllowedWebsite(tab.url)) {
-        const config = getConfigForUrl(tab.url);
-        chrome.tabs.sendMessage(
-          tab.id,
-          {
-            type: "Initialize",
-            config: config,
-          },
-          (response) => {
-            if (chrome.runtime.lastError) {
-              // Ignore errors
-            }
-          },
-        );
-      }
+    const allowedTabs = tabs.filter(tab => tab.url && isAllowedWebsite(tab.url));
+    console.log(`📊 FOUND ${allowedTabs.length} ALLOWED TABS:`, allowedTabs.map(t => t.url));
+    
+    allowedTabs.forEach((tab) => {
+      const config = getConfigForUrl(tab.url);
+      console.log(`📤 INITIALIZING TAB ${tab.id} WITH RETRY LOGIC`);
+      
+      // Use retry logic for Initialize messages
+      initializeTabWithRetry(tab.id, config, tab.url);
     });
   });
 }
 
-// Listen for new tabs being created
-chrome.tabs.onCreated.addListener((tab) => {
-  if (!listenersActive || !extensionEnabled) return;
-
-  if (
-    tab.url &&
-    (tab.url.startsWith("http://") || tab.url.startsWith("https://"))
-  ) {
-    if (isAllowedWebsite(tab.url)) {
-      tabUrls.set(tab.id, tab.url);
-      triggerInitialExtractionWithRetry(tab.id);
-    }
-  }
-});
-
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (!listenersActive || !extensionEnabled) return;
+  // Debug all tab updates first
+  console.log("🔍 TAB UPDATE:", {
+    tabId: tabId,
+    url: tab.url,
+    changeInfo: changeInfo,
+    extensionEnabled: extensionEnabled,
+    isAllowed: tab.url ? isAllowedWebsite(tab.url) : false
+  });
+  if (!extensionEnabled || !tab.url || !tab.url.startsWith("http")) {
+    console.log("❌ EARLY EXIT: Extension disabled or invalid URL");
+    return;
+  }
+  if (!isAllowedWebsite(tab.url)) {
+    console.log("❌ EARLY EXIT: Not an allowed website");
+    return;
+  }
 
-  if (
-    changeInfo.status === "complete" &&
-    tab.url &&
-    (tab.url.startsWith("http://") || tab.url.startsWith("https://"))
-  ) {
-    if (!isAllowedWebsite(tab.url)) {
-      tabUrls.delete(tabId);
-      return;
-    }
-
-    const previousUrl = tabUrls.get(tabId);
+  const previousUrl = tabUrls.get(tabId);
+  const urlHasChanged = previousUrl !== tab.url;
+  
+  // Only process during loading phase or when URL changes without loading
+  if (changeInfo.status === "loading" || urlHasChanged) {
+    // Determine navigation type
+    let navigationType = "unknown";
+    let isSameSite = false;
     if (!previousUrl) {
-      tabUrls.set(tabId, tab.url);
-      triggerInitialExtractionWithRetry(tabId);
-    } else if (previousUrl !== tab.url) {
-      tabUrls.set(tabId, tab.url);
-      setTimeout(() => {
-        triggerInitialExtractionWithRetry(tabId);
-      }, 1000);
+      navigationType = "new_tab";
+    } else if (urlHasChanged) {
+      try {
+        const prevHostname = new URL(previousUrl).hostname;
+        const currentHostname = new URL(tab.url).hostname;
+        isSameSite = prevHostname === currentHostname;
+        console.log("🔍 IS SAME SITE:", {
+          previousUrl: previousUrl,
+          currentUrl: tab.url,
+          prevHostname: prevHostname,
+          currentHostname: currentHostname,
+          isSameSite: isSameSite
+        });
+        navigationType = isSameSite ? "same_site_navigation" : "cross_site_navigation";
+      } catch (error) {
+        navigationType = "cross_site_navigation"; 
+      }
     } else {
-      setTimeout(() => {
-        triggerInitialExtractionWithRetry(tabId);
-      }, 1000);
+      navigationType = "page_refresh";
+    }
+    console.log("🔍 NAVIGATION DETECTED:", {
+      tabId: tabId,
+      previousUrl: previousUrl,
+      newUrl: tab.url,
+      urlHasChanged: urlHasChanged,
+      navigationType: navigationType,
+      isSameSite: isSameSite,
+      changeInfo: changeInfo
+    });
+    tabUrls.set(tabId, tab.url);
+    const config = getConfigForUrl(tab.url);
+    if (navigationType === "new_tab" || navigationType === "cross_site_navigation" || navigationType === "page_refresh") {
+      console.log("📤 SENDING INITIALIZE MESSAGE:", {
+        tabId: tabId,
+        navigationType: navigationType,
+        config: config ? config.configKey : 'no config'
+      });
+      
+      // Use retry logic for Initialize messages
+      initializeTabWithRetry(tabId, config, tab.url);
+      
+    } else if (navigationType === "same_site_navigation") {
+      console.log("📤 SENDING URL_CHANGED MESSAGE:", {
+        tabId: tabId,
+        navigationType: navigationType,
+        config: config ? config.configKey : 'no config'
+      });
+      
+      sendUrlChangedWithRetry(tabId, config, tab.url);
     }
   }
 });
@@ -398,16 +455,7 @@ async function analyzeSearchResults(gridStructure, url, tabId) {
   if (!extensionEnabled) {
     return;
   }
-
-  // SEARCH PIPELINE: Log search analysis start
-  console.log("🔍 SEARCH ANALYSIS START:", {
-    tabId: tabId,
-    searchQuery: gridStructure.searchQuery,
-    totalGrids: gridStructure.totalGrids,
-  });
-
   const result = await API.fetchBetterSearchResults(gridStructure, url);
-
   if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
       tabId,
@@ -432,9 +480,7 @@ async function analyzeGridStructure(gridStructure, url, tabId) {
   if (!extensionEnabled) {
     return;
   }
-
   const result = await API.fetchDistractingChunks(gridStructure, url);
-
   if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
       tabId,
@@ -458,7 +504,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sender.tab?.url,
         sender.tab?.id,
       );
-
       sendResponse({
         success: true,
         message: "Search results analysis initiated",
@@ -572,6 +617,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     default:
       sendResponse({ error: "Unknown message type" });
   }
-
   return true;
 });
