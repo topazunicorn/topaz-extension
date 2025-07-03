@@ -224,15 +224,7 @@ let listenersActive = true;
 
 // Allowed websites for content filtering
 const ALLOWED_WEBSITES = [
-  "youtube.com",
-  "twitter.com",
-  "x.com",
-  "reddit.com",
-  "linkedin.com",
-  "tiktok.com",
-  "instagram.com",
-  "threads.net",
-  "facebook.com",
+  "youtube.com"
 ];
 
 // Check if URL is from an allowed website
@@ -271,7 +263,6 @@ function initializeTabWithRetry(tabId, config, url, maxRetries = 5, delay = 500,
   }, response => {
     if (chrome.runtime.lastError) {
       const isContentScriptNotReady = chrome.runtime.lastError.message.includes("Receiving end does not exist");
-      
       console.log(`❌ INITIALIZE ATTEMPT ${attempt} FAILED:`, {
         tabId: tabId,
         url: url,
@@ -279,8 +270,6 @@ function initializeTabWithRetry(tabId, config, url, maxRetries = 5, delay = 500,
         isContentScriptNotReady: isContentScriptNotReady,
         willRetry: isContentScriptNotReady && attempt < maxRetries
       });
-
-      // Retry if content script not ready and we haven't exceeded max retries
       if (isContentScriptNotReady && attempt < maxRetries) {
         console.log(`⏳ RETRYING IN ${delay}ms...`);
         setTimeout(() => {
@@ -299,21 +288,18 @@ function initializeTabWithRetry(tabId, config, url, maxRetries = 5, delay = 500,
   });
 }
 
-// Send URL_CHANGED message with retry logic for when content script isn't ready
 function sendUrlChangedWithRetry(tabId, config, url, maxRetries = 10, delay = 500, attempt = 1) {
   console.log(`🔄 URL_CHANGED ATTEMPT ${attempt}/${maxRetries}:`, {
     tabId: tabId,
     url: url,
     config: config ? config.configKey : 'no config'
   });
-
   chrome.tabs.sendMessage(tabId, {
     type: "URL_CHANGED",
     config: config
   }, response => {
     if (chrome.runtime.lastError) {
       const isContentScriptNotReady = chrome.runtime.lastError.message.includes("Receiving end does not exist");
-      
       console.log(`❌ URL_CHANGED ATTEMPT ${attempt} FAILED:`, {
         tabId: tabId,
         url: url,
@@ -321,8 +307,6 @@ function sendUrlChangedWithRetry(tabId, config, url, maxRetries = 10, delay = 50
         isContentScriptNotReady: isContentScriptNotReady,
         willRetry: isContentScriptNotReady && attempt < maxRetries
       });
-
-      // Retry if content script not ready and we haven't exceeded max retries
       if (isContentScriptNotReady && attempt < maxRetries) {
         console.log(`⏳ RETRYING URL_CHANGED IN ${delay}ms...`);
         setTimeout(() => {
