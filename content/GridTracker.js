@@ -203,39 +203,7 @@ class GridTracker {
     return true;
   }
 
-  refreshAllGrids() {
-    const refreshResults = [];
 
-    for (const grid of this.grids) {
-      const oldChildrenIds = new Set(grid.children.map((child) => child.id));
-
-      if (this.updateGridChildren(grid)) {
-        const newChildren = grid.children.filter(
-          (child) => !oldChildrenIds.has(child.id),
-        );
-
-        if (newChildren.length > 0) {
-          const gridData = {
-            id: grid.id,
-            gridText: grid.element.innerText,
-            children: [],
-          };
-
-          for (const child of newChildren) {
-            const childData = {
-              id: child.id,
-              text: child.text,
-            };
-            gridData.children.push(childData);
-          }
-
-          refreshResults.push(gridData);
-        }
-      }
-    }
-
-    return refreshResults;
-  }
 
   getGridByElement(element) {
     return this.grids.find((g) => g.element === element);
@@ -248,169 +216,6 @@ class GridTracker {
   getAllGrids() {
     return this.grids;
   }
-
-  getAllChildren() {
-    return this.grids.flatMap((grid) => grid.children);
-  }
-
-  syncHiddenStates() {
-    let syncedCount = 0;
-
-    // First, find all DOM elements that are hidden by Topaz
-    const hiddenDomElements = document.querySelectorAll(
-      '[data-topaz-state="hidden"]',
-    );
-
-    // Create a map of hidden elements for faster lookup
-    const hiddenElementsMap = new Set();
-    hiddenDomElements.forEach((el) => hiddenElementsMap.add(el));
-
-    // Now sync the grid children with DOM state
-    for (const grid of this.grids) {
-      // First check if the grid itself might need refreshing
-      if (grid.element && document.contains(grid.element)) {
-        // Update children to catch any new elements
-        this.updateGridChildren(grid);
-      }
-
-      for (const child of grid.children) {
-        if (!child.element || !document.contains(child.element)) {
-          continue;
-        }
-
-        // Check if this element is in our hidden set
-        const wasHidden = child.isHidden;
-        const isNowHidden =
-          hiddenElementsMap.has(child.element) ||
-          child.element.style.display === "none" ||
-          child.element.dataset.topazState === "hidden";
-
-        if (isNowHidden && !wasHidden) {
-          child.isHidden = true;
-          syncedCount++;
-        } else if (!isNowHidden && wasHidden) {
-          child.isHidden = false;
-        }
-      }
-    }
-
-    // If we found hidden DOM elements but didn't sync them all, try to find their grids
-    if (hiddenDomElements.length > syncedCount) {
-
-      // Re-scan for grids to ensure we have all containers
-      this.findAllGridContainers();
-
-      // Try syncing again with the updated grid structure
-      let additionalSynced = 0;
-      for (const grid of this.grids) {
-        for (const child of grid.children) {
-          if (!child.element || !document.contains(child.element)) {
-            continue;
-          }
-
-          if (!child.isHidden && hiddenElementsMap.has(child.element)) {
-            child.isHidden = true;
-            additionalSynced++;
-          }
-        }
-      }
-
-      syncedCount += additionalSynced;
-
-      // If still not all synced, try to find parent grids for untracked hidden elements
-      if (syncedCount < hiddenDomElements.length) {
-
-        hiddenDomElements.forEach((hiddenEl) => {
-          // Check if this element is already tracked
-          let isTracked = false;
-          for (const grid of this.grids) {
-            if (grid.children.some((child) => child.element === hiddenEl)) {
-              isTracked = true;
-              break;
-            }
-          }
-
-          if (!isTracked) {
-            // Try to find a parent grid for this element
-            let parent = hiddenEl.parentElement;
-            while (parent && parent !== document.body) {
-              // Check if this parent is a grid
-              const parentGrid = this.grids.find(
-                (grid) => grid.element === parent,
-              );
-              if (parentGrid) {
-                // Add this hidden element as a child of the grid
-                const childId = `${parentGrid.id}c${parentGrid.children.length}`;
-                const childObject = {
-                  id: childId,
-                  element: hiddenEl,
-                  text: hiddenEl.innerText,
-                  isHidden: true,
-                };
-                parentGrid.children.push(childObject);
-                syncedCount++;
-                break;
-              }
-              parent = parent.parentElement;
-            }
-          }
-        });
-      }
-    }
-
-    return syncedCount;
-  }
-
-  getHiddenElements() {
-    // First sync the hidden states from DOM
-    this.syncHiddenStates();
-
-    const hiddenElements = [];
-
-    for (const grid of this.grids) {
-
-      for (const child of grid.children) {
-
-        // Check if element exists
-        if (!child.element) {
-          continue;
-        }
-
-        // Check if element is in document
-        if (!document.contains(child.element)) {
-          continue;
-        }
-
-        // Check if element is hidden - now simplified since we synced
-        if (child.isHidden === true) {
-          const hiddenItem = {
-            text: child.text || child.element.innerText,
-            id: child.id,
-          };
-          hiddenElements.push(hiddenItem);
-        }
-      }
-    }
-
-    // Validate the array before returning
-    if (!Array.isArray(hiddenElements)) {
-      return [];
-    }
-
-    // Validate each element in the array
-    const validatedElements = hiddenElements.filter((item) => {
-      if (!item || typeof item !== "object") {
-        return false;
-      }
-      if (!item.id || !item.text) {
-        return false;
-      }
-      return true;
-    });
-
-    return validatedElements;
-  }
-
   blurElementById(elementId) {
     let targetElement = null;
 
@@ -477,7 +282,7 @@ class GridTracker {
       overlay.style.opacity = "0";
     });
   }
-  
+
   blurAllGridElements() {
     let successfulBlurs = 0;
 
