@@ -4,6 +4,10 @@ let toggleStatus;
 let blockedCountEl;
 let totalBlockedEl;
 let blockedItemsList;
+let settingsIcon;
+let settingsModal;
+let closeSettingsButton;
+let loginButton;
 
 // State
 let isExtensionEnabled = true;
@@ -20,6 +24,8 @@ let globalStats = {
 let currentHostname = "";
 let blockedItems = [];
 
+const stagingWebsite = "34.170.30.132";
+
 // Initialize popup when DOM is loaded
 document.addEventListener("DOMContentLoaded", async () => {
   // Get DOM elements
@@ -28,6 +34,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   blockedCountEl = document.getElementById("blockedCount");
   totalBlockedEl = document.getElementById("totalBlocked");
   blockedItemsList = document.getElementById("blockedItemsList");
+  settingsIcon = document.getElementById("settingsIcon");
+  settingsModal = document.getElementById("settingsModal");
+  closeSettingsButton = document.getElementById("closeSettings");
+  loginButton = document.getElementById("loginButton");
   const refreshButton = document.getElementById("refreshBlockedItems");
 
   // Set version number from manifest
@@ -71,6 +81,38 @@ document.addEventListener("DOMContentLoaded", async () => {
 function setupEventListeners() {
   // Toggle button click handler
   enableToggle.addEventListener("click", handleToggleClick);
+
+  // Settings modal handlers
+  if (settingsIcon) {
+    settingsIcon.addEventListener("click", () => {
+      console.log("⚙️ POPUP: Settings icon clicked");
+      showSettingsModal();
+    });
+  }
+
+  if (closeSettingsButton) {
+    closeSettingsButton.addEventListener("click", () => {
+      console.log("❌ POPUP: Close settings button clicked");
+      hideSettingsModal();
+    });
+  }
+
+  if (loginButton) {
+    loginButton.addEventListener("click", () => {
+      console.log("🔑 POPUP: Login button clicked");
+      handleLoginClick();
+    });
+  }
+
+  // Close settings modal when clicking outside
+  if (settingsModal) {
+    settingsModal.addEventListener("click", (e) => {
+      if (e.target === settingsModal) {
+        console.log("🌐 POPUP: Clicked outside settings modal");
+        hideSettingsModal();
+      }
+    });
+  }
 
   // Refresh button click handler
   const refreshButton = document.getElementById("refreshBlockedItems");
@@ -295,8 +337,6 @@ async function loadBlockedItemsFromContentScript(retryCount = 0) {
             "❌ POPUP: Error getting hidden elements:",
             chrome.runtime.lastError.message,
           );
-
-          // Retry up to 3 times if content script isn't ready
           if (
             retryCount < 3 &&
             chrome.runtime.lastError.message.includes(
@@ -485,4 +525,21 @@ async function refreshStats() {
   } catch (error) {
     // Silent fail
   }
+}
+
+// Settings modal functions
+function showSettingsModal() {
+  if (settingsModal) {
+    settingsModal.classList.remove("hidden");
+  }
+}
+
+function hideSettingsModal() {
+  if (settingsModal) {
+    settingsModal.classList.add("hidden");
+  }
+}
+
+function handleLoginClick() {
+  
 }
