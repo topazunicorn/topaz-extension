@@ -32,10 +32,8 @@
   },
   "permissions": ["storage", "tabs"],
   "host_permissions": [
-    "*://*.youtube.com/*",
-    "*://*.x.com/*",
-    "*://*.twitter.com/*",
-    "*://*.linkedin.com/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "web_accessible_resources": [
     {

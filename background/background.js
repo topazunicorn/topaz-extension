@@ -120,7 +120,7 @@ const Auth = {
       }
       
       const data = await response.json();
-      
+      console.log("🔐 AUTH: Status check response:", data);
       if (data.isAuthenticated) {
         if (!this.state.isAuthenticated) {
           await this.setAuthData({
@@ -792,7 +792,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       break;
       
     // Auth-related messages
-    case "CHECK_AUTH_STATUS":
+    case "GET_AUTH_STATE":
       Auth.checkAuthStatus()
         .then(authState => sendResponse({ success: true, authState }))
         .catch(error => sendResponse({ success: false, error: error.message }));

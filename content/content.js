@@ -51,8 +51,6 @@ function resetState() {
   command = null;
 }
 
-
-
 function startObserving() {
   if (contentObserver) {
     contentObserver.disconnect();
