@@ -27,7 +27,6 @@ let globalStats = {
 let currentHostname = "";
 let blockedItems = [];
 
-
 // Initialize popup when DOM is loaded
 document.addEventListener("DOMContentLoaded", async () => {
   // Get DOM elements
@@ -58,11 +57,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Set up event listeners
   setupEventListeners();
 
-  // Load initial state and stats
-  await loadExtensionState();
+  // Load initial state (for UI only) and stats
+  await loadExtensionState(); // This now just sets a default UI state
   await loadStats();
   await getCurrentSiteStats();
-  
+
   // Load initial auth state
   await loadInitialAuthState();
 
@@ -158,41 +157,25 @@ function setupEventListeners() {
   });
 }
 
-// Handle toggle button clicks
-async function handleToggleClick(event) {
-  const isEnabled = !isExtensionEnabled;
+// Handle toggle button clicks - UI only (no actual enabling/disabling)
+function handleToggleClick(event) {
+  // Toggle the UI state only
+  isExtensionEnabled = !isExtensionEnabled;
 
-  try {
-    // Update local state
-    isExtensionEnabled = isEnabled;
+  // Update UI
+  updateToggleUI();
 
-    // Save to storage
-    await chrome.storage.local.set({ extensionEnabled: isEnabled });
-
-    // Notify background script
-    await sendMessageToBackground({
-      type: "EXTENSION_TOGGLED",
-      enabled: isEnabled,
-    });
-
-    // Update UI
-    updateToggleUI();
-  } catch (error) {
-    // Revert toggle state on error
-    isExtensionEnabled = !isEnabled;
-    updateToggleUI();
-  }
+  // Log click for debugging
+  console.log("🖱️ POPUP: Toggle button clicked - UI state changed only", {
+    uiState: isExtensionEnabled ? "enabled" : "disabled",
+  });
 }
 
-// Load extension state from storage
+// Load extension state for UI display only
 async function loadExtensionState() {
-  try {
-    const result = await chrome.storage.local.get(["extensionEnabled"]);
-    isExtensionEnabled =
-      result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-  } catch (error) {
-    isExtensionEnabled = true; // Default to enabled
-  }
+  // Always default to enabled for UI
+  isExtensionEnabled = true;
+  console.log("🔧 POPUP: Extension UI state set to enabled by default");
 }
 
 // Load stats from storage
@@ -547,12 +530,12 @@ function hideSettingsModal() {
 
 async function handleLoginClick() {
   console.log("🔑 POPUP: Login button clicked");
-  
+
   try {
     const authResponse = await sendMessageToBackground({
-      type: "GET_AUTH_STATE"
+      type: "GET_AUTH_STATE",
     });
-    
+
     if (authResponse.authState.isAuthenticated) {
       console.log("🔐 POPUP: User already authenticated");
       showUserMenu();
@@ -574,7 +557,7 @@ function updateAuthUI(authState) {
         </svg>
         Profile
       `;
-      loginButton.classList.add('authenticated');
+      loginButton.classList.add("authenticated");
     } else {
       loginButton.innerHTML = `
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -584,27 +567,27 @@ function updateAuthUI(authState) {
         </svg>
         Login / Sign Up
       `;
-      loginButton.classList.remove('authenticated');
+      loginButton.classList.remove("authenticated");
     }
   }
 }
 
 // Show user menu for authenticated users
 function showUserMenu() {
-  const menu = document.createElement('div');
-  menu.className = 'user-menu';
+  const menu = document.createElement("div");
+  menu.className = "user-menu";
   menu.innerHTML = `
     <div class="user-info">
       <strong>Authenticated User</strong>
     </div>
     <button id="logoutBtn" class="logout-button">Logout</button>
   `;
-  
+
   // Add to body
   document.body.appendChild(menu);
-  
+
   // Handle logout
-  document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+  document.getElementById("logoutBtn")?.addEventListener("click", async () => {
     try {
       const response = await sendMessageToBackground({ type: "LOGOUT" });
       if (response.success) {
@@ -616,9 +599,9 @@ function showUserMenu() {
       console.error("❌ POPUP: Logout error:", error);
     }
   });
-  
+
   // Close menu when clicking outside
-  menu.addEventListener('click', (e) => {
+  menu.addEventListener("click", (e) => {
     if (e.target === menu) {
       menu.remove();
     }
@@ -629,9 +612,9 @@ function showUserMenu() {
 async function loadInitialAuthState() {
   try {
     const response = await sendMessageToBackground({
-      type: "GET_AUTH_STATE"
+      type: "GET_AUTH_STATE",
     });
-    
+
     if (response.success) {
       console.log("📦 POPUP: Initial auth state loaded:", response.authState);
       updateAuthUI(response.authState);

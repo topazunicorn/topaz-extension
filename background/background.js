@@ -6,11 +6,12 @@ import API from "./api.js";
  * Core setup, state and config loading
  **************************************/
 
-let extensionEnabled = true;
+// Extension is always enabled now
+const extensionEnabled = true;
 const stagingWebsite = "34.38.31.126";
 
-// Track listener state
-let listenersActive = true;
+// Listener is always active
+const listenersActive = true;
 
 // Allowed websites for content filtering
 const ALLOWED_WEBSITES = ["youtube.com"];
@@ -129,14 +130,10 @@ function isAllowedWebsite(url) {
 loadSiteConfigs();
 Auth.init();
 
-chrome.storage.local.get(["extensionEnabled"], (result) => {
-  extensionEnabled =
-    result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-  listenersActive = extensionEnabled;
-  console.log("🔧 EXTENSION STATE LOADED:", {
-    enabled: extensionEnabled,
-    listenersActive: listenersActive,
-  });
+// Extension is always enabled, no need to load state
+console.log("🔧 EXTENSION STATE:", {
+  enabled: extensionEnabled,
+  listenersActive: listenersActive,
 });
 
 /**************************************
@@ -246,9 +243,7 @@ function initializeAllTabs() {
 
 // Function to process grid structure and handle content hiding
 async function analyzeGridStructure(gridStructure, url, tabId) {
-  if (!extensionEnabled) {
-    return;
-  }
+  // Extension is always enabled now, no need to check
   const result = await API.fetchDistractingChunks(gridStructure, url);
   if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
@@ -347,27 +342,14 @@ function handleUndoBlock(message, sender, sendResponse) {
 }
 
 function handleExtensionToggled(message, sender, sendResponse) {
-  extensionEnabled = message.enabled;
-  chrome.storage.local.set({ extensionEnabled: extensionEnabled });
-
-  if (extensionEnabled) {
-    // Extension enabled: activate listeners and initialize all tabs
-    console.log("🟢 EXTENSION ENABLED - initializing all tabs");
-    listenersActive = true;
-    initializeAllTabs();
-  } else {
-    // Extension disabled: deactivate listeners and reset all tabs
-    console.log("🔴 EXTENSION DISABLED - resetting all tabs");
-    listenersActive = false;
-    sendMessageToAllTabs({
-      type: "DISABLE",
-    });
-  }
+  // This function is now a no-op since we always keep the extension enabled
+  // But we still respond to maintain API compatibility
+  console.log("🟢 EXTENSION TOGGLE REQUEST RECEIVED - no action taken");
 
   sendResponse({
     success: true,
-    message: `Extension ${extensionEnabled ? "enabled" : "disabled"}`,
-    enabled: extensionEnabled,
+    message: "Extension is always enabled",
+    enabled: true,
   });
 }
 
@@ -405,9 +387,7 @@ function handleMakeAuthenticatedRequest(message, sender, sendResponse) {
 }
 
 async function analyzeSearchResults(gridStructure, url, tabId) {
-  if (!extensionEnabled) {
-    return;
-  }
+  // Extension is always enabled now, no need to check
   const result = await API.fetchBetterSearchResults(gridStructure, url);
   if (result.success && result.data && Array.isArray(result.data)) {
     chrome.tabs.sendMessage(
@@ -499,7 +479,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     hasUrlChange,
   });
 
-  if (!extensionEnabled || !tab.url || !tab.url.startsWith("http")) {
+  if (!tab.url || !tab.url.startsWith("http")) {
     return;
   }
   if (!isAllowedWebsite(tab.url)) {
@@ -540,7 +520,6 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       isHostnameChange,
       configKey: config ? config.configKey : null,
       allowed: isAllowedWebsite(tab.url),
-      extensionEnabled,
       changeInfo,
     });
 
