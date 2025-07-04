@@ -296,6 +296,9 @@ async function handleInitialExtraction(config = null) {
   const blurredCount = gridTracker.blurAllGridElements();
   const gridStructure = gridTracker.getGridJSON();
 
+  // Add debug print for blur state before sending for analysis
+  console.log(`🔍 [Topaz Blur] Initial blur applied - awaiting API response`);
+
   console.log("[Topaz] Extraction pipeline: Sending for analysis", {
     totalGrids: gridStructure.totalGrids,
     blurredCount,
@@ -342,6 +345,10 @@ function sendGridStructureForAnalysis(gridStructure, command) {
     return;
   }
 
+  console.log(
+    `🔍 [Topaz Blur] Sending ${gridStructure.totalGrids} grids for analysis`,
+  );
+
   if (window.topazAnalysisTimeout) {
     clearTimeout(window.topazAnalysisTimeout);
     window.topazAnalysisTimeout = null;
@@ -349,6 +356,7 @@ function sendGridStructureForAnalysis(gridStructure, command) {
 
   window.topazAnalysisTimeout = setTimeout(() => {
     // Clear blurs after a delay if the API hasn't responded
+    console.log(`🔍 [Topaz Blur] API timeout reached - clearing blurs`);
     gridTracker.clearAllBlurs();
     window.topazAnalysisTimeout = null;
   }, 3000);
@@ -416,6 +424,18 @@ function setupSPANavigationListener() {
         readyState: document.readyState,
       });
 
+      // Skip 'replace' navigation events, but process all others (push, reload, traverse)
+      if (event.navigationType === "replace") {
+        console.log(
+          "[Topaz] Extraction pipeline: Skipping replace navigation event",
+          {
+            navigationType: event.navigationType,
+            url: window.location.href,
+          },
+        );
+        return;
+      }
+
       const runInitialExtraction = () => {
         if (document.readyState === "complete") {
           console.log(
@@ -479,9 +499,20 @@ function handleHideGridChildren(message, sendResponse) {
   }
 
   if (message.gridInstructions && Array.isArray(message.gridInstructions)) {
+    // Add debug print before applying hiding instructions
+    console.log(
+      `🔍 [Topaz Blur] Received API instructions - preparing to hide content`,
+    );
+
     const markedCount = gridTracker.hideGridChildrenByIds(
       message.gridInstructions,
     );
+
+    // Add debug print after hiding is complete
+    console.log(
+      `🔍 [Topaz Blur] Completed hiding ${markedCount} elements based on API instructions`,
+    );
+
     if (markedCount > 0 && this.sendMessageToBackground) {
       this.sendMessageToBackground({
         type: "CONTENT_BLOCKED",

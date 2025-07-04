@@ -269,10 +269,17 @@ class GridTracker {
 
   clearAllBlurs() {
     const blurredElements = document.querySelectorAll("[data-topaz-blur-id]");
+    const count = blurredElements.length;
+
     blurredElements.forEach((element) => {
       element.classList.remove("topaz-element-blurred");
       element.removeAttribute("data-topaz-blur-id");
     });
+
+    // Add debug print for blur clearing
+    if (count > 0) {
+      console.log(`🔍 [Topaz Blur] Cleared blur from ${count} elements`);
+    }
   }
 
   blurAllGridElements() {
@@ -293,6 +300,11 @@ class GridTracker {
         successfulBlurs++;
       }
     }
+
+    // Add debug print for blur application
+    console.log(
+      `🔍 [Topaz Blur] Applied blur to ${successfulBlurs} elements across ${this.grids.length} grids`,
+    );
 
     return successfulBlurs;
   }
@@ -332,6 +344,16 @@ class GridTracker {
           }
         }
       }
+    }
+
+    // Add debug print for hidden elements that keep blur
+    const keptBlurred = document.querySelectorAll(
+      "[data-topaz-blur-id]",
+    ).length;
+    if (keptBlurred > 0) {
+      console.log(
+        `🔍 [Topaz Blur] Keeping blur on ${keptBlurred} hidden elements`,
+      );
     }
 
     return totalHidden;

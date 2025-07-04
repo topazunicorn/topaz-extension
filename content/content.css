@@ -190,9 +190,9 @@
 .topaz-element-blurred {
     filter: blur(var(--topaz-element-blur)) !important;
     opacity: var(--topaz-blur-opacity) !important;
-    transition:
+    /* transition:
         filter var(--topaz-transition-duration) var(--topaz-transition-easing),
-        opacity var(--topaz-transition-duration) var(--topaz-transition-easing) !important;
+        opacity var(--topaz-transition-duration) var(--topaz-transition-easing) !important; */
     box-shadow: var(--topaz-blur-shadow) !important;
     position: relative !important;
     z-index: var(--topaz-z-index-normal) !important;
