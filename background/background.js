@@ -1,265 +1,9 @@
+import Auth from "./auth.js";
+import API from "./api.js";
 
 let extensionEnabled = true;
 const stagingWebsite = "34.38.31.126";
 
-const Auth = {
-  // Storage keys
-  STORAGE_KEYS: {
-    AUTH_STATE: 'topaz_auth_state',
-    ACCESS_TOKEN: 'topaz_access_token',
-  },
-
-  // Current auth state
-  state: {
-    isAuthenticated: false,
-    accessToken: null,
-  },
-
-  // Initialize auth system
-  async init() {
-    console.log("🔐 AUTH: Initializing auth system...");
-    await this.loadFromStorage();
-    
-    console.log("🔐 AUTH: Initialization complete:", {
-      isAuthenticated: this.state.isAuthenticated,
-      hasToken: !!this.state.accessToken
-    });
-  },
-
-  // Load auth state from Chrome storage
-  async loadFromStorage() {
-    try {
-      const keys = Object.values(this.STORAGE_KEYS);
-      const result = await chrome.storage.local.get(keys);
-      
-      this.state = {
-        isAuthenticated: result[this.STORAGE_KEYS.AUTH_STATE] || false,
-        accessToken: result[this.STORAGE_KEYS.ACCESS_TOKEN] || null,
-      };
-      
-      console.log("📦 AUTH: Loaded from storage:", {
-        isAuthenticated: this.state.isAuthenticated,
-        hasToken: !!this.state.accessToken,
-      });
-    } catch (error) {
-      console.error("❌ AUTH: Failed to load from storage:", error);
-    }
-  },
-
-  // Save auth state to Chrome storage
-  async saveToStorage() {
-    try {
-      const dataToSave = {
-        [this.STORAGE_KEYS.AUTH_STATE]: this.state.isAuthenticated,
-        [this.STORAGE_KEYS.ACCESS_TOKEN]: this.state.accessToken,
-      };
-      
-      await chrome.storage.local.set(dataToSave);
-      console.log("💾 AUTH: Saved to storage");
-    } catch (error) {
-      console.error("❌ AUTH: Failed to save to storage:", error);
-    }
-  },
-
-  // Clear all auth data
-  async clearAuthState() {
-    try {
-      const keys = Object.values(this.STORAGE_KEYS);
-      await chrome.storage.local.remove(keys);
-      
-      this.state = {
-        isAuthenticated: false,
-        accessToken: null,
-      };
-      
-      console.log("🗑️ AUTH: Cleared auth state");
-      this.notifyAuthStateChange();
-    } catch (error) {
-      console.error("❌ AUTH: Failed to clear auth state:", error);
-    }
-  },
-
-  // Set auth data after successful login
-  async setAuthData(authData) {
-    try {
-      this.state = {
-        isAuthenticated: true,
-        accessToken: authData.accessToken || authData.access_token || null,
-      };
-      
-      await this.saveToStorage();
-      console.log("✅ AUTH: Auth data set successfully");
-      this.notifyAuthStateChange();
-    } catch (error) {
-      console.error("❌ AUTH: Failed to set auth data:", error);
-    }
-  },
-
-  getAuthHeaders() {
-    const headers = {
-      'Content-Type': 'application/json'
-    };
-    
-    if (this.state.accessToken) {
-      headers['Authorization'] = `Bearer ${this.state.accessToken}`;
-    }
-    
-    return headers;
-  },
-
-  async checkAuthStatus() {
-    try {
-      const response = await fetch(`http://${stagingWebsite}/api/auth-status`, {
-        method: 'GET',
-        headers: this.getAuthHeaders(),
-        credentials: 'include'
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      
-      const data = await response.json();
-      console.log("🔐 AUTH: Status check response:", data);
-      if (data.isAuthenticated) {
-        if (!this.state.isAuthenticated) {
-          await this.setAuthData({
-            accessToken: this.state.accessToken, // Keep existing token
-          });
-        }
-      } else {
-        if (this.state.isAuthenticated) {
-          await this.clearAuthState();
-        }
-      }
-      return data;
-    } catch (error) {
-      console.error("❌ AUTH: Status check failed:", error);
-      
-      return {
-        isAuthenticated: this.state.isAuthenticated,
-        error: error.message
-      };
-    }
-  },
-
-
-  // Make authenticated API request
-  async makeAuthenticatedRequest(endpoint, options = {}) {
-    if (!this.state.accessToken) {
-      throw new Error("No access token available");
-    }
-    
-    const url = `http://${stagingWebsite}${endpoint}`;
-    const defaultOptions = {
-      headers: this.getAuthHeaders(),
-      credentials: 'include'
-    };
-    
-    const finalOptions = {
-      ...defaultOptions,
-      ...options,
-      headers: {
-        ...defaultOptions.headers,
-        ...options.headers
-      }
-    };
-    
-    try {
-      const response = await fetch(url, finalOptions);
-      
-      if (response.status === 401) {
-        console.log("🔄 AUTH: Got 401, clearing auth state");
-        await this.clearAuthState();
-        throw new Error("Authentication failed - please log in again");
-      }
-      
-      return response;
-    } catch (error) {
-      console.error("❌ AUTH: Authenticated request failed:", error);
-      throw error;
-    }
-  },
-
-  // Get current auth state (for other parts of extension)
-  getAuthState() {
-    return {
-      isAuthenticated: this.state.isAuthenticated,
-      hasToken: !!this.state.accessToken,
-    };
-  },
-};
-
-const API = {
-  baseUrl: "http://localhost:8000",
-  async fetchDistractingChunks(gridStructure, currentUrl) {
-    const url = `${this.baseUrl}/fetch_chunks`;
-    try {
-      const requestBody = {
-        gridStructure: gridStructure,
-        currentUrl: currentUrl,
-      };
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(requestBody),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      const data = await response.json();
-
-      return { success: true, data };
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  },
-
-  async fetchBetterSearchResults(gridStructure, currentUrl) {
-    const url = `${this.baseUrl}/fetch_search_results`;
-
-    // SEARCH PIPELINE: Log search request
-    console.log("🔍 SEARCH API REQUEST:", {
-      searchQuery: gridStructure.searchQuery,
-      url: currentUrl,
-      totalGrids: gridStructure.totalGrids,
-    });
-
-    try {
-      const requestBody = {
-        gridStructure: gridStructure,
-        currentUrl: currentUrl,
-      };
-
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(requestBody),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      const data = await response.json();
-
-      // SEARCH PIPELINE: Log search response
-      console.log("📊 SEARCH API RESPONSE:", {
-        success: true,
-        instructionsCount: data?.length || 0,
-      });
-
-      return { success: true, data };
-    } catch (error) {
-      console.log("❌ SEARCH API ERROR:", error.message);
-      return { success: false, error: error.message };
-    }
-  },
-};
 // Site configuration
 let siteConfigs = [];
 
@@ -415,9 +159,7 @@ async function updateStats(blockedCount, currentUrl) {
 let listenersActive = true;
 
 // Allowed websites for content filtering
-const ALLOWED_WEBSITES = [
-  "youtube.com"
-];
+const ALLOWED_WEBSITES = ["youtube.com"];
 
 // Check if URL is from an allowed website
 function isAllowedWebsite(url) {
@@ -442,79 +184,123 @@ function isAllowedWebsite(url) {
 const tabUrls = new Map();
 
 // Initialize a tab with retry logic for when content script isn't ready
-function initializeTabWithRetry(tabId, config, url, maxRetries = 5, delay = 500, attempt = 1) {
+function initializeTabWithRetry(
+  tabId,
+  config,
+  url,
+  maxRetries = 5,
+  delay = 500,
+  attempt = 1,
+) {
   console.log(`🔄 INITIALIZE ATTEMPT ${attempt}/${maxRetries}:`, {
     tabId: tabId,
     url: url,
-    config: config ? config.configKey : 'no config'
+    config: config ? config.configKey : "no config",
   });
 
-  chrome.tabs.sendMessage(tabId, {
-    type: "Initialize",
-    config: config
-  }, response => {
-    if (chrome.runtime.lastError) {
-      const isContentScriptNotReady = chrome.runtime.lastError.message.includes("Receiving end does not exist");
-      console.log(`❌ INITIALIZE ATTEMPT ${attempt} FAILED:`, {
-        tabId: tabId,
-        url: url,
-        error: chrome.runtime.lastError.message,
-        isContentScriptNotReady: isContentScriptNotReady,
-        willRetry: isContentScriptNotReady && attempt < maxRetries
-      });
-      if (isContentScriptNotReady && attempt < maxRetries) {
-        console.log(`⏳ RETRYING IN ${delay}ms...`);
-        setTimeout(() => {
-          initializeTabWithRetry(tabId, config, url, maxRetries, delay, attempt + 1);
-        }, delay);
+  chrome.tabs.sendMessage(
+    tabId,
+    {
+      type: "Initialize",
+      config: config,
+    },
+    (response) => {
+      if (chrome.runtime.lastError) {
+        const isContentScriptNotReady =
+          chrome.runtime.lastError.message.includes(
+            "Receiving end does not exist",
+          );
+        console.log(`❌ INITIALIZE ATTEMPT ${attempt} FAILED:`, {
+          tabId: tabId,
+          url: url,
+          error: chrome.runtime.lastError.message,
+          isContentScriptNotReady: isContentScriptNotReady,
+          willRetry: isContentScriptNotReady && attempt < maxRetries,
+        });
+        if (isContentScriptNotReady && attempt < maxRetries) {
+          console.log(`⏳ RETRYING IN ${delay}ms...`);
+          setTimeout(() => {
+            initializeTabWithRetry(
+              tabId,
+              config,
+              url,
+              maxRetries,
+              delay,
+              attempt + 1,
+            );
+          }, delay);
+        } else {
+          console.log(`💀 GIVING UP ON TAB ${tabId} AFTER ${attempt} ATTEMPTS`);
+        }
       } else {
-        console.log(`💀 GIVING UP ON TAB ${tabId} AFTER ${attempt} ATTEMPTS`);
+        console.log(`✅ INITIALIZE SUCCESS ON ATTEMPT ${attempt}:`, {
+          tabId: tabId,
+          url: url,
+          response: response,
+        });
       }
-    } else {
-      console.log(`✅ INITIALIZE SUCCESS ON ATTEMPT ${attempt}:`, {
-        tabId: tabId,
-        url: url,
-        response: response
-      });
-    }
-  });
+    },
+  );
 }
 
-function sendUrlChangedWithRetry(tabId, config, url, maxRetries = 10, delay = 500, attempt = 1) {
+function sendUrlChangedWithRetry(
+  tabId,
+  config,
+  url,
+  maxRetries = 10,
+  delay = 500,
+  attempt = 1,
+) {
   console.log(`🔄 URL_CHANGED ATTEMPT ${attempt}/${maxRetries}:`, {
     tabId: tabId,
     url: url,
-    config: config ? config.configKey : 'no config'
+    config: config ? config.configKey : "no config",
   });
-  chrome.tabs.sendMessage(tabId, {
-    type: "URL_CHANGED",
-    config: config
-  }, response => {
-    if (chrome.runtime.lastError) {
-      const isContentScriptNotReady = chrome.runtime.lastError.message.includes("Receiving end does not exist");
-      console.log(`❌ URL_CHANGED ATTEMPT ${attempt} FAILED:`, {
-        tabId: tabId,
-        url: url,
-        error: chrome.runtime.lastError.message,
-        isContentScriptNotReady: isContentScriptNotReady,
-        willRetry: isContentScriptNotReady && attempt < maxRetries
-      });
-      if (isContentScriptNotReady && attempt < maxRetries) {
-        console.log(`⏳ RETRYING URL_CHANGED IN ${delay}ms...`);
-        setTimeout(() => {
-          sendUrlChangedWithRetry(tabId, config, url, maxRetries, delay, attempt + 1);
-        }, delay);
+  chrome.tabs.sendMessage(
+    tabId,
+    {
+      type: "URL_CHANGED",
+      config: config,
+    },
+    (response) => {
+      if (chrome.runtime.lastError) {
+        const isContentScriptNotReady =
+          chrome.runtime.lastError.message.includes(
+            "Receiving end does not exist",
+          );
+        console.log(`❌ URL_CHANGED ATTEMPT ${attempt} FAILED:`, {
+          tabId: tabId,
+          url: url,
+          error: chrome.runtime.lastError.message,
+          isContentScriptNotReady: isContentScriptNotReady,
+          willRetry: isContentScriptNotReady && attempt < maxRetries,
+        });
+        if (isContentScriptNotReady && attempt < maxRetries) {
+          console.log(`⏳ RETRYING URL_CHANGED IN ${delay}ms...`);
+          setTimeout(() => {
+            sendUrlChangedWithRetry(
+              tabId,
+              config,
+              url,
+              maxRetries,
+              delay,
+              attempt + 1,
+            );
+          }, delay);
+        } else {
+          console.log(
+            `💀 GIVING UP ON URL_CHANGED FOR TAB ${tabId} AFTER ${attempt} ATTEMPTS`,
+          );
+        }
       } else {
-        console.log(`💀 GIVING UP ON URL_CHANGED FOR TAB ${tabId} AFTER ${attempt} ATTEMPTS`);
+        console.log(`✅ URL_CHANGED SUCCESS ON ATTEMPT ${attempt}:`, {
+          tabId: tabId,
+          url: url,
+          response: response,
+        });
       }
-    } else {
-      console.log(`✅ URL_CHANGED SUCCESS ON ATTEMPT ${attempt}:`, {
-        tabId: tabId,
-        url: url,
-        response: response
-      });
-    }
-  });
+    },
+  );
 }
 
 function sendMessageToAllTabs(message) {
@@ -534,13 +320,18 @@ function sendMessageToAllTabs(message) {
 function initializeAllTabs() {
   console.log("🔄 INITIALIZING ALL TABS...");
   chrome.tabs.query({}, (tabs) => {
-    const allowedTabs = tabs.filter(tab => tab.url && isAllowedWebsite(tab.url));
-    console.log(`📊 FOUND ${allowedTabs.length} ALLOWED TABS:`, allowedTabs.map(t => t.url));
-    
+    const allowedTabs = tabs.filter(
+      (tab) => tab.url && isAllowedWebsite(tab.url),
+    );
+    console.log(
+      `📊 FOUND ${allowedTabs.length} ALLOWED TABS:`,
+      allowedTabs.map((t) => t.url),
+    );
+
     allowedTabs.forEach((tab) => {
       const config = getConfigForUrl(tab.url);
       console.log(`📤 INITIALIZING TAB ${tab.id} WITH RETRY LOGIC`);
-      
+
       // Use retry logic for Initialize messages
       initializeTabWithRetry(tab.id, config, tab.url);
     });
@@ -554,7 +345,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     url: tab.url,
     changeInfo: changeInfo,
     extensionEnabled: extensionEnabled,
-    isAllowed: tab.url ? isAllowedWebsite(tab.url) : false
+    isAllowed: tab.url ? isAllowedWebsite(tab.url) : false,
   });
   if (!extensionEnabled || !tab.url || !tab.url.startsWith("http")) {
     console.log("❌ EARLY EXIT: Extension disabled or invalid URL");
@@ -567,7 +358,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
   const previousUrl = tabUrls.get(tabId);
   const urlHasChanged = previousUrl !== tab.url;
-  
+
   // Only process during loading phase or when URL changes without loading
   if (changeInfo.status === "loading" || urlHasChanged) {
     // Determine navigation type
@@ -585,11 +376,13 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
           currentUrl: tab.url,
           prevHostname: prevHostname,
           currentHostname: currentHostname,
-          isSameSite: isSameSite
+          isSameSite: isSameSite,
         });
-        navigationType = isSameSite ? "same_site_navigation" : "cross_site_navigation";
+        navigationType = isSameSite
+          ? "same_site_navigation"
+          : "cross_site_navigation";
       } catch (error) {
-        navigationType = "cross_site_navigation"; 
+        navigationType = "cross_site_navigation";
       }
     } else {
       navigationType = "page_refresh";
@@ -601,27 +394,30 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       urlHasChanged: urlHasChanged,
       navigationType: navigationType,
       isSameSite: isSameSite,
-      changeInfo: changeInfo
+      changeInfo: changeInfo,
     });
     tabUrls.set(tabId, tab.url);
     const config = getConfigForUrl(tab.url);
-    if (navigationType === "new_tab" || navigationType === "cross_site_navigation" || navigationType === "page_refresh") {
+    if (
+      navigationType === "new_tab" ||
+      navigationType === "cross_site_navigation" ||
+      navigationType === "page_refresh"
+    ) {
       console.log("📤 SENDING INITIALIZE MESSAGE:", {
         tabId: tabId,
         navigationType: navigationType,
-        config: config ? config.configKey : 'no config'
+        config: config ? config.configKey : "no config",
       });
-      
+
       // Use retry logic for Initialize messages
       initializeTabWithRetry(tabId, config, tab.url);
-      
     } else if (navigationType === "same_site_navigation") {
       console.log("📤 SENDING URL_CHANGED MESSAGE:", {
         tabId: tabId,
         navigationType: navigationType,
-        config: config ? config.configKey : 'no config'
+        config: config ? config.configKey : "no config",
       });
-      
+
       sendUrlChangedWithRetry(tabId, config, tab.url);
     }
   }
@@ -790,24 +586,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         enabled: extensionEnabled,
       });
       break;
-      
+
     // Auth-related messages
     case "GET_AUTH_STATE":
       Auth.checkAuthStatus()
-        .then(authState => sendResponse({ success: true, authState }))
-        .catch(error => sendResponse({ success: false, error: error.message }));
+        .then((authState) => sendResponse({ success: true, authState }))
+        .catch((error) =>
+          sendResponse({ success: false, error: error.message }),
+        );
       return true; // Keep channel open for async response
 
     case "LOGIN":
       Auth.login()
-        .then(result => sendResponse(result))
-        .catch(error => sendResponse({ success: false, error: error.message }));
+        .then((result) => sendResponse(result))
+        .catch((error) =>
+          sendResponse({ success: false, error: error.message }),
+        );
       return true;
 
     case "LOGOUT":
       Auth.logout()
-        .then(result => sendResponse(result))
-        .catch(error => sendResponse({ success: false, error: error.message }));
+        .then((result) => sendResponse(result))
+        .catch((error) =>
+          sendResponse({ success: false, error: error.message }),
+        );
       return true;
 
     case "GET_AUTH_STATE":
@@ -816,9 +618,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case "MAKE_AUTHENTICATED_REQUEST":
       Auth.makeAuthenticatedRequest(message.endpoint, message.options)
-        .then(response => response.json())
-        .then(data => sendResponse({ success: true, data }))
-        .catch(error => sendResponse({ success: false, error: error.message }));
+        .then((response) => response.json())
+        .then((data) => sendResponse({ success: true, data }))
+        .catch((error) =>
+          sendResponse({ success: false, error: error.message }),
+        );
       return true;
 
     default:
