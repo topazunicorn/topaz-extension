@@ -1,6 +1,8 @@
 import Auth from "./auth.js";
 import API from "./api.js";
 
+// Note: Search results now use the same analysis pipeline as regular content
+
 /**************************************
  * INITIALIZATION & CONFIGURATION
  * Core setup, state and config loading
@@ -54,51 +56,48 @@ function getConfigForUrl(url) {
       url: url,
     });
 
-    // Check if it's YouTube search results page
-    if (
-      (hostname === "youtube.com" || hostname.endsWith(".youtube.com")) &&
-      pathname.startsWith("/results")
-    ) {
-      // DEBUG: Log available configs
-      console.log("🔍 AVAILABLE CONFIGS:", {
-        totalConfigs: siteConfigs.length,
-        configUrls: siteConfigs.map((c) => c.url),
-        siteConfigs: siteConfigs,
-      });
-
-      // Find the search results config
-      const searchConfig = siteConfigs.find(
-        (config) => config.url === "youtube.com/results",
-      );
-
-      console.log("🔍 SEARCH CONFIG LOOKUP:", {
-        searchingFor: "youtube.com/results",
-        foundConfig: searchConfig,
-        configExists: !!searchConfig,
-      });
-
-      if (searchConfig) {
-        // SEARCH PIPELINE: Log search config selection
-        console.log("🔍 SEARCH CONFIG SELECTED:", {
-          url: url,
-          configCommand: searchConfig.command,
-          configUrl: searchConfig.url,
-        });
-        return searchConfig;
-      } else {
-        console.log("❌ SEARCH CONFIG NOT FOUND for youtube.com/results");
-      }
-    }
-
-    // For everything else, find config by hostname
-    const config = siteConfigs.find((siteConfig) => {
-      const configUrl = siteConfig.url.toLowerCase();
-      // Only match configs that are just hostnames (no paths)
-      if (!configUrl.includes("/")) {
-        return hostname === configUrl || hostname.endsWith("." + configUrl);
-      }
-      return false;
+    // Log available configs for debugging
+    console.log("🔍 AVAILABLE CONFIGS:", {
+      totalConfigs: siteConfigs.length,
+      configPatterns: siteConfigs.map((c) => c.urlPattern),
+      siteConfigs: siteConfigs,
     });
+
+    // Find matching config using regex patterns
+    const config = siteConfigs.find((siteConfig) => {
+      if (!siteConfig.urlPattern) {
+        return false;
+      }
+
+      try {
+        const regex = new RegExp(siteConfig.urlPattern);
+        const matches = regex.test(url);
+
+        // Debug logging for pattern matching
+        console.log(`🔍 Testing pattern: ${siteConfig.urlPattern}`, {
+          url: url,
+          matches: matches,
+          configKey: siteConfig.configKey,
+        });
+
+        return matches;
+      } catch (regexError) {
+        console.error(
+          `❌ Invalid regex pattern in config: ${siteConfig.urlPattern}`,
+          regexError,
+        );
+        return false;
+      }
+    });
+
+    if (config) {
+      console.log("🔍 CONFIG SELECTED:", {
+        url: url,
+        configCommand: config.command,
+        configKey: config.configKey,
+        pattern: config.urlPattern,
+      });
+    }
 
     return config;
   } catch (error) {
@@ -386,27 +385,7 @@ function handleMakeAuthenticatedRequest(message, sender, sendResponse) {
   return true; // Keep channel open for async response
 }
 
-async function analyzeSearchResults(gridStructure, url, tabId) {
-  // Extension is always enabled now, no need to check
-  const result = await API.fetchBetterSearchResults(gridStructure, url);
-  if (result.success && result.data && Array.isArray(result.data)) {
-    chrome.tabs.sendMessage(
-      tabId,
-      {
-        type: "HIDE_GRID_CHILDREN",
-        gridInstructions: result.data,
-      },
-      (response) => {
-        if (!chrome.runtime.lastError) {
-          // SEARCH PIPELINE: Log successful filtering
-          console.log("✅ SEARCH FILTERING COMPLETE:", {
-            hiddenElements: response?.markedCount || 0,
-          });
-        }
-      },
-    );
-  }
-}
+// Search results are now handled by the standard analyzeGridStructure function
 
 async function updateStats(blockedCount, currentUrl) {
   if (!currentUrl || blockedCount <= 0) return;
@@ -571,7 +550,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return handleLogin(message, sender, sendResponse);
     case "LOGOUT":
       return handleLogout(message, sender, sendResponse);
-    case "GET_AUTH_STATE":
+    case "GET_AUTH_STATE_SYNC":
       handleGetAuthStateSync(message, sender, sendResponse);
       break;
     case "MAKE_AUTHENTICATED_REQUEST":

@@ -1,14 +1,26 @@
 {
   "youtube": {
-    "url": "youtube.com",
-    "tagsToIgnore": ["ytd-continuation-item-renderer", "body", "video", "html5-video-container", "video-stream"],
+    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/?$",
+    "tagsToIgnore": [
+      "ytd-continuation-item-renderer",
+      "body",
+      "video",
+      "html5-video-container",
+      "video-stream"
+    ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "brainrot"
   },
   "youtube-results": {
-    "url": "youtube.com/results",
-    "tagsToIgnore": ["ytd-continuation-item-renderer", "body", "video", "html5-video-container", "video-stream"],
+    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/results\\?.*search_query=.*$",
+    "tagsToIgnore": [
+      "ytd-continuation-item-renderer",
+      "body",
+      "video",
+      "html5-video-container",
+      "video-stream"
+    ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "search"
   }
-} 
+}
