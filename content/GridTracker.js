@@ -58,7 +58,7 @@ class GridTracker {
 
       if (
         gridContainer &&
-        !foundGrids.has(gridContainer) && 
+        !foundGrids.has(gridContainer) &&
         this.isGridValid(gridContainer)
       ) {
         if (
@@ -203,8 +203,6 @@ class GridTracker {
     return true;
   }
 
-
-
   getGridByElement(element) {
     return this.grids.find((g) => g.element === element);
   }
@@ -216,6 +214,18 @@ class GridTracker {
   getAllGrids() {
     return this.grids;
   }
+
+  getHiddenElements() {
+    const hiddenElements = [];
+
+    for (const grid of this.grids) {
+      const hiddenChildren = grid.children.filter((child) => child.isHidden);
+      hiddenElements.push(...hiddenChildren);
+    }
+
+    return hiddenElements;
+  }
+
   blurElementById(elementId) {
     let targetElement = null;
 
@@ -401,7 +411,9 @@ class GridTracker {
     const counts = {};
     traverse(el, 1, counts);
     const sortedKeys = Object.keys(counts).sort();
-    const structure = sortedKeys.map((key) => `${key}:${counts[key]}`).join(",");
+    const structure = sortedKeys
+      .map((key) => `${key}:${counts[key]}`)
+      .join(",");
     signatureParts.push(structure);
     return signatureParts.join("|");
   }
@@ -421,7 +433,8 @@ class GridTracker {
       i++
     ) {
       currentNode = currentNode.parentElement;
-      if (currentNode.tagName === "BODY" || currentNode.tagName === "HTML") break;
+      if (currentNode.tagName === "BODY" || currentNode.tagName === "HTML")
+        break;
 
       const elementWidth = currentNode.getBoundingClientRect().width;
       if (elementWidth / viewportWidth > 0.9) continue;
