@@ -29,7 +29,7 @@
 
     /* Blur */
     --topaz-backdrop-blur: 3px;
-    --topaz-element-blur: 5px;
+    --topaz-element-blur: 10px;
     --topaz-overlay-blur: 7.6px;
 
     /* Border Radius */
@@ -173,7 +173,7 @@
 /* Blur Overlay - Legacy method (keeping for compatibility) */
 .topaz-blur-overlay {
     position: absolute;
-    background: rgba(var(--topaz-black-rgb), 0.2);
+    background: rgba(var(--topaz-black), 0.2);
     backdrop-filter: blur(var(--topaz-overlay-blur));
     -webkit-backdrop-filter: blur(var(--topaz-overlay-blur));
     border-radius: var(--topaz-border-radius-sm);
@@ -205,7 +205,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(var(--topaz-black-rgb), var(--topaz-blur-bg-opacity));
+    background: rgba(var(--topaz-black), var(--topaz-blur-bg-opacity));
     z-index: var(--topaz-z-index-above);
     pointer-events: none;
 }
