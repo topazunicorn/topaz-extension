@@ -1,4 +1,3 @@
-
 function loadCSS() {
   const link = document.createElement("link");
   link.rel = "stylesheet";
@@ -26,12 +25,6 @@ function getSearchQuery() {
 }
 
 function resetState() {
-  logWithContext('info', 'Resetting state', {
-    currentGrids: gridTracker.getAllGrids().length,
-    hasTimeout: !!window.topazMutationTimeout,
-    hasAnalysisTimeout: !!window.topazAnalysisTimeout
-  });
-
   gridTracker.reset();
 
   if (window.topazMutationTimeout) {
@@ -153,18 +146,11 @@ function processMutations(mutationsList, gridCountBefore) {
       grids: gridStructure,
     };
 
-    logWithContext('info', 'Sending incremental grid changes for analysis', {
-      totalGrids: analysisData.totalGrids
-    });
-    // Send incremental changes for analysis using the centralized function
     sendGridStructureForAnalysis(analysisData, command);
   }
 }
 
 async function observeAndExtractOnTransition(config) {
-  logWithContext('info', 'Starting transition observer', {
-    config: config ? config.configKey : 'no config'
-  });
   await resetState();
   let containerToWatch = document.querySelector('main, [role="main"]');
   let isObservingBody = false;
@@ -173,12 +159,6 @@ async function observeAndExtractOnTransition(config) {
     containerToWatch = document.body;
     isObservingBody = true;
   }
-
-  logWithContext('info', 'Watching container', {
-    containerTag: containerToWatch.tagName,
-    isObservingBody: isObservingBody,
-    containerClass: containerToWatch.className
-  });
 
   const transitionObserver = new MutationObserver((mutations, observer) => {
     let isSignificantChange = false;
@@ -198,21 +178,15 @@ async function observeAndExtractOnTransition(config) {
       }
     }
 
-    logWithContext('info', 'Mutation detected', {
-      mutationsCount: mutations.length,
-      totalNodesChanged: totalNodesChanged,
-      isSignificantChange: isSignificantChange,
-      isObservingBody: isObservingBody
-    });
-
     if (isSignificantChange) {
-      logWithContext('success', 'Significant change detected - triggering extraction', {
-        delay: 500
-      });
-      
-      // 3. The content has swapped. Stop observing and run the extraction.
       observer.disconnect();
-      logWithContext('info', 'About to call handleInitialExtraction from transition observer');
+      console.log('[Topaz] Extraction pipeline: Called from transition observer', { 
+        reason: 'significant DOM change detected', 
+        config: config ? config.configKey : null,
+        totalNodesChanged,
+        isObservingBody,
+        url: window.location.href
+      });
       handleInitialExtraction(config);
     }
   });
@@ -223,48 +197,60 @@ async function observeAndExtractOnTransition(config) {
     subtree: isObservingBody, 
   });
 
-  // console.log("⏰ CONTENT: Setting safety timeout (3s)");
-  // // 4. Safety Timeout: Disconnect and run extraction after 3 seconds regardless.
   setTimeout(() => {
-    logWithContext('warn', 'Safety timeout triggered - forcing extraction');
     transitionObserver.disconnect();
+    console.log('[Topaz] Extraction pipeline: Called from transition observer safety timeout', { 
+      reason: 'safety timeout after 3 seconds', 
+      config: config ? config.configKey : null,
+      url: window.location.href
+    });
     handleInitialExtraction(config);
   }, 3000);
 }
 
 async function handleInitialExtraction(config = null) {
-  logWithContext('info', 'handleInitialExtraction called', {
-    config: config ? config.configKey : 'no config',
-    command: config ? config.command : 'no command'
+  console.log('[Topaz] Extraction pipeline: handleInitialExtraction called', { 
+    config: config ? config.configKey : null,
+    command: config ? config.command : null,
+    url: window.location.href,
+    readyState: document.readyState,
+    caller: new Error().stack.split('\n')[2]?.trim() // Show caller function
   });
+  
   await resetState();
 
   applyConfig(config);
 
   // This check is still useful for the very first load.
   if (document.readyState !== "complete") {
-    logWithContext('info', 'Document not ready, waiting for load event');
-    window.addEventListener("load", () => handleInitialExtraction(config), { once: true });
+    console.log('[Topaz] Extraction pipeline: Document not ready, waiting for load event', { 
+      readyState: document.readyState,
+      url: window.location.href
+    });
+    window.addEventListener("load", () => {
+      console.log('[Topaz] Extraction pipeline: Called from load event listener', { 
+        reason: 'document load event fired', 
+        config: config ? config.configKey : null,
+        url: window.location.href
+      });
+      handleInitialExtraction(config);
+    }, { once: true });
     return;
   }
 
-  logWithContext('info', 'Finding grid containers...');
   gridTracker.findAllGridContainers();
-  
-  logWithContext('info', 'About to blur all grid elements');
   const blurredCount = gridTracker.blurAllGridElements();
-  logWithContext('success', 'Blurred elements', { count: blurredCount });
-  
   const gridStructure = gridTracker.getGridJSON();
-  logWithContext('info', 'Grid structure extracted', {
+  
+  console.log('[Topaz] Extraction pipeline: Sending for analysis', { 
     totalGrids: gridStructure.totalGrids,
-    command: command
+    blurredCount,
+    command,
+    url: window.location.href
   });
-
+  
   sendGridStructureForAnalysis(gridStructure, command);
 }
-
-
 
 function sendMessageToBackground(message) {
   if (chrome.runtime && chrome.runtime.sendMessage) {
@@ -272,30 +258,11 @@ function sendMessageToBackground(message) {
   }
 }
 
-// Utility function for consistent logging with context
-function logWithContext(level, message, extraData = {}) {
-  const contextData = {
-    url: window.location.href,
-    readyState: document.readyState,
-    timestamp: new Date().toISOString(),
-    ...extraData
-  };
-  
-  const emoji = level === 'error' ? '❌' : level === 'warn' ? '⚠️' : level === 'success' ? '✅' : '🔍';
-  console.log(`${emoji} CONTENT: ${message}`, contextData);
-}
-
 // Utility function for setting up configuration
 function applyConfig(config) {
   if (!config) {
-    logWithContext('warn', 'No config provided');
     return false;
   }
-  
-  logWithContext('info', 'Applying configuration', {
-    configKey: config.configKey,
-    command: config.command
-  });
   
   tagsToIgnore = config.tagsToIgnore || [];
   gridTracker.setTagsToIgnore(config.tagsToIgnore || []);
@@ -318,29 +285,15 @@ function createResponse(success, message = '', extraData = {}) {
 
 function sendGridStructureForAnalysis(gridStructure, command) {
   if (!gridStructure || gridStructure.totalGrids === 0) {
-    logWithContext('warn', 'Skipping analysis - no grids found');
     return;
   }
 
-  logWithContext('info', 'Sending grid structure for analysis', {
-    totalGrids: gridStructure.totalGrids,
-    command: command
-  });
-
-  // Clear any existing timeout
   if (window.topazAnalysisTimeout) {
     clearTimeout(window.topazAnalysisTimeout);
     window.topazAnalysisTimeout = null;
   }
 
-  // Set timeout for server response
   window.topazAnalysisTimeout = setTimeout(() => {
-    logWithContext('error', 'Server timeout - no response within 3 seconds, resetting state', {
-      totalGrids: gridStructure.totalGrids,
-      command: command
-    });
-    
-    // Clear blur overlays and reset to clean state
     gridTracker.clearAllBlurs();
     window.topazAnalysisTimeout = null;
   }, 3000);
@@ -349,20 +302,11 @@ function sendGridStructureForAnalysis(gridStructure, command) {
     // Add search query for search results
     gridStructure.searchQuery = getSearchQuery();
     
-    logWithContext('info', 'Sending search results request', {
-      searchQuery: gridStructure.searchQuery,
-      totalGrids: gridStructure.totalGrids
-    });
-    
     sendMessageToBackground({
       type: "GET_SEARCH_RESULTS",
       gridStructure: gridStructure,
     });
   } else {
-    logWithContext('info', 'Sending grid analysis request', {
-      totalGrids: gridStructure.totalGrids
-    });
-    
     sendMessageToBackground({
       type: "ANALYZE_GRID_STRUCTURE",
       gridStructure: gridStructure,
@@ -374,15 +318,13 @@ function setupMessageListener() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
       case "Initialize":
+        console.log('[Topaz] Extraction pipeline: Called from message listener', { 
+          reason: 'Initialize message from background', 
+          config: message.config ? message.config.configKey : null,
+          url: window.location.href
+        });
         handleInitialExtraction(message.config);
         sendResponse(createResponse(true, 'Initialize started'));
-        break;
-      case "URL_CHANGED":
-        logWithContext('info', 'Received URL_CHANGED message', {
-          config: message.config ? message.config.configKey : 'no config'
-        });
-        observeAndExtractOnTransition(message.config);
-        sendResponse(createResponse(true, 'URL_CHANGED processing started'));
         break;
       case "DISABLE":
         resetState();
@@ -393,7 +335,6 @@ function setupMessageListener() {
         if (window.topazAnalysisTimeout) {
           clearTimeout(window.topazAnalysisTimeout);
           window.topazAnalysisTimeout = null;
-          logWithContext('success', 'Server responded within timeout, clearing fallback timer');
         }
 
         if (
@@ -462,8 +403,47 @@ function setupMessageListener() {
   });
 }
 
+// Navigation API listener for SPA change detection
+function setupSPANavigationListener() {
+  if ('navigation' in window) {
+    navigation.addEventListener("navigate", (event) => {
+      console.log('[Topaz] Extraction pipeline: SPA navigation detected', { 
+        url: event.destination?.url || window.location.href,
+        navigationType: event.navigationType || 'unknown',
+        userInitiated: event.userInitiated,
+        readyState: document.readyState
+      });
+      
+      const runInitialExtraction = () => {
+        if (document.readyState === "complete") {
+          console.log('[Topaz] Extraction pipeline: Called from SPA navigation (document complete)', { 
+            reason: 'SPA navigation + document complete', 
+            url: window.location.href,
+            readyState: document.readyState
+          });
+          handleInitialExtraction();
+        } else {
+          window.addEventListener("load", () => {
+            console.log('[Topaz] Extraction pipeline: Called from SPA navigation (after load)', { 
+              reason: 'SPA navigation + load event', 
+              url: window.location.href,
+              readyState: document.readyState
+            });
+            handleInitialExtraction();
+          }, { once: true });
+        }
+      };
+      setTimeout(runInitialExtraction, 0);
+    });
+  }
+}
+
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", setupMessageListener);
+  document.addEventListener("DOMContentLoaded", () => {
+    setupSPANavigationListener();
+    setupMessageListener();
+  });
 } else {
+  setupSPANavigationListener();
   setupMessageListener();
 }
