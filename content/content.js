@@ -1,8 +1,3 @@
-/**************************************
- * INITIALIZATION & CONFIGURATION
- * Core variables and initial setup
- **************************************/
-
 function loadCSS() {
   const link = document.createElement("link");
   link.rel = "stylesheet";
@@ -10,6 +5,7 @@ function loadCSS() {
   link.href = chrome.runtime.getURL("content/content.css");
   document.head.appendChild(link);
 }
+
 
 loadCSS();
 let loadingOverlay = null;
@@ -19,11 +15,6 @@ let tagsToCollapse = [];
 let command = null;
 
 const gridTracker = new GridTracker();
-
-/**************************************
- * UTILITY FUNCTIONS
- * Helper functions used throughout the code
- **************************************/
 
 function getSearchQuery() {
   const searchInput =
@@ -35,28 +26,20 @@ function getSearchQuery() {
 
 function resetState() {
   gridTracker.reset();
-
   if (window.topazMutationTimeout) {
     clearTimeout(window.topazMutationTimeout);
     window.topazMutationTimeout = null;
   }
-
   if (window.topazAnalysisTimeout) {
     clearTimeout(window.topazAnalysisTimeout);
     window.topazAnalysisTimeout = null;
   }
-
   stopObserving();
-
   tagsToIgnore = [];
   tagsToCollapse = [];
   command = null;
 }
 
-/**************************************
- * DOM OBSERVATION & MUTATION HANDLING
- * Functions to observe and respond to DOM changes
- **************************************/
 
 function startObserving() {
   if (contentObserver) {
@@ -66,8 +49,7 @@ function startObserving() {
   const observerConfig = {
     childList: true,
     subtree: true,
-    attributes: true,
-    attributeFilter: ["id", "src", "href", "data-topaz-state"], // Only monitor specific attributes, ignore class changes
+    attributes: false,
     characterData: true,
   };
 
@@ -95,41 +77,37 @@ function handleMutation(mutationsList, observer) {
 }
 
 function processMutations(mutationsList, gridCountBefore) {
-  // Ignore mutations that only involve class changes for our blurred elements
-  const relevantMutations = mutationsList.filter((mutation) => {
-    // Skip if this is an attribute mutation affecting className on a blurred element
-    if (
-      mutation.type === "attributes" &&
-      mutation.attributeName === "class" &&
-      mutation.target.classList.contains("topaz-element-blurred")
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  // If all mutations were filtered out, stop processing
-  if (relevantMutations.length === 0) return;
-
-  // 1. Create temp variable of current grid tracker status
   const previousGrids = gridTracker.getAllGrids().map((grid) => ({
     id: grid.id,
     element: grid.element,
     childrenIds: new Set(grid.children.map((child) => child.id)),
   }));
 
-  // 2. Find all grid containers (refresh)
   gridTracker.findAllGridContainers();
   const currentGrids = gridTracker.getAllGrids();
-
-  // 3. Find differences and build analysis structure
   const gridStructure = [];
 
   // Add new grids in their entirety
   const newGrids = currentGrids.slice(gridCountBefore);
   for (const grid of newGrids) {
-    // Blur all children in new grids
-    grid.children.forEach((child) => gridTracker.blurElementById(child.id));
+    console.log('[Topaz BLUR] Blurring entire new grid:', {
+      reason: 'New grid detected via mutation',
+      gridId: grid.id,
+      childrenCount: grid.children.length,
+      trigger: 'processMutations - new grid',
+      when: new Date().toISOString()
+    });
+    
+    grid.children.forEach((child) => {
+      console.log('[Topaz BLUR] Blurring child element:', {
+        childId: child.id,
+        text: child.text.substring(0, 50) + (child.text.length > 50 ? '...' : ''),
+        parentGrid: grid.id,
+        reason: 'Child of new grid',
+        trigger: 'processMutations - new grid child'
+      });
+      gridTracker.blurElementById(child.id);
+    });
 
     gridStructure.push({
       id: grid.id,
@@ -146,17 +124,31 @@ function processMutations(mutationsList, gridCountBefore) {
     const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
     if (!currentGrid) continue;
 
-    // Update children for this grid
     gridTracker.updateGridChildren(currentGrid);
 
-    // Find new children
     const newChildren = currentGrid.children.filter(
       (child) => !previousGrid.childrenIds.has(child.id),
     );
 
     if (newChildren.length > 0) {
-      // Blur new children
-      newChildren.forEach((child) => gridTracker.blurElementById(child.id));
+      console.log('[Topaz BLUR] Blurring new children in existing grid:', {
+        reason: 'New children detected in existing grid',
+        gridId: currentGrid.id,
+        newChildrenCount: newChildren.length,
+        trigger: 'processMutations - new children',
+        when: new Date().toISOString()
+      });
+
+      newChildren.forEach((child) => {
+        console.log('[Topaz BLUR] Blurring new child element:', {
+          childId: child.id,
+          text: child.text.substring(0, 50) + (child.text.length > 50 ? '...' : ''),
+          parentGrid: currentGrid.id,
+          reason: 'New child in existing grid',
+          trigger: 'processMutations - new child'
+        });
+        gridTracker.blurElementById(child.id);
+      });
 
       gridStructure.push({
         id: currentGrid.id,
@@ -169,7 +161,6 @@ function processMutations(mutationsList, gridCountBefore) {
     }
   }
 
-  // 4. Send structure for analysis if there are changes
   if (gridStructure.length > 0) {
     const analysisData = {
       timestamp: new Date().toISOString(),
@@ -181,134 +172,69 @@ function processMutations(mutationsList, gridCountBefore) {
   }
 }
 
-/**************************************
- * CONTENT EXTRACTION & ANALYSIS
- * Core functionality for finding and processing content
- **************************************/
-
-async function observeAndExtractOnTransition(config) {
-  await resetState();
-  let containerToWatch = document.querySelector('main, [role="main"]');
-  let isObservingBody = false;
-
-  if (!containerToWatch) {
-    containerToWatch = document.body;
-    isObservingBody = true;
-  }
-
-  const transitionObserver = new MutationObserver((mutations, observer) => {
-    let isSignificantChange = false;
-    let totalNodesChanged = 0;
-
-    if (isObservingBody) {
-      totalNodesChanged = mutations.reduce(
-        (acc, m) => acc + m.addedNodes.length + m.removedNodes.length,
-        0,
-      );
-      if (totalNodesChanged > 100) {
-        // This threshold can be adjusted
-        isSignificantChange = true;
-      }
-    } else {
-      // STANDARD: If we are watching a <main> element, any node addition is enough.
-      if (mutations.some((mutation) => mutation.addedNodes.length > 0)) {
-        isSignificantChange = true;
-      }
-    }
-
-    if (isSignificantChange) {
-      observer.disconnect();
-      console.log(
-        "[Topaz] Extraction pipeline: Called from transition observer",
-        {
-          reason: "significant DOM change detected",
-          config: config ? config.configKey : null,
-          totalNodesChanged,
-          isObservingBody,
-          url: window.location.href,
-        },
-      );
-      handleInitialExtraction(config);
-    }
-  });
-
-  // Observe with 'subtree' only if we're watching the whole body.
-  transitionObserver.observe(containerToWatch, {
-    childList: true,
-    subtree: isObservingBody,
-  });
-
-  setTimeout(() => {
-    transitionObserver.disconnect();
-    console.log(
-      "[Topaz] Extraction pipeline: Called from transition observer safety timeout",
-      {
-        reason: "safety timeout after 3 seconds",
-        config: config ? config.configKey : null,
-        url: window.location.href,
-      },
-    );
-    handleInitialExtraction(config);
-  }, 3000);
-}
-
 async function handleInitialExtraction(config = null) {
-  console.log("[Topaz] Extraction pipeline: handleInitialExtraction called", {
-    config: config ? config.configKey : null,
-    command: config ? config.command : null,
-    url: window.location.href,
-    readyState: document.readyState,
-    caller: new Error().stack.split("\n")[2]?.trim(), // Show caller function
-  });
-
   await resetState();
-
   applyConfig(config);
 
-  // This check is still useful for the very first load.
   if (document.readyState !== "complete") {
-    console.log(
-      "[Topaz] Extraction pipeline: Document not ready, waiting for load event",
-      {
-        readyState: document.readyState,
-        url: window.location.href,
-      },
-    );
-    window.addEventListener(
-      "load",
-      () => {
-        console.log(
-          "[Topaz] Extraction pipeline: Called from load event listener",
-          {
-            reason: "document load event fired",
-            config: config ? config.configKey : null,
-            url: window.location.href,
-          },
-        );
-        handleInitialExtraction(config);
-      },
-      { once: true },
-    );
+    window.addEventListener("load", () => {
+      handleInitialExtraction(config);
+    }, { once: true });
     return;
   }
-
+  
   gridTracker.findAllGridContainers();
+  
+  const allGrids = gridTracker.getAllGrids();
+  console.log('[Topaz GRIDS] All grids found:', {
+    totalGrids: allGrids.length,
+    grids: allGrids.map(grid => ({
+      id: grid.id,
+      element: grid.element.tagName,
+      childrenCount: grid.children.length,
+      children: grid.children.map(child => ({
+        id: child.id,
+        text: child.text
+      }))
+    }))
+  });
+  
+  console.log('[Topaz BLUR] Starting initial blur of all grid elements:', {
+    reason: 'Initial page load extraction',
+    trigger: 'handleInitialExtraction',
+    when: new Date().toISOString(),
+    totalGrids: allGrids.length
+  });
+  
+  allGrids.forEach(grid => {
+    console.log('[Topaz BLUR] Blurring entire grid on initial load:', {
+      gridId: grid.id,
+      childrenCount: grid.children.length,
+      reason: 'Initial page load',
+      trigger: 'handleInitialExtraction - grid'
+    });
+    
+    grid.children.forEach(child => {
+      console.log('[Topaz BLUR] Blurring child element on initial load:', {
+        childId: child.id,
+        parentGrid: grid.id,
+        reason: 'Initial page load',
+        trigger: 'handleInitialExtraction - child'
+      });
+    });
+  });
+  
   const blurredCount = gridTracker.blurAllGridElements();
   const gridStructure = gridTracker.getGridJSON();
-
-  // Add debug print for blur state before sending for analysis
-  console.log(`🔍 [Topaz Blur] Initial blur applied - awaiting API response`);
-
-  console.log("[Topaz] Extraction pipeline: Sending for analysis", {
-    totalGrids: gridStructure.totalGrids,
+  
+  console.log('[Topaz BLUR] Initial blur complete:', {
     blurredCount,
-    command,
-    url: window.location.href,
+    totalGrids: gridStructure.totalGrids,
+    trigger: 'handleInitialExtraction complete'
   });
-
+  
   sendGridStructureForAnalysis(gridStructure, command);
-}
-
+} 
 function sendMessageToBackground(message) {
   if (chrome.runtime && chrome.runtime.sendMessage) {
     chrome.runtime.sendMessage(message);
@@ -320,23 +246,23 @@ function applyConfig(config) {
   if (!config) {
     return false;
   }
-
+  
   tagsToIgnore = config.tagsToIgnore || [];
   gridTracker.setTagsToIgnore(config.tagsToIgnore || []);
   tagsToCollapse = config.tagsToCollapse || [];
   command = config.command;
-
+  
   return true;
 }
 
 // Utility function for standardized message responses
-function createResponse(success, message = "", extraData = {}) {
+function createResponse(success, message = '', extraData = {}) {
   return {
     success: success,
     message: message,
     timestamp: new Date().toISOString(),
     url: window.location.href,
-    ...extraData,
+    ...extraData
   };
 }
 
@@ -345,235 +271,157 @@ function sendGridStructureForAnalysis(gridStructure, command) {
     return;
   }
 
-  console.log(
-    `🔍 [Topaz Blur] Sending ${gridStructure.totalGrids} grids for analysis`,
-  );
-
   if (window.topazAnalysisTimeout) {
     clearTimeout(window.topazAnalysisTimeout);
     window.topazAnalysisTimeout = null;
   }
 
   window.topazAnalysisTimeout = setTimeout(() => {
-    // Clear blurs after a delay if the API hasn't responded
-    console.log(`🔍 [Topaz Blur] API timeout reached - clearing blurs`);
     gridTracker.clearAllBlurs();
     window.topazAnalysisTimeout = null;
   }, 3000);
 
-  // Always include search query when it exists, regardless of command
-  const searchQuery = getSearchQuery();
-  if (searchQuery) {
-    gridStructure.searchQuery = searchQuery;
+  if (command === "search") {
+    // Add search query for search results
+    gridStructure.searchQuery = getSearchQuery();
+    
+    sendMessageToBackground({
+      type: "GET_SEARCH_RESULTS",
+      gridStructure: gridStructure,
+    });
+  } else {
+    sendMessageToBackground({
+      type: "ANALYZE_GRID_STRUCTURE",
+      gridStructure: gridStructure,
+    });
   }
-
-  // Always use the same analysis pipeline regardless of content type
-  sendMessageToBackground({
-    type: "ANALYZE_GRID_STRUCTURE",
-    gridStructure: gridStructure,
-  });
 }
 
 function setupMessageListener() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     switch (message.type) {
       case "Initialize":
-        handleInitialize(message, sendResponse);
+        handleInitialExtraction(message.config);
+        sendResponse(createResponse(true, 'Initialize started'));
+        break;
+      case "GET_CONFIG":
+        applyConfig(message.config);
+        sendResponse(createResponse(true, 'Config retrieved', { config: message.config }));
         break;
       case "DISABLE":
-        handleDisable(message, sendResponse);
+        resetState();
+        sendResponse(createResponse(true, 'Extension disabled'));
         break;
       case "HIDE_GRID_CHILDREN":
-        handleHideGridChildren(message, sendResponse);
+        if (window.topazAnalysisTimeout) {
+          clearTimeout(window.topazAnalysisTimeout);
+          window.topazAnalysisTimeout = null;
+        }
+
+        if (
+          message.gridInstructions &&
+          Array.isArray(message.gridInstructions)
+        ) {
+          console.log('[Topaz BLUR] Clearing temporary blurs and applying permanent hiding:', {
+            reason: 'Server responded with hide instructions',
+            instructionsCount: message.gridInstructions.length,
+            trigger: 'HIDE_GRID_CHILDREN message',
+            when: new Date().toISOString()
+          });
+          
+          console.log('[Topaz BLUR] Clearing all temporary blurs:', {
+            reason: 'About to apply permanent hiding',
+            trigger: 'HIDE_GRID_CHILDREN - clear blurs'
+          });
+          gridTracker.clearAllBlurs();
+          
+          message.gridInstructions.forEach(instruction => {
+            console.log('[Topaz BLUR] Permanently hiding element:', {
+              elementId: instruction,
+              reason: 'Server determined this should be hidden',
+              trigger: 'HIDE_GRID_CHILDREN - permanent hide'
+            });
+          });
+          
+          const markedCount = gridTracker.hideGridChildrenByIds(message.gridInstructions);
+          
+          console.log('[Topaz BLUR] Permanent hiding complete:', {
+            markedCount,
+            reason: 'Server instructions processed',
+            trigger: 'HIDE_GRID_CHILDREN complete'
+          });
+          
+          if (markedCount > 0 && this.sendMessageToBackground) {
+            this.sendMessageToBackground({
+              type: "CONTENT_BLOCKED",
+              blockedCount: markedCount,
+              currentUrl: window.location.href,
+            });
+          }
+          sendResponse(createResponse(true, 'Grid children hidden', { markedCount }));
+        } else {
+          sendResponse(createResponse(true, 'No grid instructions provided', { markedCount: 0 }));
+        }
+        startObserving();
         break;
+
       case "STOP_OBSERVING":
-        handleStopObserving(message, sendResponse);
+        stopObserving();
+        sendResponse(createResponse(true, 'Observer stopped'));
         break;
+
       case "UNHIDE_ELEMENT":
-        handleUnhideElement(message, sendResponse);
+        if (message.elementId) {
+          const success = gridTracker.unhideElementById(message.elementId);
+          const responseMessage = success ? "Element unhidden" : "Element not found";
+          sendResponse(createResponse(success, responseMessage, { elementId: message.elementId }));
+        } else {
+          sendResponse(createResponse(false, "Missing element ID"));
+        }
         break;
+
       case "GET_HIDDEN_ELEMENTS":
-        handleGetHiddenElements(message, sendResponse);
+        const hiddenElements = gridTracker.getHiddenElements();
+
+        if (!Array.isArray(hiddenElements)) {
+          sendResponse(createResponse(false, "Invalid hidden elements data"));
+          break;
+        }
+      
+        const cleanHiddenElements = hiddenElements.map((item) => ({
+          id: item.id,
+          text: item.text,
+        }));
+
+        try {
+          sendResponse(createResponse(true, 'Hidden elements retrieved', { 
+            hiddenElements: cleanHiddenElements,
+            count: cleanHiddenElements.length
+          }));
+        } catch (error) {
+          sendResponse(createResponse(false, 'Error sending hidden elements response'));
+        }
         break;
+
       default:
-        sendResponse(
-          createResponse(false, `Unknown message type: ${message.type}`),
-        );
+        sendResponse(createResponse(false, `Unknown message type: ${message.type}`));
     }
 
     return true;
   });
 }
-
-/**************************************
- * EVENT LISTENERS & STARTUP
- * Navigation detection and initialization
- **************************************/
-
-// Navigation API listener for SPA change detection
 function setupSPANavigationListener() {
-  if ("navigation" in window) {
-    navigation.addEventListener("navigate", (event) => {
-      console.log("[Topaz] Extraction pipeline: SPA navigation detected", {
-        url: event.destination?.url || window.location.href,
-        navigationType: event.navigationType || "unknown",
-        userInitiated: event.userInitiated,
-        readyState: document.readyState,
-      });
-
-      // Skip 'replace' navigation events, but process all others (push, reload, traverse)
-      if (event.navigationType === "replace") {
-        console.log(
-          "[Topaz] Extraction pipeline: Skipping replace navigation event",
-          {
-            navigationType: event.navigationType,
-            url: window.location.href,
-          },
-        );
-        return;
-      }
-
-      const runInitialExtraction = () => {
-        if (document.readyState === "complete") {
-          console.log(
-            "[Topaz] Extraction pipeline: Called from SPA navigation (document complete)",
-            {
-              reason: "SPA navigation + document complete",
-              url: window.location.href,
-              readyState: document.readyState,
-            },
-          );
-          handleInitialExtraction();
-        } else {
-          window.addEventListener(
-            "load",
-            () => {
-              console.log(
-                "[Topaz] Extraction pipeline: Called from SPA navigation (after load)",
-                {
-                  reason: "SPA navigation + load event",
-                  url: window.location.href,
-                  readyState: document.readyState,
-                },
-              );
-              handleInitialExtraction();
-            },
-            { once: true },
-          );
-        }
-      };
-      setTimeout(runInitialExtraction, 0);
+  if (window.navigation) {
+    navigation.addEventListener('navigatesuccess', (event) => {
+      setTimeout(() => {
+        handleInitialExtraction(null);
+      }, 0);
+    });
+    navigation.addEventListener('navigateerror', (event) => {
+      console.error('[Topaz] SPA navigation failed:', event.error);
     });
   }
 }
-
-/**************************************
- * MESSAGE HANDLERS
- * Functions to process extension messages
- **************************************/
-
-// Handler functions for different message types
-function handleInitialize(message, sendResponse) {
-  console.log("[Topaz] Extraction pipeline: Called from message listener", {
-    reason: "Initialize message from background",
-    config: message.config ? message.config.configKey : null,
-    url: window.location.href,
-  });
-  handleInitialExtraction(message.config);
-  sendResponse(createResponse(true, "Initialize started"));
-}
-
-function handleDisable(message, sendResponse) {
-  resetState();
-  sendResponse(createResponse(true, "Extension disabled"));
-}
-
-function handleHideGridChildren(message, sendResponse) {
-  // Clear analysis timeout since server responded
-  if (window.topazAnalysisTimeout) {
-    clearTimeout(window.topazAnalysisTimeout);
-    window.topazAnalysisTimeout = null;
-  }
-
-  if (message.gridInstructions && Array.isArray(message.gridInstructions)) {
-    // Add debug print before applying hiding instructions
-    console.log(
-      `🔍 [Topaz Blur] Received API instructions - preparing to hide content`,
-    );
-
-    const markedCount = gridTracker.hideGridChildrenByIds(
-      message.gridInstructions,
-    );
-
-    // Add debug print after hiding is complete
-    console.log(
-      `🔍 [Topaz Blur] Completed hiding ${markedCount} elements based on API instructions`,
-    );
-
-    if (markedCount > 0 && this.sendMessageToBackground) {
-      this.sendMessageToBackground({
-        type: "CONTENT_BLOCKED",
-        blockedCount: markedCount,
-        currentUrl: window.location.href,
-      });
-    }
-    sendResponse(createResponse(true, "Grid children hidden", { markedCount }));
-  } else {
-    sendResponse(
-      createResponse(true, "No grid instructions provided", { markedCount: 0 }),
-    );
-  }
-  gridTracker.clearAllBlurs();
-  startObserving();
-}
-
-function handleStopObserving(message, sendResponse) {
-  stopObserving();
-  sendResponse(createResponse(true, "Observer stopped"));
-}
-
-function handleUnhideElement(message, sendResponse) {
-  if (message.elementId) {
-    const success = gridTracker.unhideElementById(message.elementId);
-    const responseMessage = success ? "Element unhidden" : "Element not found";
-    sendResponse(
-      createResponse(success, responseMessage, {
-        elementId: message.elementId,
-      }),
-    );
-  } else {
-    sendResponse(createResponse(false, "Missing element ID"));
-  }
-}
-
-function handleGetHiddenElements(message, sendResponse) {
-  const hiddenElements = gridTracker.getHiddenElements();
-
-  if (!Array.isArray(hiddenElements)) {
-    sendResponse(createResponse(false, "Invalid hidden elements data"));
-    return;
-  }
-
-  const cleanHiddenElements = hiddenElements.map((item) => ({
-    id: item.id,
-    text: item.text,
-  }));
-
-  try {
-    sendResponse(
-      createResponse(true, "Hidden elements retrieved", {
-        hiddenElements: cleanHiddenElements,
-        count: cleanHiddenElements.length,
-      }),
-    );
-  } catch (error) {
-    sendResponse(
-      createResponse(false, "Error sending hidden elements response"),
-    );
-  }
-}
-
-// Initialize extension
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => {
     setupSPANavigationListener();

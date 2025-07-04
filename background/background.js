@@ -21,6 +21,7 @@ const ALLOWED_WEBSITES = ["youtube.com"];
 // Site configuration
 let siteConfigs = [];
 const tabUrls = new Map();
+const tabCooldownMap = new Map(); // Track cooldown after same_site_navigation
 
 // Load site configurations from config.json
 async function loadSiteConfigs() {
@@ -145,7 +146,7 @@ function initializeTabWithRetry(
   tabId,
   config,
   url,
-  maxRetries = 5,
+  maxRetries = 10,
   delay = 500,
   attempt = 1,
 ) {
@@ -274,7 +275,6 @@ function handleAnalyzeGridStructure(message, sender, sendResponse) {
 function handleContentBlocked(message, sender, sendResponse) {
   if (message.blockedCount && message.currentUrl) {
     updateStats(message.blockedCount, message.currentUrl);
-
     sendResponse({
       success: true,
       message: "Stats updated",
@@ -443,7 +443,19 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   const hasUrlChange = "url" in changeInfo;
 
   if (!hasStatusChange && !hasUrlChange) {
-    // Skip events for title, favicon, audio, etc. - just noise
+    return;
+  }
+
+  // Check if we're in cooldown period after same_site_navigation
+  const now = Date.now();
+  const cooldownEnd = tabCooldownMap.get(tabId) || 0;
+  
+  if (now < cooldownEnd) {
+    const remainingCooldown = cooldownEnd - now;
+    console.log("[Topaz] Extraction pipeline: IN COOLDOWN", {
+      tabId,
+      remainingCooldownMs: remainingCooldown,
+    });
     return;
   }
 
@@ -467,6 +479,24 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
   const previousUrl = tabUrls.get(tabId);
   const urlHasChanged = previousUrl !== tab.url;
+
+  // Always send config update when URL changes, regardless of navigation type
+  if (urlHasChanged) {
+    const config = getConfigForUrl(tab.url);
+    console.log("[Topaz] Sending config update for URL change:", {
+      tabId,
+      url: tab.url,
+      configKey: config ? config.configKey : null,
+    });
+    
+    chrome.tabs.sendMessage(tabId, {
+      type: "GET_CONFIG",
+      config: config,
+    }).catch(error => {
+      // Ignore errors if content script isn't ready yet
+      console.log("[Topaz] Could not send config update (content script may not be ready):", error.message);
+    });
+  }
 
   if (changeInfo.status === "loading" || urlHasChanged) {
     let navigationType = "unknown";
@@ -516,6 +546,8 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       });
       initializeTabWithRetry(tabId, config, tab.url);
     } else {
+      // Set 3-second cooldown after same_site_navigation
+      tabCooldownMap.set(tabId, now + 3000);
       console.log(
         "[Topaz] Extraction pipeline: SKIPPED (same-site navigation)",
         {
@@ -523,6 +555,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
           navigationType,
           previousUrl,
           newUrl: tab.url,
+          cooldownSetUntil: now + 3000,
         },
       );
     }

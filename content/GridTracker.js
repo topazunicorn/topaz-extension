@@ -33,7 +33,9 @@ class GridTracker {
 
   findAllGridContainers() {
     const foundGrids = new Set();
-    const allElements = Array.from(document.querySelectorAll("body *"));
+    let allElements;
+
+    allElements = Array.from(document.querySelectorAll("body *"));
 
     for (const element of allElements) {
       if (element.offsetWidth === 0 || element.offsetHeight === 0) continue;
