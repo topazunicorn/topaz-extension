@@ -12,13 +12,11 @@ async function loadSiteConfigs() {
   try {
     const response = await fetch(chrome.runtime.getURL("config.json"));
     const rawConfigs = await response.json();
-
     // Convert object to array format for easier searching
     siteConfigs = Object.keys(rawConfigs).map((key) => ({
       ...rawConfigs[key],
       configKey: key,
     }));
-
     console.log("🔧 CONFIGS LOADED:", {
       totalConfigs: siteConfigs.length,
       configKeys: Object.keys(rawConfigs),
@@ -243,66 +241,6 @@ function initializeTabWithRetry(
   );
 }
 
-function sendUrlChangedWithRetry(
-  tabId,
-  config,
-  url,
-  maxRetries = 10,
-  delay = 500,
-  attempt = 1,
-) {
-  console.log(`🔄 URL_CHANGED ATTEMPT ${attempt}/${maxRetries}:`, {
-    tabId: tabId,
-    url: url,
-    config: config ? config.configKey : "no config",
-  });
-  chrome.tabs.sendMessage(
-    tabId,
-    {
-      type: "URL_CHANGED",
-      config: config,
-    },
-    (response) => {
-      if (chrome.runtime.lastError) {
-        const isContentScriptNotReady =
-          chrome.runtime.lastError.message.includes(
-            "Receiving end does not exist",
-          );
-        console.log(`❌ URL_CHANGED ATTEMPT ${attempt} FAILED:`, {
-          tabId: tabId,
-          url: url,
-          error: chrome.runtime.lastError.message,
-          isContentScriptNotReady: isContentScriptNotReady,
-          willRetry: isContentScriptNotReady && attempt < maxRetries,
-        });
-        if (isContentScriptNotReady && attempt < maxRetries) {
-          console.log(`⏳ RETRYING URL_CHANGED IN ${delay}ms...`);
-          setTimeout(() => {
-            sendUrlChangedWithRetry(
-              tabId,
-              config,
-              url,
-              maxRetries,
-              delay,
-              attempt + 1,
-            );
-          }, delay);
-        } else {
-          console.log(
-            `💀 GIVING UP ON URL_CHANGED FOR TAB ${tabId} AFTER ${attempt} ATTEMPTS`,
-          );
-        }
-      } else {
-        console.log(`✅ URL_CHANGED SUCCESS ON ATTEMPT ${attempt}:`, {
-          tabId: tabId,
-          url: url,
-          response: response,
-        });
-      }
-    },
-  );
-}
-
 function sendMessageToAllTabs(message) {
   chrome.tabs.query({}, (tabs) => {
     tabs.forEach((tab) => {
@@ -339,86 +277,91 @@ function initializeAllTabs() {
 }
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  // Debug all tab updates first
-  console.log("🔍 TAB UPDATE:", {
-    tabId: tabId,
+  // Only log and process events we care about: status changes or URL changes
+  const hasStatusChange = 'status' in changeInfo;
+  const hasUrlChange = 'url' in changeInfo;
+  
+  if (!hasStatusChange && !hasUrlChange) {
+    // Skip events for title, favicon, audio, etc. - just noise
+    return;
+  }
+
+  console.log("[Topaz] Extraction pipeline: onUpdated event", {
+    tabId,
     url: tab.url,
-    changeInfo: changeInfo,
-    extensionEnabled: extensionEnabled,
+    previousUrl: tabUrls.get(tabId),
+    changeInfo,
+    extensionEnabled,
     isAllowed: tab.url ? isAllowedWebsite(tab.url) : false,
+    hasStatusChange,
+    hasUrlChange,
   });
+  
   if (!extensionEnabled || !tab.url || !tab.url.startsWith("http")) {
-    console.log("❌ EARLY EXIT: Extension disabled or invalid URL");
     return;
   }
   if (!isAllowedWebsite(tab.url)) {
-    console.log("❌ EARLY EXIT: Not an allowed website");
     return;
   }
 
   const previousUrl = tabUrls.get(tabId);
   const urlHasChanged = previousUrl !== tab.url;
 
-  // Only process during loading phase or when URL changes without loading
   if (changeInfo.status === "loading" || urlHasChanged) {
-    // Determine navigation type
     let navigationType = "unknown";
-    let isSameSite = false;
+    let isHostnameChange = false;
     if (!previousUrl) {
       navigationType = "new_tab";
     } else if (urlHasChanged) {
       try {
         const prevHostname = new URL(previousUrl).hostname;
         const currentHostname = new URL(tab.url).hostname;
-        isSameSite = prevHostname === currentHostname;
-        console.log("🔍 IS SAME SITE:", {
-          previousUrl: previousUrl,
-          currentUrl: tab.url,
-          prevHostname: prevHostname,
-          currentHostname: currentHostname,
-          isSameSite: isSameSite,
-        });
-        navigationType = isSameSite
-          ? "same_site_navigation"
-          : "cross_site_navigation";
+        isHostnameChange = prevHostname !== currentHostname;
+        navigationType = isHostnameChange
+          ? "hostname_change"
+          : "same_site_navigation";
       } catch (error) {
-        navigationType = "cross_site_navigation";
+        navigationType = "hostname_change";
       }
     } else {
       navigationType = "page_refresh";
     }
-    console.log("🔍 NAVIGATION DETECTED:", {
-      tabId: tabId,
-      previousUrl: previousUrl,
-      newUrl: tab.url,
-      urlHasChanged: urlHasChanged,
-      navigationType: navigationType,
-      isSameSite: isSameSite,
-      changeInfo: changeInfo,
-    });
     tabUrls.set(tabId, tab.url);
     const config = getConfigForUrl(tab.url);
+
+    console.log("[Topaz] Extraction pipeline: extraction decision", {
+      tabId,
+      previousUrl,
+      newUrl: tab.url,
+      urlHasChanged,
+      navigationType,
+      isHostnameChange,
+      configKey: config ? config.configKey : null,
+      allowed: isAllowedWebsite(tab.url),
+      extensionEnabled,
+      changeInfo,
+    });
+
     if (
       navigationType === "new_tab" ||
-      navigationType === "cross_site_navigation" ||
+      navigationType === "hostname_change" ||
       navigationType === "page_refresh"
     ) {
-      console.log("📤 SENDING INITIALIZE MESSAGE:", {
-        tabId: tabId,
-        navigationType: navigationType,
-        config: config ? config.configKey : "no config",
+      console.log("[Topaz] Extraction pipeline: TRIGGERED", {
+        tabId,
+        navigationType,
+        url: tab.url,
+        configKey: config ? config.configKey : null,
+        reason: navigationType,
       });
-
-      // Use retry logic for Initialize messages
       initializeTabWithRetry(tabId, config, tab.url);
-    } else if (navigationType === "same_site_navigation") {
-      console.log("📤 SENDING URL_CHANGED MESSAGE:", {
-        tabId: tabId,
-        navigationType: navigationType,
-        config: config ? config.configKey : "no config",
+    } else {
+      console.log("[Topaz] Extraction pipeline: SKIPPED (same-site navigation)", {
+        tabId,
+        navigationType,
+        previousUrl,
+        newUrl: tab.url,
       });
-
-      sendUrlChangedWithRetry(tabId, config, tab.url);
     }
   }
 });
@@ -470,17 +413,6 @@ async function analyzeGridStructure(gridStructure, url, tabId) {
 // Event listener for messages from content scripts or popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message.type) {
-    case "GET_SEARCH_RESULTS":
-      analyzeSearchResults(
-        message.gridStructure,
-        sender.tab?.url,
-        sender.tab?.id,
-      );
-      sendResponse({
-        success: true,
-        message: "Search results analysis initiated",
-      });
-      break;
     case "ANALYZE_GRID_STRUCTURE":
       analyzeGridStructure(
         message.gridStructure,
