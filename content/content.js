@@ -66,7 +66,8 @@ function startObserving() {
   const observerConfig = {
     childList: true,
     subtree: true,
-    attributes: false,
+    attributes: true,
+    attributeFilter: ["id", "src", "href", "data-topaz-state"], // Only monitor specific attributes, ignore class changes
     characterData: true,
   };
 
@@ -94,6 +95,22 @@ function handleMutation(mutationsList, observer) {
 }
 
 function processMutations(mutationsList, gridCountBefore) {
+  // Ignore mutations that only involve class changes for our blurred elements
+  const relevantMutations = mutationsList.filter((mutation) => {
+    // Skip if this is an attribute mutation affecting className on a blurred element
+    if (
+      mutation.type === "attributes" &&
+      mutation.attributeName === "class" &&
+      mutation.target.classList.contains("topaz-element-blurred")
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  // If all mutations were filtered out, stop processing
+  if (relevantMutations.length === 0) return;
+
   // 1. Create temp variable of current grid tracker status
   const previousGrids = gridTracker.getAllGrids().map((grid) => ({
     id: grid.id,
@@ -331,6 +348,7 @@ function sendGridStructureForAnalysis(gridStructure, command) {
   }
 
   window.topazAnalysisTimeout = setTimeout(() => {
+    // Clear blurs after a delay if the API hasn't responded
     gridTracker.clearAllBlurs();
     window.topazAnalysisTimeout = null;
   }, 3000);

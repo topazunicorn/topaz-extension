@@ -1,141 +1,231 @@
 /* Topaz Extension Content Styles */
 
+:root {
+    /* Colors - using rgb values for rgba() compatibility */
+    --topaz-primary-rgb: 255, 107, 107;
+    --topaz-primary: #ff6b6b;
+    --topaz-black-rgb: 0, 0, 0;
+    --topaz-black: #000;
+    --topaz-white-rgb: 255, 255, 255;
+    --topaz-white: #fff;
+    --topaz-gray-light-rgb: 243, 243, 243;
+    --topaz-gray-light: #f3f3f3;
+    --topaz-gray-dark-rgb: 51, 51, 51;
+    --topaz-gray-dark: #333;
+    --topaz-gray-mid-rgb: 102, 102, 102;
+    --topaz-gray-mid: #666;
+
+    /* Opacity */
+    --topaz-overlay-opacity: 0.5;
+    --topaz-blur-opacity: 0.7;
+    --topaz-blur-bg-opacity: 0.1;
+    --topaz-highlight-opacity: 0.8;
+
+    /* Shadows */
+    --topaz-box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    --topaz-small-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    --topaz-blur-shadow: 0 0 8px rgba(0, 0, 0, 0.2);
+    --topaz-inset-shadow: inset 0 0 60px 40px rgba(15, 15, 15, 0.5);
+
+    /* Blur */
+    --topaz-backdrop-blur: 3px;
+    --topaz-element-blur: 5px;
+    --topaz-overlay-blur: 7.6px;
+
+    /* Border Radius */
+    --topaz-border-radius-sm: 8px;
+    --topaz-border-radius-md: 12px;
+
+    /* Z-index */
+    --topaz-z-index-max: 2147483647;
+    --topaz-z-index-high: 9999;
+    --topaz-z-index-normal: 1;
+    --topaz-z-index-above: 2;
+
+    /* Transitions */
+    --topaz-transition-duration: 0.3s;
+    --topaz-transition-easing: ease;
+
+    /* Spacing */
+    --topaz-spacing-sm: 5px;
+    --topaz-spacing-md: 20px;
+}
+
 /* Loading Screen Overlay */
 #topaz-loading-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(3px);
-  z-index: 2147483647; /* Maximum z-index value */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.3s ease-in-out;
-  
-  /* Block all interactions with content behind */
-  pointer-events: auto;
-  user-select: none;
-  
-  /* Prevent scrolling on the page behind */
-  overflow: hidden;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(var(--topaz-black-rgb), var(--topaz-overlay-opacity));
+    backdrop-filter: blur(var(--topaz-backdrop-blur));
+    z-index: var(--topaz-z-index-max); /* Maximum z-index value */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity var(--topaz-transition-duration)
+        var(--topaz-transition-easing);
+
+    /* Block all interactions with content behind */
+    pointer-events: auto;
+    user-select: none;
+
+    /* Prevent scrolling on the page behind */
+    overflow: hidden;
 }
 
 /* Loading Screen Container */
 .topaz-loading-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
 }
 
 /* Loading Screen Content Box */
 .topaz-loading-content {
-  background: rgba(255, 255, 255, 0.9);
-  padding: 20px 30px;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-  text-align: center;
+    background: rgba(var(--topaz-white-rgb), 0.9);
+    padding: var(--topaz-spacing-md) 30px;
+    border-radius: var(--topaz-border-radius-md);
+    box-shadow: var(--topaz-box-shadow);
+    text-align: center;
 }
 
 /* Loading Spinner */
 .topaz-loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 4px solid #f3f3f3;
-  border-top: 4px solid #ff6b6b;
-  border-radius: 50%;
-  animation: topaz-spin 1s linear infinite;
-  margin: 0 auto 15px auto;
+    width: 40px;
+    height: 40px;
+    border: 4px solid var(--topaz-gray-light);
+    border-top: 4px solid var(--topaz-primary);
+    border-radius: 50%;
+    animation: topaz-spin 1s linear infinite;
+    margin: 0 auto 15px auto;
 }
 
 /* Loading Title */
 .topaz-loading-title {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 5px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--topaz-gray-dark);
+    margin-bottom: var(--topaz-spacing-sm);
 }
 
 /* Loading Subtitle */
 .topaz-loading-subtitle {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 12px;
-  color: #666;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    color: var(--topaz-gray-mid);
 }
 
 /* Distracting Content Highlight */
 .topaz-distracting-content {
-  transition: all 0.3s ease-out;
-  outline: 3px solid #ff6b6b;
-  outline-offset: -3px;
-  background-color: rgba(255, 107, 107, 0.1);
-  opacity: 0.8;
-  filter: grayscale(0.2);
-  position: relative;
+    transition: all var(--topaz-transition-duration) ease-out;
+    outline: 3px solid var(--topaz-primary);
+    outline-offset: -3px;
+    background-color: rgba(
+        var(--topaz-primary-rgb),
+        var(--topaz-blur-bg-opacity)
+    );
+    opacity: var(--topaz-highlight-opacity);
+    filter: grayscale(0.2);
+    position: relative;
 }
 
 /* Distracting Content Overlay Label */
 .topaz-distracting-overlay {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  background: rgba(255, 107, 107, 0.9);
-  color: white;
-  padding: 2px 6px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: bold;
-  z-index: 9999;
-  pointer-events: none;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.3);  
+    position: absolute;
+    top: var(--topaz-spacing-sm);
+    right: var(--topaz-spacing-sm);
+    background: rgba(var(--topaz-primary-rgb), 0.9);
+    color: var(--topaz-white);
+    padding: 2px 6px;
+    border-radius: var(--topaz-border-radius-sm);
+    font-size: 11px;
+    font-weight: bold;
+    z-index: var(--topaz-z-index-high);
+    pointer-events: none;
+    box-shadow: var(--topaz-small-shadow);
 }
 
 /* Animations */
 @keyframes topaz-spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
 }
 
 /* Deletion Animation (for future use) */
 .topaz-deleting {
-  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
-  opacity: 0;
-  transform: scale(0.95);
+    transition:
+        opacity var(--topaz-transition-duration) ease-out,
+        transform var(--topaz-transition-duration) ease-out;
+    opacity: 0;
+    transform: scale(0.95);
 }
 
-/* Blur Overlay */
+/* Blur Overlay - Legacy method (keeping for compatibility) */
 .topaz-blur-overlay {
-  position: absolute;
-  background: rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(7.6px);
-  -webkit-backdrop-filter: blur(7.6px);
-  border-radius: 8px;
-  padding: 2px;
-  z-index: 9999;
-  overflow: hidden;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-  box-shadow: inset 0 0 60px 40px rgba(15, 15, 15, 0.5); /* Inset shadow */
+    position: absolute;
+    background: rgba(var(--topaz-black-rgb), 0.2);
+    backdrop-filter: blur(var(--topaz-overlay-blur));
+    -webkit-backdrop-filter: blur(var(--topaz-overlay-blur));
+    border-radius: var(--topaz-border-radius-sm);
+    padding: 2px;
+    z-index: var(--topaz-z-index-high);
+    overflow: hidden;
+    pointer-events: none;
+    transition: opacity var(--topaz-transition-duration)
+        var(--topaz-transition-easing);
+    box-shadow: var(--topaz-inset-shadow); /* Inset shadow */
+}
 
+/* Direct Element Blur - New method that doesn't create overlay elements */
+.topaz-element-blurred {
+    filter: blur(var(--topaz-element-blur)) !important;
+    opacity: var(--topaz-blur-opacity) !important;
+    transition:
+        filter var(--topaz-transition-duration) var(--topaz-transition-easing),
+        opacity var(--topaz-transition-duration) var(--topaz-transition-easing) !important;
+    box-shadow: var(--topaz-blur-shadow) !important;
+    position: relative !important;
+    z-index: var(--topaz-z-index-normal) !important;
+}
+
+.topaz-element-blurred::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(var(--topaz-black-rgb), var(--topaz-blur-bg-opacity));
+    z-index: var(--topaz-z-index-above);
+    pointer-events: none;
 }
 
 /* Grid Highlighting */
 .topaz-grid-highlighted {
-  position: relative;
-  border-radius: 12px;
-  outline-offset: 2px;
-  transition: outline 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+    position: relative;
+    border-radius: var(--topaz-border-radius-md);
+    outline-offset: 2px;
+    transition:
+        outline var(--topaz-transition-duration) var(--topaz-transition-easing),
+        box-shadow var(--topaz-transition-duration)
+            var(--topaz-transition-easing),
+        background-color var(--topaz-transition-duration)
+            var(--topaz-transition-easing);
 }
 
 /* Child Highlighting */
 .topaz-child-highlighted {
-  position: relative;
-  border-radius: 8px;
-  outline-offset: 1px;
-} 
+    position: relative;
+    border-radius: var(--topaz-border-radius-sm);
+    outline-offset: 1px;
+}

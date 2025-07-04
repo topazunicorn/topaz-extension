@@ -246,50 +246,32 @@ class GridTracker {
       return false;
     }
 
-    const blurOverlay = document.createElement("div");
-    blurOverlay.className = "topaz-blur-overlay";
-    blurOverlay.dataset.topazBlurId = elementId;
+    // Apply blur directly to the element
+    targetElement.classList.add("topaz-element-blurred");
 
-    const rect = targetElement.getBoundingClientRect();
-    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-    const scrollLeft =
-      window.pageXOffset || document.documentElement.scrollLeft;
-
-    blurOverlay.style.top = `${rect.top + scrollTop}px`;
-    blurOverlay.style.left = `${rect.left + scrollLeft}px`;
-    blurOverlay.style.width = `${rect.width}px`;
-    blurOverlay.style.height = `${rect.height}px`;
-
-    document.body.appendChild(blurOverlay);
-
-    blurOverlay.style.opacity = "0";
-    requestAnimationFrame(() => {
-      blurOverlay.style.opacity = "1";
-    });
+    // Store the blur state on the element for tracking
+    targetElement.dataset.topazBlurId = elementId;
 
     return true;
   }
 
   removeBlurById(elementId) {
-    const blurOverlay = document.querySelector(
+    const blurredElement = document.querySelector(
       `[data-topaz-blur-id="${elementId}"]`,
     );
-    if (blurOverlay) {
-      blurOverlay.style.opacity = "0";
-      setTimeout(() => {
-        if (document.contains(blurOverlay)) {
-          document.body.removeChild(blurOverlay);
-        }
-      }, 300);
+    if (blurredElement) {
+      blurredElement.classList.remove("topaz-element-blurred");
+      blurredElement.removeAttribute("data-topaz-blur-id");
       return true;
     }
     return false;
   }
 
   clearAllBlurs() {
-    const blurOverlays = document.querySelectorAll(".topaz-blur-overlay");
-    blurOverlays.forEach((overlay) => {
-      overlay.style.opacity = "0";
+    const blurredElements = document.querySelectorAll("[data-topaz-blur-id]");
+    blurredElements.forEach((element) => {
+      element.classList.remove("topaz-element-blurred");
+      element.removeAttribute("data-topaz-blur-id");
     });
   }
 
@@ -302,27 +284,11 @@ class GridTracker {
           continue;
         }
 
-        const blurOverlay = document.createElement("div");
-        blurOverlay.className = "topaz-blur-overlay";
-        blurOverlay.dataset.topazBlurId = child.id;
+        // Apply blur directly to the element
+        child.element.classList.add("topaz-element-blurred");
 
-        const rect = child.element.getBoundingClientRect();
-        const scrollTop =
-          window.pageYOffset || document.documentElement.scrollTop;
-        const scrollLeft =
-          window.pageXOffset || document.documentElement.scrollLeft;
-
-        blurOverlay.style.top = `${rect.top + scrollTop}px`;
-        blurOverlay.style.left = `${rect.left + scrollLeft}px`;
-        blurOverlay.style.width = `${rect.width}px`;
-        blurOverlay.style.height = `${rect.height}px`;
-
-        document.body.appendChild(blurOverlay);
-
-        blurOverlay.style.opacity = "0";
-        requestAnimationFrame(() => {
-          blurOverlay.style.opacity = "1";
-        });
+        // Store the blur state on the element for tracking
+        child.element.dataset.topazBlurId = child.id;
 
         successfulBlurs++;
       }
@@ -356,6 +322,7 @@ class GridTracker {
             ) {
               continue;
             }
+            // Remove blur before hiding
             this.removeBlurById(child.id);
 
             child.element.style.display = "none";
