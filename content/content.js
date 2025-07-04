@@ -412,6 +412,7 @@ function setupMessageListener() {
 }
 function setupSPANavigationListener() {
   if (window.navigation) {
+    stopObserving();
     navigation.addEventListener('navigatesuccess', (event) => {
       setTimeout(() => {
         handleInitialExtraction(null);
