@@ -361,20 +361,17 @@ function sendGridStructureForAnalysis(gridStructure, command) {
     window.topazAnalysisTimeout = null;
   }, 3000);
 
-  if (command === "search") {
-    // Add search query for search results
-    gridStructure.searchQuery = getSearchQuery();
-
-    sendMessageToBackground({
-      type: "GET_SEARCH_RESULTS",
-      gridStructure: gridStructure,
-    });
-  } else {
-    sendMessageToBackground({
-      type: "ANALYZE_GRID_STRUCTURE",
-      gridStructure: gridStructure,
-    });
+  // Always include search query when it exists, regardless of command
+  const searchQuery = getSearchQuery();
+  if (searchQuery) {
+    gridStructure.searchQuery = searchQuery;
   }
+
+  // Always use the same analysis pipeline regardless of content type
+  sendMessageToBackground({
+    type: "ANALYZE_GRID_STRUCTURE",
+    gridStructure: gridStructure,
+  });
 }
 
 function setupMessageListener() {
