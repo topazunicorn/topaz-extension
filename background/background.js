@@ -1,11 +1,23 @@
 import Auth from "./auth.js";
 import API from "./api.js";
 
+/**************************************
+ * INITIALIZATION & CONFIGURATION
+ * Core setup, state and config loading
+ **************************************/
+
 let extensionEnabled = true;
 const stagingWebsite = "34.38.31.126";
 
+// Track listener state
+let listenersActive = true;
+
+// Allowed websites for content filtering
+const ALLOWED_WEBSITES = ["youtube.com"];
+
 // Site configuration
 let siteConfigs = [];
+const tabUrls = new Map();
 
 // Load site configurations from config.json
 async function loadSiteConfigs() {
@@ -93,72 +105,6 @@ function getConfigForUrl(url) {
   }
 }
 
-loadSiteConfigs();
-
-// Initialize auth system
-Auth.init();
-
-chrome.storage.local.get(["extensionEnabled"], (result) => {
-  extensionEnabled =
-    result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-  listenersActive = extensionEnabled;
-  console.log("🔧 EXTENSION STATE LOADED:", {
-    enabled: extensionEnabled,
-    listenersActive: listenersActive,
-  });
-});
-
-async function updateStats(blockedCount, currentUrl) {
-  if (!currentUrl || blockedCount <= 0) return;
-
-  try {
-    const url = new URL(currentUrl);
-    const hostname = url.hostname.replace(/^www\./, "");
-
-    // Update site-specific stats
-    const siteStorageKey = `topaz_stats_${hostname}`;
-    const siteResult = await chrome.storage.local.get([siteStorageKey]);
-    const siteStats = siteResult[siteStorageKey] || {
-      blockedToday: 0,
-      hostname: hostname,
-    };
-
-    siteStats.blockedToday += blockedCount;
-    siteStats.lastActivity = new Date().toISOString();
-
-    // Update global stats
-    const globalResult = await chrome.storage.local.get(["topazGlobalStats"]);
-    const globalStats = globalResult.topazGlobalStats || {
-      totalBlocked: 0,
-      sitesFiltered: 0,
-    };
-
-    globalStats.totalBlocked += blockedCount;
-    globalStats.lastActivity = new Date().toISOString();
-
-    // Save both stats
-    await chrome.storage.local.set({
-      [siteStorageKey]: siteStats,
-      topazGlobalStats: globalStats,
-    });
-
-    console.log("📊 STATS UPDATED:", {
-      hostname: hostname,
-      blockedThisTime: blockedCount,
-      siteTotal: siteStats.blockedToday,
-      globalTotal: globalStats.totalBlocked,
-    });
-  } catch (error) {
-    console.log("❌ STATS UPDATE ERROR:", error.message);
-  }
-}
-
-// Track listener state
-let listenersActive = true;
-
-// Allowed websites for content filtering
-const ALLOWED_WEBSITES = ["youtube.com"];
-
 // Check if URL is from an allowed website
 function isAllowedWebsite(url) {
   if (!url) return false;
@@ -179,7 +125,24 @@ function isAllowedWebsite(url) {
   }
 }
 
-const tabUrls = new Map();
+// Initialize extension
+loadSiteConfigs();
+Auth.init();
+
+chrome.storage.local.get(["extensionEnabled"], (result) => {
+  extensionEnabled =
+    result.extensionEnabled !== undefined ? result.extensionEnabled : true;
+  listenersActive = extensionEnabled;
+  console.log("🔧 EXTENSION STATE LOADED:", {
+    enabled: extensionEnabled,
+    listenersActive: listenersActive,
+  });
+});
+
+/**************************************
+ * TAB MANAGEMENT & CONTENT EXTRACTION
+ * Tab handling and content initialization
+ **************************************/
 
 // Initialize a tab with retry logic for when content script isn't ready
 function initializeTabWithRetry(
@@ -276,11 +239,250 @@ function initializeAllTabs() {
   });
 }
 
+/**************************************
+ * CONTENT ANALYSIS & DATA PROCESSING
+ * Core filtering and stats functionality
+ **************************************/
+
+// Function to process grid structure and handle content hiding
+async function analyzeGridStructure(gridStructure, url, tabId) {
+  if (!extensionEnabled) {
+    return;
+  }
+  const result = await API.fetchDistractingChunks(gridStructure, url);
+  if (result.success && result.data && Array.isArray(result.data)) {
+    chrome.tabs.sendMessage(
+      tabId,
+      {
+        type: "HIDE_GRID_CHILDREN",
+        gridInstructions: result.data,
+      },
+      (response) => {
+        // Silent success
+      },
+    );
+  }
+}
+
+/**************************************
+ * MESSAGE HANDLERS
+ * Functions to process extension messages
+ **************************************/
+
+function handleAnalyzeGridStructure(message, sender, sendResponse) {
+  analyzeGridStructure(message.gridStructure, sender.tab?.url, sender.tab?.id);
+  sendResponse({
+    success: true,
+    message: "Grid structure sent for analysis",
+  });
+}
+
+function handleContentBlocked(message, sender, sendResponse) {
+  if (message.blockedCount && message.currentUrl) {
+    updateStats(message.blockedCount, message.currentUrl);
+
+    sendResponse({
+      success: true,
+      message: "Stats updated",
+    });
+  } else {
+    sendResponse({
+      success: false,
+      message: "Missing required data for stats update",
+    });
+  }
+}
+
+function handleUndoBlock(message, sender, sendResponse) {
+  console.log(`📨 BACKGROUND: Received UNDO_BLOCK message:`, message);
+  if (message.elementId) {
+    // Get current active tab since popup doesn't have sender.tab
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]) {
+        console.log(
+          `🎯 BACKGROUND: Sending UNHIDE_ELEMENT to tab ${tabs[0].id} for element ${message.elementId}`,
+        );
+        chrome.tabs.sendMessage(
+          tabs[0].id,
+          {
+            type: "UNHIDE_ELEMENT",
+            elementId: message.elementId,
+          },
+          (response) => {
+            if (chrome.runtime.lastError) {
+              console.log(
+                `❌ BACKGROUND: Error sending unhide message:`,
+                chrome.runtime.lastError,
+              );
+              sendResponse({
+                success: false,
+                message: "Failed to unhide element",
+              });
+            } else {
+              console.log(`✅ BACKGROUND: Unhide response received:`, response);
+              sendResponse({
+                success: true,
+                message: "Element unhidden successfully",
+              });
+            }
+          },
+        );
+      } else {
+        console.log(`❌ BACKGROUND: No active tab found`);
+        sendResponse({
+          success: false,
+          message: "No active tab found",
+        });
+      }
+    });
+  } else {
+    console.log(`❌ BACKGROUND: Missing element ID:`, {
+      elementId: message.elementId,
+    });
+    sendResponse({
+      success: false,
+      message: "Missing element ID",
+    });
+  }
+}
+
+function handleExtensionToggled(message, sender, sendResponse) {
+  extensionEnabled = message.enabled;
+  chrome.storage.local.set({ extensionEnabled: extensionEnabled });
+
+  if (extensionEnabled) {
+    // Extension enabled: activate listeners and initialize all tabs
+    console.log("🟢 EXTENSION ENABLED - initializing all tabs");
+    listenersActive = true;
+    initializeAllTabs();
+  } else {
+    // Extension disabled: deactivate listeners and reset all tabs
+    console.log("🔴 EXTENSION DISABLED - resetting all tabs");
+    listenersActive = false;
+    sendMessageToAllTabs({
+      type: "DISABLE",
+    });
+  }
+
+  sendResponse({
+    success: true,
+    message: `Extension ${extensionEnabled ? "enabled" : "disabled"}`,
+    enabled: extensionEnabled,
+  });
+}
+
+function handleGetAuthState(message, sender, sendResponse) {
+  Auth.checkAuthStatus()
+    .then((authState) => sendResponse({ success: true, authState }))
+    .catch((error) => sendResponse({ success: false, error: error.message }));
+  return true; // Keep channel open for async response
+}
+
+function handleLogin(message, sender, sendResponse) {
+  Auth.login()
+    .then((result) => sendResponse(result))
+    .catch((error) => sendResponse({ success: false, error: error.message }));
+  return true; // Keep channel open for async response
+}
+
+function handleLogout(message, sender, sendResponse) {
+  Auth.logout()
+    .then((result) => sendResponse(result))
+    .catch((error) => sendResponse({ success: false, error: error.message }));
+  return true; // Keep channel open for async response
+}
+
+function handleGetAuthStateSync(message, sender, sendResponse) {
+  sendResponse({ success: true, authState: Auth.getAuthState() });
+}
+
+function handleMakeAuthenticatedRequest(message, sender, sendResponse) {
+  Auth.makeAuthenticatedRequest(message.endpoint, message.options)
+    .then((response) => response.json())
+    .then((data) => sendResponse({ success: true, data }))
+    .catch((error) => sendResponse({ success: false, error: error.message }));
+  return true; // Keep channel open for async response
+}
+
+async function analyzeSearchResults(gridStructure, url, tabId) {
+  if (!extensionEnabled) {
+    return;
+  }
+  const result = await API.fetchBetterSearchResults(gridStructure, url);
+  if (result.success && result.data && Array.isArray(result.data)) {
+    chrome.tabs.sendMessage(
+      tabId,
+      {
+        type: "HIDE_GRID_CHILDREN",
+        gridInstructions: result.data,
+      },
+      (response) => {
+        if (!chrome.runtime.lastError) {
+          // SEARCH PIPELINE: Log successful filtering
+          console.log("✅ SEARCH FILTERING COMPLETE:", {
+            hiddenElements: response?.markedCount || 0,
+          });
+        }
+      },
+    );
+  }
+}
+
+async function updateStats(blockedCount, currentUrl) {
+  if (!currentUrl || blockedCount <= 0) return;
+
+  try {
+    const url = new URL(currentUrl);
+    const hostname = url.hostname.replace(/^www\./, "");
+
+    // Update site-specific stats
+    const siteStorageKey = `topaz_stats_${hostname}`;
+    const siteResult = await chrome.storage.local.get([siteStorageKey]);
+    const siteStats = siteResult[siteStorageKey] || {
+      blockedToday: 0,
+      hostname: hostname,
+    };
+
+    siteStats.blockedToday += blockedCount;
+    siteStats.lastActivity = new Date().toISOString();
+
+    // Update global stats
+    const globalResult = await chrome.storage.local.get(["topazGlobalStats"]);
+    const globalStats = globalResult.topazGlobalStats || {
+      totalBlocked: 0,
+      sitesFiltered: 0,
+    };
+
+    globalStats.totalBlocked += blockedCount;
+    globalStats.lastActivity = new Date().toISOString();
+
+    // Save both stats
+    await chrome.storage.local.set({
+      [siteStorageKey]: siteStats,
+      topazGlobalStats: globalStats,
+    });
+
+    console.log("📊 STATS UPDATED:", {
+      hostname: hostname,
+      blockedThisTime: blockedCount,
+      siteTotal: siteStats.blockedToday,
+      globalTotal: globalStats.totalBlocked,
+    });
+  } catch (error) {
+    console.log("❌ STATS UPDATE ERROR:", error.message);
+  }
+}
+
+/**************************************
+ * EVENT LISTENERS
+ * Chrome API event registration
+ **************************************/
+
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   // Only log and process events we care about: status changes or URL changes
-  const hasStatusChange = 'status' in changeInfo;
-  const hasUrlChange = 'url' in changeInfo;
-  
+  const hasStatusChange = "status" in changeInfo;
+  const hasUrlChange = "url" in changeInfo;
+
   if (!hasStatusChange && !hasUrlChange) {
     // Skip events for title, favicon, audio, etc. - just noise
     return;
@@ -296,7 +498,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     hasStatusChange,
     hasUrlChange,
   });
-  
+
   if (!extensionEnabled || !tab.url || !tab.url.startsWith("http")) {
     return;
   }
@@ -356,207 +558,45 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       });
       initializeTabWithRetry(tabId, config, tab.url);
     } else {
-      console.log("[Topaz] Extraction pipeline: SKIPPED (same-site navigation)", {
-        tabId,
-        navigationType,
-        previousUrl,
-        newUrl: tab.url,
-      });
+      console.log(
+        "[Topaz] Extraction pipeline: SKIPPED (same-site navigation)",
+        {
+          tabId,
+          navigationType,
+          previousUrl,
+          newUrl: tab.url,
+        },
+      );
     }
   }
 });
-
-async function analyzeSearchResults(gridStructure, url, tabId) {
-  if (!extensionEnabled) {
-    return;
-  }
-  const result = await API.fetchBetterSearchResults(gridStructure, url);
-  if (result.success && result.data && Array.isArray(result.data)) {
-    chrome.tabs.sendMessage(
-      tabId,
-      {
-        type: "HIDE_GRID_CHILDREN",
-        gridInstructions: result.data,
-      },
-      (response) => {
-        if (!chrome.runtime.lastError) {
-          // SEARCH PIPELINE: Log successful filtering
-          console.log("✅ SEARCH FILTERING COMPLETE:", {
-            hiddenElements: response?.markedCount || 0,
-          });
-        }
-      },
-    );
-  }
-}
-
-// Function to process grid structure and handle content hiding
-async function analyzeGridStructure(gridStructure, url, tabId) {
-  if (!extensionEnabled) {
-    return;
-  }
-  const result = await API.fetchDistractingChunks(gridStructure, url);
-  if (result.success && result.data && Array.isArray(result.data)) {
-    chrome.tabs.sendMessage(
-      tabId,
-      {
-        type: "HIDE_GRID_CHILDREN",
-        gridInstructions: result.data,
-      },
-      (response) => {
-        // Silent success
-      },
-    );
-  }
-}
 
 // Event listener for messages from content scripts or popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message.type) {
     case "ANALYZE_GRID_STRUCTURE":
-      analyzeGridStructure(
-        message.gridStructure,
-        sender.tab?.url,
-        sender.tab?.id,
-      );
-      sendResponse({
-        success: true,
-        message: "Grid structure sent for analysis",
-      });
+      handleAnalyzeGridStructure(message, sender, sendResponse);
       break;
     case "CONTENT_BLOCKED":
-      if (message.blockedCount && message.currentUrl) {
-        updateStats(message.blockedCount, message.currentUrl);
-
-        sendResponse({
-          success: true,
-          message: "Stats updated",
-        });
-      } else {
-        sendResponse({
-          success: false,
-          message: "Missing required data for stats update",
-        });
-      }
+      handleContentBlocked(message, sender, sendResponse);
       break;
     case "UNDO_BLOCK":
-      console.log(`📨 BACKGROUND: Received UNDO_BLOCK message:`, message);
-      if (message.elementId) {
-        // Get current active tab since popup doesn't have sender.tab
-        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-          if (tabs[0]) {
-            console.log(
-              `🎯 BACKGROUND: Sending UNHIDE_ELEMENT to tab ${tabs[0].id} for element ${message.elementId}`,
-            );
-            chrome.tabs.sendMessage(
-              tabs[0].id,
-              {
-                type: "UNHIDE_ELEMENT",
-                elementId: message.elementId,
-              },
-              (response) => {
-                if (chrome.runtime.lastError) {
-                  console.log(
-                    `❌ BACKGROUND: Error sending unhide message:`,
-                    chrome.runtime.lastError,
-                  );
-                  sendResponse({
-                    success: false,
-                    message: "Failed to unhide element",
-                  });
-                } else {
-                  console.log(
-                    `✅ BACKGROUND: Unhide response received:`,
-                    response,
-                  );
-                  sendResponse({
-                    success: true,
-                    message: "Element unhidden successfully",
-                  });
-                }
-              },
-            );
-          } else {
-            console.log(`❌ BACKGROUND: No active tab found`);
-            sendResponse({
-              success: false,
-              message: "No active tab found",
-            });
-          }
-        });
-      } else {
-        console.log(`❌ BACKGROUND: Missing element ID:`, {
-          elementId: message.elementId,
-        });
-        sendResponse({
-          success: false,
-          message: "Missing element ID",
-        });
-      }
+      handleUndoBlock(message, sender, sendResponse);
       break;
     case "EXTENSION_TOGGLED":
-      extensionEnabled = message.enabled;
-      chrome.storage.local.set({ extensionEnabled: extensionEnabled });
-
-      if (extensionEnabled) {
-        // Extension enabled: activate listeners and initialize all tabs
-        console.log("🟢 EXTENSION ENABLED - initializing all tabs");
-        listenersActive = true;
-        initializeAllTabs();
-      } else {
-        // Extension disabled: deactivate listeners and reset all tabs
-        console.log("🔴 EXTENSION DISABLED - resetting all tabs");
-        listenersActive = false;
-        sendMessageToAllTabs({
-          type: "DISABLE",
-        });
-      }
-
-      sendResponse({
-        success: true,
-        message: `Extension ${extensionEnabled ? "enabled" : "disabled"}`,
-        enabled: extensionEnabled,
-      });
+      handleExtensionToggled(message, sender, sendResponse);
       break;
-
-    // Auth-related messages
     case "GET_AUTH_STATE":
-      Auth.checkAuthStatus()
-        .then((authState) => sendResponse({ success: true, authState }))
-        .catch((error) =>
-          sendResponse({ success: false, error: error.message }),
-        );
-      return true; // Keep channel open for async response
-
+      return handleGetAuthState(message, sender, sendResponse);
     case "LOGIN":
-      Auth.login()
-        .then((result) => sendResponse(result))
-        .catch((error) =>
-          sendResponse({ success: false, error: error.message }),
-        );
-      return true;
-
+      return handleLogin(message, sender, sendResponse);
     case "LOGOUT":
-      Auth.logout()
-        .then((result) => sendResponse(result))
-        .catch((error) =>
-          sendResponse({ success: false, error: error.message }),
-        );
-      return true;
-
+      return handleLogout(message, sender, sendResponse);
     case "GET_AUTH_STATE":
-      sendResponse({ success: true, authState: Auth.getAuthState() });
+      handleGetAuthStateSync(message, sender, sendResponse);
       break;
-
     case "MAKE_AUTHENTICATED_REQUEST":
-      Auth.makeAuthenticatedRequest(message.endpoint, message.options)
-        .then((response) => response.json())
-        .then((data) => sendResponse({ success: true, data }))
-        .catch((error) =>
-          sendResponse({ success: false, error: error.message }),
-        );
-      return true;
-
+      return handleMakeAuthenticatedRequest(message, sender, sendResponse);
     default:
       sendResponse({ error: "Unknown message type" });
   }
