@@ -4,6 +4,7 @@ const Auth = {
     AUTH_STATE: "topaz_auth_state",
     ACCESS_TOKEN: "topaz_access_token",
   },
+  stagingWebsite: "preview.topazblock.com",
 
   // Current auth state
   state: {
@@ -57,6 +58,13 @@ const Auth = {
     }
   },
 
+  async notifyAuthStateChange() {
+    chrome.runtime.sendMessage({
+      type: "AUTH_STATE_CHANGE",
+      isAuthenticated: this.state.isAuthenticated,
+    });
+  },
+
   // Clear all auth data
   async clearAuthState() {
     try {
@@ -74,6 +82,7 @@ const Auth = {
       console.error("❌ AUTH: Failed to clear auth state:", error);
     }
   },
+
 
   // Set auth data after successful login
   async setAuthData(authData) {
@@ -105,7 +114,7 @@ const Auth = {
 
   async checkAuthStatus() {
     try {
-      const response = await fetch(`http://${stagingWebsite}/api/auth-status`, {
+      const response = await fetch(`http://${this.stagingWebsite}/api/auth-status`, {
         method: "GET",
         headers: this.getAuthHeaders(),
         credentials: "include",
@@ -145,7 +154,7 @@ const Auth = {
       throw new Error("No access token available");
     }
 
-    const url = `http://${stagingWebsite}${endpoint}`;
+    const url = `http://${this.stagingWebsite}${endpoint}`;
     const defaultOptions = {
       headers: this.getAuthHeaders(),
       credentials: "include",
