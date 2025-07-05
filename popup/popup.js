@@ -157,25 +157,49 @@ function setupEventListeners() {
   });
 }
 
-// Handle toggle button clicks - UI only (no actual enabling/disabling)
-function handleToggleClick(event) {
-  // Toggle the UI state only
-  isExtensionEnabled = !isExtensionEnabled;
-
-  // Update UI
-  updateToggleUI();
+// Handle toggle button clicks - send message to background to actually enable/disable
+async function handleToggleClick(event) {
+  // Calculate the intended new state (but don't set it yet)
+  const newState = !isExtensionEnabled;
 
   // Log click for debugging
-  console.log("🖱️ POPUP: Toggle button clicked - UI state changed only", {
-    uiState: isExtensionEnabled ? "enabled" : "disabled",
+  console.log("🖱️ POPUP: Toggle button clicked - sending to background", {
+    currentState: isExtensionEnabled ? "enabled" : "disabled",
+    newState: newState ? "enabled" : "disabled",
   });
+
+  try {
+    // Send message to background script to actually enable/disable the extension
+    const response = await sendMessageToBackground({
+      type: "EXTENSION_TOGGLED",
+      enabled: newState,
+    });
+
+    if (response && response.success) {
+      console.log("✅ POPUP: Extension toggle successful:", response.message);
+      // Only update the actual state after successful response
+      isExtensionEnabled = newState;
+      updateToggleUI();
+    } else {
+      console.log("❌ POPUP: Extension toggle failed:", response?.message || "No response");
+      // Keep current state - no UI update needed since state didn't change
+    }
+  } catch (error) {
+    console.error("❌ POPUP: Error toggling extension:", error);
+    // Keep current state - no UI update needed since state didn't change
+  }
 }
 
-// Load extension state for UI display only
+// Load extension state from storage
 async function loadExtensionState() {
-  // Always default to enabled for UI
-  isExtensionEnabled = true;
-  console.log("🔧 POPUP: Extension UI state set to enabled by default");
+  try {
+    const result = await chrome.storage.local.get(['extensionEnabled']);
+    isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
+    console.log("🔧 POPUP: Extension state loaded from storage:", { enabled: isExtensionEnabled });
+  } catch (error) {
+    console.log("❌ POPUP: Error loading extension state:", error.message);
+    isExtensionEnabled = true; // Default to enabled on error
+  }
 }
 
 // Load stats from storage

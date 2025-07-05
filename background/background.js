@@ -8,12 +8,9 @@ import API from "./api.js";
  * Core setup, state and config loading
  **************************************/
 
-// Extension is always enabled now
-const extensionEnabled = true;
+// Extension state management
+let extensionEnabled = true; // Default to enabled
 const stagingWebsite = "34.38.31.126";
-
-// Listener is always active
-const listenersActive = true;
 
 // Allowed websites for content filtering
 const ALLOWED_WEBSITES = ["youtube.com"];
@@ -22,6 +19,25 @@ const ALLOWED_WEBSITES = ["youtube.com"];
 let siteConfigs = [];
 const tabUrls = new Map();
 const tabCooldownMap = new Map(); // Track cooldown after same_site_navigation
+
+// Load extension state from Chrome storage
+async function loadExtensionState() {
+  try {
+    const result = await chrome.storage.local.get(['extensionEnabled']);
+    extensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
+  } catch (error) {
+    extensionEnabled = true; // Default to enabled on error
+  }
+}
+
+// Save extension state to Chrome storage
+async function saveExtensionState() {
+  try {
+    await chrome.storage.local.set({ extensionEnabled });
+  } catch (error) {
+    // Silent fail
+  }
+}
 
 // Load site configurations from config.json
 async function loadSiteConfigs() {
@@ -33,13 +49,8 @@ async function loadSiteConfigs() {
       ...rawConfigs[key],
       configKey: key,
     }));
-    console.log("🔧 CONFIGS LOADED:", {
-      totalConfigs: siteConfigs.length,
-      configKeys: Object.keys(rawConfigs),
-      configs: siteConfigs,
-    });
   } catch (error) {
-    console.log("❌ CONFIG LOADING ERROR:", error.message);
+    // Silent fail
   }
 }
 
@@ -49,21 +60,7 @@ function getConfigForUrl(url) {
 
   try {
     const urlObj = new URL(url);
-    const hostname = urlObj.hostname.toLowerCase().replace(/^www\./, "");
-    const pathname = urlObj.pathname.toLowerCase();
-    console.log("🔍 URL:", {
-      hostname: hostname,
-      pathname: pathname,
-      url: url,
-    });
-
-    // Log available configs for debugging
-    console.log("🔍 AVAILABLE CONFIGS:", {
-      totalConfigs: siteConfigs.length,
-      configPatterns: siteConfigs.map((c) => c.urlPattern),
-      siteConfigs: siteConfigs,
-    });
-
+    
     // Find matching config using regex patterns
     const config = siteConfigs.find((siteConfig) => {
       if (!siteConfig.urlPattern) {
@@ -72,33 +69,11 @@ function getConfigForUrl(url) {
 
       try {
         const regex = new RegExp(siteConfig.urlPattern);
-        const matches = regex.test(url);
-
-        // Debug logging for pattern matching
-        console.log(`🔍 Testing pattern: ${siteConfig.urlPattern}`, {
-          url: url,
-          matches: matches,
-          configKey: siteConfig.configKey,
-        });
-
-        return matches;
+        return regex.test(url);
       } catch (regexError) {
-        console.error(
-          `❌ Invalid regex pattern in config: ${siteConfig.urlPattern}`,
-          regexError,
-        );
         return false;
       }
     });
-
-    if (config) {
-      console.log("🔍 CONFIG SELECTED:", {
-        url: url,
-        configCommand: config.command,
-        configKey: config.configKey,
-        pattern: config.urlPattern,
-      });
-    }
 
     return config;
   } catch (error) {
@@ -128,29 +103,27 @@ function isAllowedWebsite(url) {
 
 // Initialize extension
 loadSiteConfigs();
+loadExtensionState();
 Auth.init();
 
-// Extension is always enabled, no need to load state
-console.log("🔧 EXTENSION STATE:", {
-  enabled: extensionEnabled,
-  listenersActive: listenersActive,
-});
 
 /**************************************
  * TAB MANAGEMENT & CONTENT EXTRACTION
  * Tab handling and content initialization
  **************************************/
 
-// Initialize a tab with retry logic for when content script isn't ready
-function initializeTabWithRetry(
+// Enable a tab with retry logic - centralized function for all tab enabling
+function enableTab(
   tabId,
-  config,
-  url,
+  url = null,
   maxRetries = 10,
   delay = 500,
   attempt = 1,
 ) {
-  console.log(`🔄 INITIALIZE ATTEMPT ${attempt}/${maxRetries}:`, {
+  // Get config for the tab's URL
+  const config = url ? getConfigForUrl(url) : null;
+  
+  console.log(`🔄 ENABLE ATTEMPT ${attempt}/${maxRetries}:`, {
     tabId: tabId,
     url: url,
     config: config ? config.configKey : "no config",
@@ -159,7 +132,7 @@ function initializeTabWithRetry(
   chrome.tabs.sendMessage(
     tabId,
     {
-      type: "Initialize",
+      type: "ENABLE",
       config: config,
     },
     (response) => {
@@ -168,7 +141,7 @@ function initializeTabWithRetry(
           chrome.runtime.lastError.message.includes(
             "Receiving end does not exist",
           );
-        console.log(`❌ INITIALIZE ATTEMPT ${attempt} FAILED:`, {
+        console.log(`❌ ENABLE ATTEMPT ${attempt} FAILED:`, {
           tabId: tabId,
           url: url,
           error: chrome.runtime.lastError.message,
@@ -178,9 +151,8 @@ function initializeTabWithRetry(
         if (isContentScriptNotReady && attempt < maxRetries) {
           console.log(`⏳ RETRYING IN ${delay}ms...`);
           setTimeout(() => {
-            initializeTabWithRetry(
+            enableTab(
               tabId,
-              config,
               url,
               maxRetries,
               delay,
@@ -191,7 +163,7 @@ function initializeTabWithRetry(
           console.log(`💀 GIVING UP ON TAB ${tabId} AFTER ${attempt} ATTEMPTS`);
         }
       } else {
-        console.log(`✅ INITIALIZE SUCCESS ON ATTEMPT ${attempt}:`, {
+        console.log(`✅ ENABLE SUCCESS ON ATTEMPT ${attempt}:`, {
           tabId: tabId,
           url: url,
           response: response,
@@ -204,34 +176,19 @@ function initializeTabWithRetry(
 function sendMessageToAllTabs(message) {
   chrome.tabs.query({}, (tabs) => {
     tabs.forEach((tab) => {
-      if (tab.url && isAllowedWebsite(tab.url)) {
-        chrome.tabs.sendMessage(tab.id, message, (response) => {
-          if (chrome.runtime.lastError) {
-            // Ignore errors
-          }
-        });
-      }
+      chrome.tabs.sendMessage(tab.id, message);
     });
   });
 }
 
-function initializeAllTabs() {
-  console.log("🔄 INITIALIZING ALL TABS...");
+function enableAllAllowedTabs() {
   chrome.tabs.query({}, (tabs) => {
     const allowedTabs = tabs.filter(
       (tab) => tab.url && isAllowedWebsite(tab.url),
     );
-    console.log(
-      `📊 FOUND ${allowedTabs.length} ALLOWED TABS:`,
-      allowedTabs.map((t) => t.url),
-    );
 
     allowedTabs.forEach((tab) => {
-      const config = getConfigForUrl(tab.url);
-      console.log(`📤 INITIALIZING TAB ${tab.id} WITH RETRY LOGIC`);
-
-      // Use retry logic for Initialize messages
-      initializeTabWithRetry(tab.id, config, tab.url);
+      enableTab(tab.id, tab.url);
     });
   });
 }
@@ -243,19 +200,54 @@ function initializeAllTabs() {
 
 // Function to process grid structure and handle content hiding
 async function analyzeGridStructure(gridStructure, url, tabId) {
-  // Extension is always enabled now, no need to check
-  const result = await API.fetchDistractingChunks(gridStructure, url);
-  if (result.success && result.data && Array.isArray(result.data)) {
-    chrome.tabs.sendMessage(
-      tabId,
-      {
-        type: "HIDE_GRID_CHILDREN",
-        gridInstructions: result.data,
-      },
-      (response) => {
-        // Silent success
-      },
-    );
+  console.log('[Topaz] API: analyzeGridStructure called:', {
+    tabId: tabId,
+    url: url,
+    gridStructure: {
+      totalGrids: gridStructure ? gridStructure.totalGrids : 0,
+      hasGrids: gridStructure && gridStructure.grids && gridStructure.grids.length > 0,
+      timestamp: gridStructure ? gridStructure.timestamp : null
+    }
+  });
+  
+  try {
+    console.log('[Topaz] API: Calling API.fetchDistractingChunks...');
+    const result = await API.fetchDistractingChunks(gridStructure, url);
+    
+    console.log('[Topaz] API: API response received:', {
+      success: result.success,
+      hasData: result.data && Array.isArray(result.data),
+      dataLength: result.data ? result.data.length : 0,
+      data: result.data,
+      error: result.error
+    });
+    
+    if (result.success && result.data && Array.isArray(result.data)) {
+      console.log('[Topaz] API: Sending hide instructions to content script:', {
+        tabId: tabId,
+        instructionsCount: result.data.length,
+        instructions: result.data
+      });
+      
+      chrome.tabs.sendMessage(
+        tabId,
+        {
+          type: "HIDE_GRID_CHILDREN",
+          gridInstructions: result.data,
+        },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            console.log('[Topaz] API: Error sending hide instructions:', chrome.runtime.lastError.message);
+          } else {
+            console.log('[Topaz] API: Hide instructions sent successfully:', response);
+          }
+        },
+      );
+    } else {
+      console.log('[Topaz] API: No valid data received from API - not sending hide instructions');
+    }
+  } catch (error) {
+    console.log('[Topaz] API: Error in analyzeGridStructure:', error);
   }
 }
 
@@ -265,7 +257,38 @@ async function analyzeGridStructure(gridStructure, url, tabId) {
  **************************************/
 
 function handleAnalyzeGridStructure(message, sender, sendResponse) {
+  console.log('[Topaz] API: ANALYZE_GRID_STRUCTURE message received:', {
+    tabId: sender.tab?.id,
+    url: sender.tab?.url,
+    hasGridStructure: !!message.gridStructure,
+    gridStructure: {
+      totalGrids: message.gridStructure ? message.gridStructure.totalGrids : 0,
+      timestamp: message.gridStructure ? message.gridStructure.timestamp : null,
+      hasGrids: message.gridStructure && message.gridStructure.grids && message.gridStructure.grids.length > 0
+    }
+  });
+  
+  if (!message.gridStructure) {
+    console.log('[Topaz] API: No grid structure in message - cannot analyze');
+    sendResponse({
+      success: false,
+      message: "No grid structure provided",
+    });
+    return;
+  }
+  
+  if (!sender.tab?.id || !sender.tab?.url) {
+    console.log('[Topaz] API: No tab info in sender - cannot analyze');
+    sendResponse({
+      success: false,
+      message: "No tab information available",
+    });
+    return;
+  }
+  
+  console.log('[Topaz] API: Calling analyzeGridStructure function...');
   analyzeGridStructure(message.gridStructure, sender.tab?.url, sender.tab?.id);
+  
   sendResponse({
     success: true,
     message: "Grid structure sent for analysis",
@@ -288,14 +311,10 @@ function handleContentBlocked(message, sender, sendResponse) {
 }
 
 function handleUndoBlock(message, sender, sendResponse) {
-  console.log(`📨 BACKGROUND: Received UNDO_BLOCK message:`, message);
   if (message.elementId) {
     // Get current active tab since popup doesn't have sender.tab
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs[0]) {
-        console.log(
-          `🎯 BACKGROUND: Sending UNHIDE_ELEMENT to tab ${tabs[0].id} for element ${message.elementId}`,
-        );
         chrome.tabs.sendMessage(
           tabs[0].id,
           {
@@ -304,16 +323,11 @@ function handleUndoBlock(message, sender, sendResponse) {
           },
           (response) => {
             if (chrome.runtime.lastError) {
-              console.log(
-                `❌ BACKGROUND: Error sending unhide message:`,
-                chrome.runtime.lastError,
-              );
               sendResponse({
                 success: false,
                 message: "Failed to unhide element",
               });
             } else {
-              console.log(`✅ BACKGROUND: Unhide response received:`, response);
               sendResponse({
                 success: true,
                 message: "Element unhidden successfully",
@@ -322,7 +336,6 @@ function handleUndoBlock(message, sender, sendResponse) {
           },
         );
       } else {
-        console.log(`❌ BACKGROUND: No active tab found`);
         sendResponse({
           success: false,
           message: "No active tab found",
@@ -330,9 +343,6 @@ function handleUndoBlock(message, sender, sendResponse) {
       }
     });
   } else {
-    console.log(`❌ BACKGROUND: Missing element ID:`, {
-      elementId: message.elementId,
-    });
     sendResponse({
       success: false,
       message: "Missing element ID",
@@ -341,15 +351,49 @@ function handleUndoBlock(message, sender, sendResponse) {
 }
 
 function handleExtensionToggled(message, sender, sendResponse) {
-  // This function is now a no-op since we always keep the extension enabled
-  // But we still respond to maintain API compatibility
-  console.log("🟢 EXTENSION TOGGLE REQUEST RECEIVED - no action taken");
-
-  sendResponse({
-    success: true,
-    message: "Extension is always enabled",
-    enabled: true,
+  const isEnabled = message.enabled;
+  
+  console.log("🟢 EXTENSION TOGGLE REQUEST RECEIVED", {
+    enabled: isEnabled,
+    action: isEnabled ? "enabling" : "disabling"
   });
+
+  // Update the global state
+  extensionEnabled = isEnabled;
+  
+  // Save the state to Chrome storage
+  saveExtensionState();
+
+  if (isEnabled) {
+    // Enable all allowed tabs with their specific configs
+    chrome.tabs.query({}, (tabs) => {
+      const allowedTabs = tabs.filter(
+        (tab) => tab.url && isAllowedWebsite(tab.url),
+      );
+      
+      console.log(`🔄 ENABLING ${allowedTabs.length} ALLOWED TABS WITH CONFIGS`);
+      
+      allowedTabs.forEach((tab) => {
+        enableTab(tab.id, tab.url);
+      });
+    });
+    
+    sendResponse({
+      success: true,
+      message: "Extension enabled - all allowed tabs enabled with configs",
+      enabled: true,
+    });
+  } else {
+    // Send DISABLE message to all tabs
+    sendMessageToAllTabs({
+      type: "DISABLE"
+    });
+    sendResponse({
+      success: true,
+      message: "Extension disabled - all tabs notified",
+      enabled: false,
+    });
+  }
 }
 
 function handleGetAuthState(message, sender, sendResponse) {
@@ -420,15 +464,8 @@ async function updateStats(blockedCount, currentUrl) {
       [siteStorageKey]: siteStats,
       topazGlobalStats: globalStats,
     });
-
-    console.log("📊 STATS UPDATED:", {
-      hostname: hostname,
-      blockedThisTime: blockedCount,
-      siteTotal: siteStats.blockedToday,
-      globalTotal: globalStats.totalBlocked,
-    });
   } catch (error) {
-    console.log("❌ STATS UPDATE ERROR:", error.message);
+    // Silent fail
   }
 }
 
@@ -438,10 +475,8 @@ async function updateStats(blockedCount, currentUrl) {
  **************************************/
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  // Only log and process events we care about: status changes or URL changes
   const hasStatusChange = "status" in changeInfo;
-  const hasUrlChange = "url" in changeInfo;
-
+  const hasUrlChange = "url" in changeInfo; 
   if (!hasStatusChange && !hasUrlChange) {
     return;
   }
@@ -451,29 +486,19 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   const cooldownEnd = tabCooldownMap.get(tabId) || 0;
   
   if (now < cooldownEnd) {
-    const remainingCooldown = cooldownEnd - now;
-    console.log("[Topaz] Extraction pipeline: IN COOLDOWN", {
-      tabId,
-      remainingCooldownMs: remainingCooldown,
-    });
     return;
   }
-
-  console.log("[Topaz] Extraction pipeline: onUpdated event", {
-    tabId,
-    url: tab.url,
-    previousUrl: tabUrls.get(tabId),
-    changeInfo,
-    extensionEnabled,
-    isAllowed: tab.url ? isAllowedWebsite(tab.url) : false,
-    hasStatusChange,
-    hasUrlChange,
-  });
 
   if (!tab.url || !tab.url.startsWith("http")) {
     return;
   }
   if (!isAllowedWebsite(tab.url)) {
+    return;
+  }
+  
+  // Don't enable tabs if extension is disabled
+  if (!extensionEnabled) {
+    console.log("[Topaz] ENABLE/DISABLE: Skipping tab enable - extension is disabled");
     return;
   }
 
@@ -483,18 +508,12 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   // Always send config update when URL changes, regardless of navigation type
   if (urlHasChanged) {
     const config = getConfigForUrl(tab.url);
-    console.log("[Topaz] Sending config update for URL change:", {
-      tabId,
-      url: tab.url,
-      configKey: config ? config.configKey : null,
-    });
     
     chrome.tabs.sendMessage(tabId, {
       type: "GET_CONFIG",
       config: config,
     }).catch(error => {
       // Ignore errors if content script isn't ready yet
-      console.log("[Topaz] Could not send config update (content script may not be ready):", error.message);
     });
   }
 
@@ -518,46 +537,22 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       navigationType = "page_refresh";
     }
     tabUrls.set(tabId, tab.url);
-    const config = getConfigForUrl(tab.url);
-
-    console.log("[Topaz] Extraction pipeline: extraction decision", {
-      tabId,
-      previousUrl,
-      newUrl: tab.url,
-      urlHasChanged,
-      navigationType,
-      isHostnameChange,
-      configKey: config ? config.configKey : null,
-      allowed: isAllowedWebsite(tab.url),
-      changeInfo,
-    });
 
     if (
       navigationType === "new_tab" ||
       navigationType === "hostname_change" ||
       navigationType === "page_refresh"
     ) {
-      console.log("[Topaz] Extraction pipeline: TRIGGERED", {
+      console.log("[Topaz] ENABLE/DISABLE: Tab enable triggered", {
         tabId,
         navigationType,
         url: tab.url,
-        configKey: config ? config.configKey : null,
         reason: navigationType,
       });
-      initializeTabWithRetry(tabId, config, tab.url);
+      enableTab(tabId, tab.url);
     } else {
       // Set 3-second cooldown after same_site_navigation
       tabCooldownMap.set(tabId, now + 3000);
-      console.log(
-        "[Topaz] Extraction pipeline: SKIPPED (same-site navigation)",
-        {
-          tabId,
-          navigationType,
-          previousUrl,
-          newUrl: tab.url,
-          cooldownSetUntil: now + 3000,
-        },
-      );
     }
   }
 });
