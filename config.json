@@ -22,5 +22,19 @@
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "search"
+  },
+  "youtubeChannel": {
+    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
+    "tagsToIgnore": [
+      "ytd-two-column-browse-results-renderer[page-subtype=\"channels\"] *"
+    ],
+    "tagsToCollapse": [],
+    "command": "channel"
+  },
+  "youtubeSubscriptions": {
+    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
+    "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *"],
+    "tagsToCollapse": [],
+    "command": "subscriptions"
   }
 }
