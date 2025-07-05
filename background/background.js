@@ -1,19 +1,11 @@
 import Auth from "./auth.js";
 import API from "./api.js";
 
-// Note: Search results now use the same analysis pipeline as regular content
-
-/**************************************
- * INITIALIZATION & CONFIGURATION
- * Core setup, state and config loading
- **************************************/
-
-// Extension state management
 let extensionEnabled = true; // Default to enabled
-const stagingWebsite = "34.38.31.126";
-
-// Allowed websites for content filtering
+const stagingWebsite = "preview.topazblock.com";
 const ALLOWED_WEBSITES = ["youtube.com"];
+let accessToken = null;
+let isAuthenticated = false;
 
 // Site configuration
 let siteConfigs = [];
@@ -417,7 +409,13 @@ function handleLogout(message, sender, sendResponse) {
   return true; // Keep channel open for async response
 }
 
-function handleGetAuthStateSync(message, sender, sendResponse) {
+function handleAuthStateChange(message, sender, sendResponse) {
+  console.log("🟢 AUTH_STATE_CHANGE message received:", {
+    isAuthenticated: message.isAuthenticated,
+    accessToken: message.accessToken,
+  });
+  accessToken = message.accessToken;
+  isAuthenticated = message.isAuthenticated;
   sendResponse({ success: true, authState: Auth.getAuthState() });
 }
 
@@ -578,8 +576,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return handleLogin(message, sender, sendResponse);
     case "LOGOUT":
       return handleLogout(message, sender, sendResponse);
-    case "GET_AUTH_STATE_SYNC":
-      handleGetAuthStateSync(message, sender, sendResponse);
+    case "AUTH_STATE_CHANGE":
+      handleAuthStateChange(message, sender, sendResponse);
       break;
     case "MAKE_AUTHENTICATED_REQUEST":
       return handleMakeAuthenticatedRequest(message, sender, sendResponse);
