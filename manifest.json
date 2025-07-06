@@ -32,7 +32,11 @@
     }
   },
   "permissions": ["storage", "tabs"],
-  "host_permissions": ["http://*/*", "https://*/*"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://m.youtube.com/*"
+  ],
   "web_accessible_resources": [
     {
       "resources": [

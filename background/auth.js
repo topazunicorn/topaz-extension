@@ -2,25 +2,29 @@ const Auth = {
   // Storage keys
   STORAGE_KEYS: {
     AUTH_STATE: "topaz_auth_state",
-    ACCESS_TOKEN: "topaz_access_token",
+    USER_DATA: "topaz_user_data",
   },
   stagingWebsite: "preview.topazblock.com",
 
   // Current auth state
   state: {
     isAuthenticated: false,
-    accessToken: null,
-    profileData: null,
+    user: null,
   },
 
   // Initialize auth system
   async init() {
     console.log("🔐 AUTH: Initializing auth system...");
+    console.log("🔐 AUTH: Initial state before loading:", {
+      isAuthenticated: this.state.isAuthenticated,
+      hasUser: !!this.state.user
+    });
+    
     await this.loadFromStorage();
 
     console.log("🔐 AUTH: Initialization complete:", {
       isAuthenticated: this.state.isAuthenticated,
-      hasToken: !!this.state.accessToken,
+      hasUser: !!this.state.user
     });
   },
 
@@ -32,13 +36,12 @@ const Auth = {
 
       this.state = {
         isAuthenticated: result[this.STORAGE_KEYS.AUTH_STATE] || false,
-        accessToken: result[this.STORAGE_KEYS.ACCESS_TOKEN] || null,
-        profileData: result[this.STORAGE_KEYS.PROFILE_DATA] || null,
+        user: result[this.STORAGE_KEYS.USER_DATA] || null,
       };
 
       console.log("📦 AUTH: Loaded from storage:", {
         isAuthenticated: this.state.isAuthenticated,
-        hasToken: !!this.state.accessToken,
+        hasUser: !!this.state.user,
       });
     } catch (error) {
       console.error("❌ AUTH: Failed to load from storage:", error);
@@ -50,7 +53,7 @@ const Auth = {
     try {
       const dataToSave = {
         [this.STORAGE_KEYS.AUTH_STATE]: this.state.isAuthenticated,
-        [this.STORAGE_KEYS.ACCESS_TOKEN]: this.state.accessToken,
+        [this.STORAGE_KEYS.USER_DATA]: this.state.user,
       };
 
       await chrome.storage.local.set(dataToSave);
@@ -61,26 +64,47 @@ const Auth = {
   },
 
   async notifyAuthStateChange() {
-    chrome.runtime.sendMessage({
-      type: "AUTH_STATE_CHANGE",
+    console.log("📢 AUTH: Notifying auth state change:", {
       isAuthenticated: this.state.isAuthenticated,
-      accessToken: this.state.accessToken,
+      hasUser: !!this.state.user
     });
+    
+    try {
+      chrome.runtime.sendMessage({
+        type: "AUTH_STATE_CHANGE",
+        isAuthenticated: this.state.isAuthenticated,
+        user: this.state.user,
+      });
+      console.log("📢 AUTH: Auth state change notification sent successfully");
+    } catch (error) {
+      console.error("❌ AUTH: Failed to send auth state change notification:", error);
+    }
   },
 
   // Clear all auth data
   async clearAuthState() {
+    console.log("🗑️ AUTH: Clearing auth state:", {
+      wasAuthenticated: this.state.isAuthenticated,
+      hadUser: !!this.state.user,
+      storageKeys: Object.values(this.STORAGE_KEYS)
+    });
+    
     try {
       const keys = Object.values(this.STORAGE_KEYS);
       await chrome.storage.local.remove(keys);
+      console.log("🗑️ AUTH: Removed auth data from storage");
 
       this.state = {
         isAuthenticated: false,
-        accessToken: null,
+        user: null
       };
 
-      console.log("🗑️ AUTH: Cleared auth state");
-      this.notifyAuthStateChange();
+      console.log("🗑️ AUTH: Auth state cleared successfully:", {
+        isAuthenticated: this.state.isAuthenticated,
+        hasUser: !!this.state.user
+      });
+      
+      await this.notifyAuthStateChange();
     } catch (error) {
       console.error("❌ AUTH: Failed to clear auth state:", error);
     }
@@ -89,15 +113,28 @@ const Auth = {
 
   // Set auth data after successful login
   async setAuthData(authData) {
+    console.log("🔐 AUTH: Setting auth data:", {
+      hasUser: !!authData.user,
+      providedKeys: Object.keys(authData)
+    });
+    
     try {
+      const previousState = { ...this.state };
+      
       this.state = {
         isAuthenticated: true,
-        accessToken: authData.accessToken || authData.access_token || null,
+        user: authData.user || this.state.user // Use user data
       };
+
+      console.log("🔐 AUTH: State updated:", {
+        previouslyAuthenticated: previousState.isAuthenticated,
+        nowAuthenticated: this.state.isAuthenticated,
+        userDataChanged: JSON.stringify(previousState.user) !== JSON.stringify(this.state.user)
+      });
 
       await this.saveToStorage();
       console.log("✅ AUTH: Auth data set successfully");
-      this.notifyAuthStateChange();
+      await this.notifyAuthStateChange();
     } catch (error) {
       console.error("❌ AUTH: Failed to set auth data:", error);
     }
@@ -108,19 +145,32 @@ const Auth = {
       "Content-Type": "application/json",
     };
 
-    if (this.state.accessToken) {
-      headers["Authorization"] = `Bearer ${this.state.accessToken}`;
-    }
+    console.log("🔑 AUTH: Generated headers for cookie-based auth:", {
+      isAuthenticated: this.state.isAuthenticated,
+      contentType: headers["Content-Type"]
+    });
 
     return headers;
   },
 
+  // Check authentication status and fetch profile data from server
   async checkAuthStatus() {
+    console.log("🔍 AUTH: Checking auth status...", {
+      currentAuthState: this.state.isAuthenticated,
+      endpoint: `https://${this.stagingWebsite}/api/auth-status`
+    });
+    
     try {
-      const response = await fetch(`http://${this.stagingWebsite}/api/auth-status`, {
+      const response = await fetch(`https://${this.stagingWebsite}/api/auth-status`, {
         method: "GET",
         headers: this.getAuthHeaders(),
         credentials: "include",
+      });
+
+      console.log("🔍 AUTH: Auth status response:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
       });
 
       if (!response.ok) {
@@ -128,17 +178,42 @@ const Auth = {
       }
 
       const data = await response.json();
+      console.log("🔍 AUTH: Auth status data:", {
+        serverSaysAuthenticated: data.isAuthenticated,
+        localAuthState: this.state.isAuthenticated,
+        needsStateSync: data.isAuthenticated !== this.state.isAuthenticated,
+        serverHasUser: !!data.user
+      });
+      
       if (data.isAuthenticated) {
         if (!this.state.isAuthenticated) {
+          console.log("🔍 AUTH: Server says authenticated but local state says not - syncing");
           await this.setAuthData({
-            accessToken: this.state.accessToken, // Keep existing token
+            user: data.user,
           });
+        } else {
+          // Even if already authenticated, update user data if server provides new data
+          if (data.user) {
+            if (JSON.stringify(data.user) !== JSON.stringify(this.state.user)) {
+              console.log("🔍 AUTH: Server provided updated user data - syncing");
+              await this.setAuthData({
+                user: data.user,
+              });
+            }
+          }
         }
       } else {
         if (this.state.isAuthenticated) {
+          console.log("🔍 AUTH: Server says not authenticated but local state says authenticated - clearing");
           await this.clearAuthState();
         }
       }
+      
+      console.log("🔍 AUTH: Auth status check complete:", {
+        finalAuthState: this.state.isAuthenticated,
+        serverAuthState: data.isAuthenticated
+      });
+      
       return data;
     } catch (error) {
       console.error("❌ AUTH: Status check failed:", error);
@@ -152,11 +227,19 @@ const Auth = {
 
   // Make authenticated API request
   async makeAuthenticatedRequest(endpoint, options = {}) {
-    if (!this.state.accessToken) {
-      throw new Error("No access token available");
+    console.log("🌐 AUTH: Making authenticated request:", {
+      endpoint: endpoint,
+      method: options.method || 'GET',
+      isAuthenticated: this.state.isAuthenticated
+    });
+    
+    if (!this.state.isAuthenticated) {
+      console.error("❌ AUTH: User not authenticated for request");
+      await this.clearAuthState();
+      throw new Error("User not authenticated");
     }
 
-    const url = `http://${this.stagingWebsite}${endpoint}`;
+    const url = `https://${this.stagingWebsite}${endpoint}`;
     const defaultOptions = {
       headers: this.getAuthHeaders(),
       credentials: "include",
@@ -171,8 +254,22 @@ const Auth = {
       },
     };
 
+    console.log("🌐 AUTH: Request details:", {
+      url: url,
+      method: finalOptions.method || 'GET',
+      credentialsMode: finalOptions.credentials,
+      usingCookieAuth: true
+    });
+
     try {
       const response = await fetch(url, finalOptions);
+
+      console.log("🌐 AUTH: Response received:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        endpoint: endpoint
+      });
 
       if (response.status === 401) {
         console.log("🔄 AUTH: Got 401, clearing auth state");
@@ -182,47 +279,55 @@ const Auth = {
 
       return response;
     } catch (error) {
-      console.error("❌ AUTH: Authenticated request failed:", error);
+      console.error("❌ AUTH: Authenticated request failed:", {
+        error: error.message,
+        endpoint: endpoint,
+        url: url
+      });
       throw error;
     }
   },
 
-  // Get current auth state (for other parts of extension)
-  getAuthState() {
-    return {
-      isAuthenticated: this.state.isAuthenticated,
-    };
-  },
+
 
   async logout() {
+    console.log("🔓 AUTH: Logout initiated:", {
+      wasAuthenticated: this.state.isAuthenticated,
+      hadUser: !!this.state.user
+    });
+    
+    try {
+      console.log("🔓 AUTH: Calling server logout endpoint...");
+      const response = await fetch(`https://${this.stagingWebsite}/api/logout`, {
+        method: 'POST',
+        credentials: 'include', 
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!response.ok) {
+        console.log("⚠️ AUTH: Server logout failed but continuing with local cleanup:", {
+          status: response.status,
+          statusText: response.statusText
+        });
+      } else {
+        console.log("✅ AUTH: Server logout successful");
+      }
+    } catch (error) {
+      console.log("⚠️ AUTH: Server logout error but continuing with local cleanup:", error.message);
+    }
+    
     await this.clearAuthState();
+    
+    console.log("🔓 AUTH: Logout completed:", {
+      isAuthenticated: this.state.isAuthenticated,
+      hasUser: !!this.state.user
+    });
+    
     return { success: true };
   },
 
-  async getProfileData() {
-    // Return cached profile data if it exists
-    if (this.state.profileData) {
-      return this.state.profileData;
-    }
-
-    // If not cached, fetch from server
-    try {
-      const response = await this.makeAuthenticatedRequest('/api/user-info');
-      
-      if (response.ok) {
-        const data = await response.json();
-        // Cache the profile data
-        this.state.profileData = data.user;
-        return this.state.profileData;
-      } else {
-        console.error('Failed to fetch profile data:', response.status, response.statusText);
-        return null;
-      }
-    } catch (error) {
-      console.error('Error fetching profile data:', error);
-      return null;
-    }
-  },
 };
 
 export default Auth;

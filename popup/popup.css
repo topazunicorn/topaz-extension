@@ -6,7 +6,7 @@
 
 body {
     width: 320px;
-    height: 260px;
+    height: 340px;
     margin: 0;
     padding: 0;
     font-family:
@@ -27,6 +27,7 @@ body {
     flex-direction: column;
     gap: 12px;
     position: relative;
+    overflow: hidden;
 }
 
 /* Top Bar */
@@ -69,185 +70,71 @@ body {
     transform: scale(0.95);
 }
 
-/* Settings Modal */
-.settings-modal {
-    position: fixed;
+/* Profile Overlay */
+.profile-overlay {
+    position: absolute;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.8);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background: #0d0d0d;
     z-index: 1000;
-    backdrop-filter: blur(2px);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    overflow-y: auto;
 }
 
-.settings-modal.hidden {
-    display: none;
+.profile-overlay.visible {
+    transform: translateX(0);
 }
 
-.settings-content {
-    background: #1a1a1a;
-    border-radius: 12px;
-    width: 280px;
-    max-height: 220px;
-    border: 1px solid #333;
-    overflow: hidden;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+.profile-overlay.hidden {
+    transform: translateX(100%);
 }
 
-.settings-header {
+.profile-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 16px 20px;
+    padding: 16px;
     border-bottom: 1px solid #333;
-    background: #252525;
+    background: #1a1a1a;
+    position: sticky;
+    top: 0;
+    z-index: 10;
 }
 
-.settings-header h2 {
+.profile-header h2 {
     font-size: 16px;
     font-weight: 600;
     color: white;
     margin: 0;
-}
-
-.close-button {
-    background: none;
-    border: none;
-    color: #666;
-    cursor: pointer;
-    padding: 4px;
-    border-radius: 4px;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.close-button:hover {
-    color: #ff9823;
-    background: rgba(255, 152, 35, 0.1);
-}
-
-.settings-body {
-    padding: 20px;
-}
-
-.settings-section {
-    margin-bottom: 20px;
-}
-
-.settings-section:last-child {
-    margin-bottom: 0;
-}
-
-.settings-section h3 {
-    font-size: 14px;
-    font-weight: 600;
-    color: white;
-    margin-bottom: 8px;
-}
-
-.settings-description {
-    font-size: 12px;
-    color: #999;
-    margin-bottom: 16px;
-    line-height: 1.4;
-}
-
-.login-button {
-    background: #ff9823;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 16px;
-    color: black;
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    justify-content: center;
-}
-
-.login-button:hover {
-    background: #ffaa44;
-    transform: translateY(-1px);
-}
-
-.login-button:active {
-    transform: translateY(0);
-}
-
-.login-button.authenticated {
-    background: #2ecc71;
-    color: white;
-}
-
-.login-button.authenticated:hover {
-    background: #27ae60;
-}
-
-/* User Menu */
-.user-menu {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.8);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 2000;
-    backdrop-filter: blur(2px);
-}
-
-.user-menu > div {
-    background: #1a1a1a;
-    border: 1px solid #333;
-    border-radius: 8px;
-    padding: 20px;
-    min-width: 200px;
+    flex: 1;
     text-align: center;
 }
 
-.user-info {
-    margin-bottom: 15px;
-}
-
-.user-info strong {
-    display: block;
-    margin-bottom: 5px;
-    color: white;
-    font-size: 14px;
-}
-
-.user-info span {
-    font-size: 12px;
-    color: #999;
-}
-
-.logout-button {
-    width: 100%;
-    padding: 10px;
-    background: #e74c3c;
-    color: white;
+.back-button {
+    background: none;
     border: none;
-    border-radius: 6px;
+    color: #999;
     cursor: pointer;
-    font-weight: 500;
-    transition: background 0.2s ease;
+    padding: 8px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
-.logout-button:hover {
-    background: #c0392b;
+.back-button:hover {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
 }
+
+.header-spacer {
+    width: 32px; /* Same width as back button for centering */
+}
+
+
 
 /* Toggle Section */
 .toggle-section {
@@ -402,6 +289,144 @@ body {
     color: white;
     font-weight: 500;
 }
+
+/* Profile Section */
+.profile-section {
+    padding: 24px 16px;
+}
+
+.profile-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+}
+
+.profile-state.hidden {
+    display: none;
+}
+
+/* Profile Loading State */
+.profile-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 0;
+}
+
+.loading-spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid #333;
+    border-top: 2px solid #ff9823;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+.loading-text {
+    font-size: 14px;
+    color: #999;
+    margin: 0;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.profile-icon {
+    color: #666;
+    margin-bottom: 8px;
+}
+
+.profile-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+}
+
+.profile-description {
+    font-size: 13px;
+    color: #999;
+    margin: 0 0 16px 0;
+    line-height: 1.4;
+}
+
+.profile-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-top: 8px;
+}
+
+.profile-button.primary {
+    background: #ff9823;
+    color: black;
+}
+
+.profile-button.primary:hover {
+    background: #ffaa44;
+    transform: translateY(-1px);
+}
+
+.profile-button.secondary {
+    background: #333;
+    color: white;
+    width: 100%;
+    max-width: 200px;
+}
+
+.profile-button.secondary:hover {
+    background: #444;
+    transform: translateY(-1px);
+}
+
+.profile-button:active {
+    transform: translateY(0);
+}
+
+/* Logged in profile state */
+.profile-avatar {
+    margin-bottom: 8px;
+}
+
+.avatar-placeholder {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #252525;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #666;
+    border: 2px solid #333;
+}
+
+.profile-name {
+    font-size: 18px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+}
+
+.profile-email {
+    font-size: 13px;
+    color: #999;
+    margin: 0 0 24px 0;
+}
+
+
 
 /* Blocked Items Section */
 .blocked-items-section {

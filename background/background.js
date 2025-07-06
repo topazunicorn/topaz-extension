@@ -10,7 +10,6 @@ class ExtensionState {
   constructor() {
     // Extension state
     this.extensionEnabled = true; // Default to enabled
-    this.accessToken = null;
     this.isAuthenticated = false;
     
     // Site configuration
@@ -25,13 +24,11 @@ class ExtensionState {
   // Load extension state from Chrome storage
   async loadExtensionState() {
     try {
-      const result = await chrome.storage.local.get(['extensionEnabled', 'accessToken', 'isAuthenticated']);
+      const result = await chrome.storage.local.get(['extensionEnabled', 'isAuthenticated']);
       this.extensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-      this.accessToken = result.accessToken || null;
       this.isAuthenticated = result.isAuthenticated || false;
     } catch (error) {
       this.extensionEnabled = true; // Default to enabled on error
-      this.accessToken = null;
       this.isAuthenticated = false;
     }
   }
@@ -40,7 +37,6 @@ class ExtensionState {
     try {
       await chrome.storage.local.set({ 
         extensionEnabled: this.extensionEnabled,
-        accessToken: this.accessToken,
         isAuthenticated: this.isAuthenticated
       });
     } catch (error) {
@@ -445,42 +441,135 @@ function handleExtensionToggled(message, sender, sendResponse) {
   }
 }
 
-function handleGetAuthState(message, sender, sendResponse) {
-  sendResponse({ success: true, authState: Auth.getAuthState() });
+async function handleGetAuthState(message, sender, sendResponse) {
+  console.log("🔍 AUTH: GET_AUTH_STATE request received");
+  
+  try {
+    const authState = await Auth.checkAuthStatus();
+
+    console.log("🔍 AUTH: Current auth state:", {
+      isAuthenticated: authState.isAuthenticated,
+      hasUser: !!authState.user,
+    });
+    
+    sendResponse({ 
+      success: true, 
+      authState: authState 
+    });
+  } catch (error) {
+    console.error("❌ AUTH: Error getting auth state:", error);
+    sendResponse({ 
+      success: false, 
+      error: error.message,
+      authState: { isAuthenticated: false, user: null }
+    });
+  }
 }
 
 function handleLogin(message, sender, sendResponse) {
+  console.log("🔐 AUTH: LOGIN request received");
+  
   Auth.login()
-    .then((result) => sendResponse(result))
-    .catch((error) => sendResponse({ success: false, error: error.message }));
+    .then((result) => {
+      console.log("🔐 AUTH: Login completed:", {
+        success: result.success,
+        isAuthenticated: result.success,
+        hasError: !!result.error
+      });
+      sendResponse(result);
+    })
+    .catch((error) => {
+      console.error("❌ AUTH: Login failed:", error);
+      sendResponse({ success: false, error: error.message });
+    });
   return true; // Keep channel open for async response
 }
 
 function handleLogout(message, sender, sendResponse) {
+  console.log("🔓 AUTH: LOGOUT request received");
+  
   Auth.logout()
-    .then((result) => sendResponse(result))
-    .catch((error) => sendResponse({ success: false, error: error.message }));
+    .then((result) => {
+      console.log("🔓 AUTH: Logout completed:", {
+        success: result.success,
+        wasAuthenticated: !result.success ? 'unknown' : 'was authenticated',
+        hasError: !!result.error
+      });
+      sendResponse(result);
+    })
+    .catch((error) => {
+      console.error("❌ AUTH: Logout failed:", error);
+      sendResponse({ success: false, error: error.message });
+    });
   return true; // Keep channel open for async response
 }
 
 function handleAuthStateChange(message, sender, sendResponse) {
-  console.log("🟢 AUTH_STATE_CHANGE message received:", {
+  console.log("🔄 AUTH: AUTH_STATE_CHANGE message received:", {
     isAuthenticated: message.isAuthenticated,
-    accessToken: message.accessToken,
+    hasUser: !!message.user
   });
-  extensionState.accessToken = message.accessToken;
+  
+  // Update extension state
+  const previousAuthState = extensionState.isAuthenticated;
   extensionState.isAuthenticated = message.isAuthenticated;
+  
+  console.log("🔄 AUTH: Extension state updated:", {
+    previouslyAuthenticated: previousAuthState,
+    nowAuthenticated: extensionState.isAuthenticated,
+    stateChanged: previousAuthState !== extensionState.isAuthenticated
+  });
+  
+  // Save to storage
   extensionState.saveExtensionState();
-  sendResponse({ success: true, authState: Auth.getAuthState() });
+  console.log("🔄 AUTH: Auth state saved to storage");
+  
+  // Create auth state from message data
+  const authState = {
+    isAuthenticated: message.isAuthenticated,
+    user: message.user || null
+  };
+  
+  sendResponse({ success: true, authState: authState });
 }
 
 function handleMakeAuthenticatedRequest(message, sender, sendResponse) {
+  console.log("🌐 AUTH: MAKE_AUTHENTICATED_REQUEST received:", {
+    endpoint: message.endpoint,
+    hasOptions: !!message.options,
+    method: message.options?.method || 'GET'
+  });
+  
   Auth.makeAuthenticatedRequest(message.endpoint, message.options)
-    .then((response) => response.json())
-    .then((data) => sendResponse({ success: true, data }))
-    .catch((error) => sendResponse({ success: false, error: error.message }));
+    .then((response) => {
+      console.log("🌐 AUTH: Request response received:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        endpoint: message.endpoint
+      });
+      return response.json();
+    })
+    .then((data) => {
+      console.log("🌐 AUTH: Request data parsed:", {
+        hasData: !!data,
+        dataKeys: data ? Object.keys(data) : [],
+        endpoint: message.endpoint
+      });
+      sendResponse({ success: true, data });
+    })
+    .catch((error) => {
+      console.error("❌ AUTH: Authenticated request failed:", {
+        error: error.message,
+        endpoint: message.endpoint,
+        stack: error.stack
+      });
+      sendResponse({ success: false, error: error.message });
+    });
   return true; // Keep channel open for async response
 }
+
+
 
 /**************************************
  * EVENT LISTENERS
@@ -586,7 +675,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       handleExtensionToggled(message, sender, sendResponse);
       break;
     case "GET_AUTH_STATE":
-      return handleGetAuthState(message, sender, sendResponse);
+      handleGetAuthState(message, sender, sendResponse);
+      return true; // Keep channel open for async response
     case "LOGIN":
       return handleLogin(message, sender, sendResponse);
     case "LOGOUT":
