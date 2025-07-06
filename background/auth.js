@@ -225,6 +225,24 @@ const Auth = {
     }
   },
 
+  // Open login page in new tab
+  async login() {
+    console.log("🔐 AUTH: Login initiated");
+    
+    try {
+      const loginUrl = `https://${this.stagingWebsite}/login`;
+      console.log("🔐 AUTH: Opening login page:", loginUrl);
+      
+      chrome.tabs.create({ url: loginUrl });
+      
+      console.log("✅ AUTH: Login tab opened successfully");
+      return { success: true };
+    } catch (error) {
+      console.error("❌ AUTH: Failed to open login tab:", error);
+      return { success: false, error: error.message };
+    }
+  },
+
   // Make authenticated API request
   async makeAuthenticatedRequest(endpoint, options = {}) {
     console.log("🌐 AUTH: Making authenticated request:", {

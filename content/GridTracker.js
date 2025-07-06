@@ -278,9 +278,8 @@ class GridTracker {
       element.removeAttribute("data-topaz-blur-id");
     });
 
-    // Add debug print for blur clearing
     if (count > 0) {
-      console.log(`🔍 [Topaz Blur] Cleared blur from ${count} elements`);
+      console.log(`🔍 [Topaz Blur] CLEAR ALL - ${count} elements unblurred`);
     }
   }
 
@@ -302,11 +301,6 @@ class GridTracker {
         successfulBlurs++;
       }
     }
-
-    // Add debug print for blur application
-    console.log(
-      `🔍 [Topaz Blur] Applied blur to ${successfulBlurs} elements across ${this.grids.length} grids`,
-    );
 
     return successfulBlurs;
   }
