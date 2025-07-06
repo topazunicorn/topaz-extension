@@ -43,7 +43,7 @@
     --topaz-z-index-above: 2;
 
     /* Transitions */
-    --topaz-transition-duration: 0.5s;
+    --topaz-transition-duration: 0.2s;
     --topaz-transition-easing: ease;
 
     /* Spacing */
@@ -219,6 +219,7 @@
     box-shadow: var(--topaz-blur-shadow) !important;
     position: relative !important;
     z-index: var(--topaz-z-index-normal) !important;
+    pointer-events: none !important;
 }
 
 .topaz-element-blurred::before {
