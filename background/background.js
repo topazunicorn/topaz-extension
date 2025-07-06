@@ -18,29 +18,63 @@ class ExtensionState {
     this.tabCooldownMap = new Map(); // Track cooldown after same_site_navigation
     // Constants
     this.stagingWebsite = "preview.topazblock.com";
-    this.ALLOWED_WEBSITES = ["youtube.com"];
+    this.ALLOWED_WEBSITES = ["youtube.com"]; // Extension only works on YouTube
   }
 
   // Load extension state from Chrome storage
   async loadExtensionState() {
+    console.log('🔍 [Storage Debug] Loading extension state from Chrome storage...');
     try {
       const result = await chrome.storage.local.get(['extensionEnabled', 'isAuthenticated']);
+      console.log('🔍 [Storage Debug] Raw storage result:', result);
+      
       this.extensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
       this.isAuthenticated = result.isAuthenticated || false;
+      
+      console.log('🔍 [Storage Debug] Loaded state:', {
+        extensionEnabled: this.extensionEnabled,
+        isAuthenticated: this.isAuthenticated,
+        hadStoredEnabled: result.extensionEnabled !== undefined,
+        hadStoredAuth: result.isAuthenticated !== undefined
+      });
     } catch (error) {
+      console.error('❌ [Storage Debug] Error loading extension state:', error);
       this.extensionEnabled = true; // Default to enabled on error
       this.isAuthenticated = false;
+      console.log('🔍 [Storage Debug] Using defaults due to error:', {
+        extensionEnabled: this.extensionEnabled,
+        isAuthenticated: this.isAuthenticated
+      });
     }
   }
 
   async saveExtensionState() {
+    console.log('💾 [Storage Debug] Saving extension state to Chrome storage...', {
+      extensionEnabled: this.extensionEnabled,
+      isAuthenticated: this.isAuthenticated
+    });
     try {
       await chrome.storage.local.set({ 
         extensionEnabled: this.extensionEnabled,
         isAuthenticated: this.isAuthenticated
       });
+      console.log('✅ [Storage Debug] Extension state saved successfully');
+      
+      // Verify the save worked by reading it back
+      const verification = await chrome.storage.local.get(['extensionEnabled', 'isAuthenticated']);
+      console.log('🔍 [Storage Debug] Verification read after save:', verification);
+      
+      if (verification.extensionEnabled !== this.extensionEnabled || 
+          verification.isAuthenticated !== this.isAuthenticated) {
+        console.error('❌ [Storage Debug] Save verification failed! Values don\'t match:', {
+          expected: { extensionEnabled: this.extensionEnabled, isAuthenticated: this.isAuthenticated },
+          actual: verification
+        });
+      } else {
+        console.log('✅ [Storage Debug] Save verification passed');
+      }
     } catch (error) {
-      // Silent fail
+      console.error('❌ [Storage Debug] Error saving extension state:', error);
     }
   }
 
@@ -108,15 +142,28 @@ class ExtensionState {
 
   // Update blocked content stats
   async updateStats(blockedCount, currentUrl) {
-    if (!currentUrl || blockedCount <= 0) return;
+    console.log('📊 [Storage Debug] Updating stats...', {
+      blockedCount: blockedCount,
+      currentUrl: currentUrl
+    });
+    
+    if (!currentUrl || blockedCount <= 0) {
+      console.log('📊 [Storage Debug] Skipping stats update - invalid input');
+      return;
+    }
 
     try {
       const url = new URL(currentUrl);
       const hostname = url.hostname.replace(/^www\./, "");
+      console.log('📊 [Storage Debug] Processing stats for hostname:', hostname);
 
       // Update site-specific stats
       const siteStorageKey = `topaz_stats_${hostname}`;
+      console.log('📊 [Storage Debug] Loading site stats with key:', siteStorageKey);
+      
       const siteResult = await chrome.storage.local.get([siteStorageKey]);
+      console.log('📊 [Storage Debug] Existing site stats:', siteResult);
+      
       const siteStats = siteResult[siteStorageKey] || {
         blockedToday: 0,
         hostname: hostname,
@@ -124,9 +171,13 @@ class ExtensionState {
 
       siteStats.blockedToday += blockedCount;
       siteStats.lastActivity = new Date().toISOString();
+      console.log('📊 [Storage Debug] Updated site stats:', siteStats);
 
       // Update global stats
+      console.log('📊 [Storage Debug] Loading global stats...');
       const globalResult = await chrome.storage.local.get(["topazGlobalStats"]);
+      console.log('📊 [Storage Debug] Existing global stats:', globalResult);
+      
       const globalStats = globalResult.topazGlobalStats || {
         totalBlocked: 0,
         sitesFiltered: 0,
@@ -134,22 +185,73 @@ class ExtensionState {
 
       globalStats.totalBlocked += blockedCount;
       globalStats.lastActivity = new Date().toISOString();
+      console.log('📊 [Storage Debug] Updated global stats:', globalStats);
 
       // Save both stats
-      await chrome.storage.local.set({
+      const dataToSave = {
         [siteStorageKey]: siteStats,
         topazGlobalStats: globalStats,
-      });
+      };
+      console.log('📊 [Storage Debug] Saving stats data:', dataToSave);
+      
+      await chrome.storage.local.set(dataToSave);
+      console.log('✅ [Storage Debug] Stats saved successfully');
+      
+      // Verify the save worked
+      const verification = await chrome.storage.local.get([siteStorageKey, "topazGlobalStats"]);
+      console.log('🔍 [Storage Debug] Stats verification read:', verification);
+      
     } catch (error) {
-      // Silent fail
+      console.error('❌ [Storage Debug] Error updating stats:', error);
     }
+  }
+
+  // Debug storage state
+  async debugStorageState() {
+    console.log('🔍 [Storage Debug] === FULL STORAGE STATE DEBUG ===');
+    try {
+      // Get all storage data
+      const allData = await chrome.storage.local.get();
+      console.log('🔍 [Storage Debug] All storage data:', allData);
+      console.log('🔍 [Storage Debug] Storage keys found:', Object.keys(allData));
+      console.log('🔍 [Storage Debug] Storage data size:', JSON.stringify(allData).length, 'characters');
+      
+      // Check storage quota
+      const bytesInUse = await chrome.storage.local.getBytesInUse();
+      console.log('🔍 [Storage Debug] Storage bytes in use:', bytesInUse);
+      
+      // Test a simple write/read
+      const testKey = 'topaz_storage_test';
+      const testValue = { test: true, timestamp: Date.now() };
+      console.log('🔍 [Storage Debug] Testing storage write/read...');
+      
+      await chrome.storage.local.set({ [testKey]: testValue });
+      const testResult = await chrome.storage.local.get([testKey]);
+      
+      if (JSON.stringify(testResult[testKey]) === JSON.stringify(testValue)) {
+        console.log('✅ [Storage Debug] Storage test PASSED');
+        // Clean up test data
+        await chrome.storage.local.remove([testKey]);
+      } else {
+        console.error('❌ [Storage Debug] Storage test FAILED:', {
+          expected: testValue,
+          actual: testResult[testKey]
+        });
+      }
+    } catch (error) {
+      console.error('❌ [Storage Debug] Error during storage debug:', error);
+    }
+    console.log('🔍 [Storage Debug] === END STORAGE STATE DEBUG ===');
   }
 
   // Initialize extension state
   async initialize() {
+    console.log('🚀 [Storage Debug] Initializing extension...');
+    await this.debugStorageState();
     await this.loadSiteConfigs();
     await this.loadExtensionState();
     Auth.init();
+    console.log('✅ [Storage Debug] Extension initialization complete');
   }
 }
 
@@ -176,7 +278,18 @@ function enableTab(
     tabId: tabId,
     url: url,
     config: config ? config.configKey : "no config",
+    extensionEnabled: extensionState.extensionEnabled,
   });
+
+  // Double-check that extension is still enabled before sending enable message
+  if (!extensionState.extensionEnabled) {
+    console.log(`❌ ENABLE CANCELLED - Extension is disabled:`, {
+      tabId: tabId,
+      url: url,
+      attempt: attempt
+    });
+    return;
+  }
 
   chrome.tabs.sendMessage(
     tabId,
@@ -229,19 +342,6 @@ function sendMessageToAllTabs(message) {
     });
   });
 }
-
-function enableAllAllowedTabs() {
-  chrome.tabs.query({}, (tabs) => {
-    const allowedTabs = tabs.filter(
-      (tab) => tab.url && extensionState.isAllowedWebsite(tab.url),
-    );
-
-    allowedTabs.forEach((tab) => {
-      enableTab(tab.id, tab.url);
-    });
-  });
-}
-
 /**************************************
  * CONTENT ANALYSIS & DATA PROCESSING
  * Core filtering and stats functionality
@@ -577,9 +677,19 @@ function handleMakeAuthenticatedRequest(message, sender, sendResponse) {
  **************************************/
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  console.log("[Topaz] TAB DEBUG: onUpdated triggered", {
+    tabId,
+    changeInfo,
+    url: tab.url,
+    status: changeInfo.status,
+    hasStatusChange: "status" in changeInfo,
+    hasUrlChange: "url" in changeInfo
+  });
+
   const hasStatusChange = "status" in changeInfo;
   const hasUrlChange = "url" in changeInfo; 
   if (!hasStatusChange && !hasUrlChange) {
+    console.log("[Topaz] TAB DEBUG: No relevant changes, skipping");
     return;
   }
 
@@ -588,13 +698,25 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   const cooldownEnd = extensionState.tabCooldownMap.get(tabId) || 0;
   
   if (now < cooldownEnd) {
+    console.log("[Topaz] TAB DEBUG: In cooldown period, skipping", {
+      now,
+      cooldownEnd,
+      remainingCooldown: cooldownEnd - now
+    });
     return;
   }
 
   if (!tab.url || !tab.url.startsWith("http")) {
+    console.log("[Topaz] TAB DEBUG: Invalid URL, skipping", { url: tab.url });
     return;
   }
-  if (!extensionState.isAllowedWebsite(tab.url)) {
+  
+  const isAllowed = extensionState.isAllowedWebsite(tab.url);
+  if (!isAllowed) {
+    console.log("[Topaz] TAB DEBUG: Not an allowed website, skipping", { 
+      url: tab.url,
+      allowedWebsites: extensionState.ALLOWED_WEBSITES
+    });
     return;
   }
   
@@ -607,15 +729,23 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   const previousUrl = extensionState.tabUrls.get(tabId);
   const urlHasChanged = previousUrl !== tab.url;
 
+  console.log("[Topaz] TAB DEBUG: URL analysis", {
+    previousUrl,
+    currentUrl: tab.url,
+    urlHasChanged,
+    status: changeInfo.status
+  });
+
   // Always send config update when URL changes, regardless of navigation type
   if (urlHasChanged) {
     const config = extensionState.getConfigForUrl(tab.url);
+    console.log("[Topaz] TAB DEBUG: Sending config update", { config });
     
     chrome.tabs.sendMessage(tabId, {
       type: "GET_CONFIG",
       config: config,
     }).catch(error => {
-      // Ignore errors if content script isn't ready yet
+      console.log("[Topaz] TAB DEBUG: Config message failed (content script not ready):", error.message);
     });
   }
 
@@ -640,6 +770,12 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     }
     extensionState.tabUrls.set(tabId, tab.url);
 
+    console.log("[Topaz] TAB DEBUG: Navigation type determined", {
+      navigationType,
+      isHostnameChange,
+      willTriggerEnable: navigationType === "new_tab" || navigationType === "hostname_change" || navigationType === "page_refresh"
+    });
+
     if (
       navigationType === "new_tab" ||
       navigationType === "hostname_change" ||
@@ -654,8 +790,14 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       enableTab(tabId, tab.url);
     } else {
       // Set 3-second cooldown after same_site_navigation
+      console.log("[Topaz] TAB DEBUG: Setting cooldown for same_site_navigation", {
+        tabId,
+        cooldownUntil: now + 3000
+      });
       extensionState.tabCooldownMap.set(tabId, now + 3000);
     }
+  } else {
+    console.log("[Topaz] TAB DEBUG: No action taken - status not loading and URL not changed");
   }
 });
 

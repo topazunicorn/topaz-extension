@@ -1,5 +1,5 @@
 const API = {
-  baseUrl: "https://topaz-backend-611481283314.us-west1.run.app",
+  baseUrl: "http://localhost:8000",
   async fetchDistractingChunks(gridStructure, currentUrl) {
     const url = `${this.baseUrl}/fetch_distracting_chunks`;
     try {

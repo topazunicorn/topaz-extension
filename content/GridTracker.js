@@ -339,9 +339,20 @@ class GridTracker {
             // Remove blur before hiding
             this.removeBlurById(child.id);
 
-            child.element.style.display = "none";
-            child.element.dataset.topazState = "hidden";
-            child.isHidden = true;
+            // Add pop-delete animation
+            child.element.classList.add("topaz-pop-delete");
+            
+            // Hide element after animation completes
+            setTimeout(() => {
+              if (child.element && document.contains(child.element)) {
+                child.element.style.display = "none";
+                child.element.dataset.topazState = "hidden";
+                child.isHidden = true;
+                // Clean up animation class
+                child.element.classList.remove("topaz-pop-delete");
+              }
+            }, 700); // Match the CSS transition duration (0.7s)
+            
             totalHidden++;
           }
         }
@@ -482,7 +493,9 @@ class GridTracker {
   }
 
   async reset() {
-    await this.clearAllBlurs();
+
+    this.clearAllBlurs();
+
     this.grids = [];
     this.gridIndex = 0;
   }
