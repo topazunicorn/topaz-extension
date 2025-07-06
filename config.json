@@ -9,7 +9,8 @@
       "video-stream"
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
-    "command": "brainrot"
+    "command": "brainrot",
+    "skipExtraction": false
   },
   "youtube-results": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/results\\?.*search_query=.*$",
@@ -21,7 +22,8 @@
       "video-stream"
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
-    "command": "search"
+    "command": "search",
+    "skipExtraction": false
   },
   "youtubeChannel": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
@@ -29,12 +31,14 @@
       "ytd-two-column-browse-results-renderer[page-subtype=\"channels\"] *"
     ],
     "tagsToCollapse": [],
-    "command": "channel"
+    "command": "channel",
+    "skipExtraction": true
   },
   "youtubeSubscriptions": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
     "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *"],
     "tagsToCollapse": [],
-    "command": "subscriptions"
+    "command": "subscriptions",
+    "skipExtraction": true
   }
 }
