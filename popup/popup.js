@@ -55,13 +55,20 @@ class PopupState {
       blockedCountEl: document.getElementById("blockedCount"),
       totalBlockedEl: document.getElementById("totalBlocked"),
       blockedItemsList: document.getElementById("blockedItemsList"),
-      settingsIcon: document.getElementById("settingsIcon"),
-      settingsModal: document.getElementById("settingsModal"),
-      closeSettingsButton: document.getElementById("closeSettings"),
-      loginButton: document.getElementById("loginButton"),
+            settingsIcon: document.getElementById("settingsIcon"),
+      profileOverlay: document.getElementById("profileOverlay"),
+      backButton: document.getElementById("backButton"),
       refreshButton: document.getElementById("refreshBlockedItems"),
       versionNumber: document.getElementById("versionNumber"),
-      logo: document.querySelector(".logo")
+      logo: document.querySelector(".logo"),
+      // Profile elements
+      profileLoadingView: document.getElementById("profileLoadingView"),
+      loggedOutView: document.getElementById("loggedOutView"),
+      loggedInView: document.getElementById("loggedInView"),
+      mainLoginButton: document.getElementById("mainLoginButton"),
+      mainLogoutButton: document.getElementById("mainLogoutButton"),
+      userName: document.getElementById("userName"),
+      userEmail: document.getElementById("userEmail")
     };
 
     // Set version number from manifest
@@ -76,22 +83,24 @@ class PopupState {
     }
 
     // Set initial UI state
-    this.updateAllUI();
+    this.updateToggleUI();
   }
 
   // Initialize state from storage and background
   async initializeState() {
     try {
       // Load all state data in parallel
-              await Promise.all([
-          this.loadExtensionState(),
-          this.loadStatsFromStorage(),
-          this.getCurrentSiteStats(),
-          this.checkAuthState()
-        ]);
+      await Promise.all([
+        this.loadExtensionState(),
+        this.loadStatsFromStorage(),
+        this.getCurrentSiteStats(),
+        this.checkAuthState()
+      ]);
       
       // Update UI with loaded state
-      this.updateAllUI();
+      this.updateToggleUI();
+      this.updateStatsUI();
+      this.updateBlockedItemsUI();
       
       console.log("🔧 POPUP: All state initialized successfully");
     } catch (error) {
@@ -104,17 +113,15 @@ class PopupState {
     // Toggle button
     this.elements.enableToggle?.addEventListener("click", (e) => this.handleToggleClick(e));
 
-    // Settings modal
-    this.elements.settingsIcon?.addEventListener("click", () => this.showSettingsModal());
-    this.elements.closeSettingsButton?.addEventListener("click", () => this.hideSettingsModal());
-    this.elements.settingsModal?.addEventListener("click", (e) => {
-      if (e.target === this.elements.settingsModal) {
-        this.hideSettingsModal();
-      }
-    });
+    // Profile overlay
+    this.elements.settingsIcon?.addEventListener("click", () => this.showProfileOverlay());
+    this.elements.backButton?.addEventListener("click", () => this.hideProfileOverlay());
 
-    // Login button
-    this.elements.loginButton?.addEventListener("click", () => this.handleLoginClick());
+    // Main login button (profile page)
+    this.elements.mainLoginButton?.addEventListener("click", () => this.handleLoginClick());
+
+    // Main logout button (profile page)
+    this.elements.mainLogoutButton?.addEventListener("click", () => this.handleLogout());
 
     // Refresh button
     this.elements.refreshButton?.addEventListener("click", () => {
@@ -187,10 +194,20 @@ class PopupState {
         this.authState = response.authState;
         
         if (this.authState.isAuthenticated) {
-          console.log("📦 POPUP: User is authenticated");
+          console.log("📦 POPUP: User is authenticated", {
+            hasUser: !!this.authState.user
+          });
+          // Update UI immediately with user data
+          this.updateAuthUI();
+          
+          // Also trigger a server check to ensure auth is still valid
+          this.verifyAuthWithServer();
+          
           return true;
         } else {
           console.log("📦 POPUP: User is not authenticated");
+          // Update UI for unauthenticated state
+          this.updateAuthUI();
           return false;
         }
       }
@@ -202,26 +219,34 @@ class PopupState {
     }
   }
 
-  // Fetch profile data (background handles authentication)
-  async getProfileData() {
+  // Verify authentication with server (runs in background)
+  async verifyAuthWithServer() {
     try {
+      // Re-check auth state which will also verify with server
       const response = await this.sendMessageToBackground({
-        type: "GET_PROFILE_DATA"
+        type: "GET_AUTH_STATE",
       });
 
-      if (response?.success && response.profileData) {
-        console.log("📦 POPUP: Profile data retrieved:", response.profileData);
-        this.authState.user = response.profileData;
-        return response.profileData;
-      } else {
-        console.log("❌ POPUP: Failed to get profile data:", response?.error || "Unknown error");
-        return null;
+      if (response?.success) {
+        console.log("✅ POPUP: Auth verification complete");
+        // Update auth state if it changed
+        if (response.authState) {
+          const stateChanged = this.authState.isAuthenticated !== response.authState.isAuthenticated ||
+                             JSON.stringify(this.authState.user) !== JSON.stringify(response.authState.user);
+          
+          if (stateChanged) {
+            console.log("🔄 POPUP: Auth state changed after server verification");
+            this.authState = response.authState;
+            this.updateAuthUI();
+          }
+        }
       }
     } catch (error) {
-      console.error("❌ POPUP: Exception while fetching profile data:", error);
-      return null;
+      console.error("❌ POPUP: Failed to verify auth with server:", error);
     }
   }
+
+
   // Refresh stats from background
   async refreshStats() {
     try {
@@ -253,15 +278,27 @@ class PopupState {
         }
         this.updateStatsUI();
         break;
-              case "STATS_UPDATE":
-          if (message.blockedCount !== undefined) {
-            this.siteStats.totalBlocked = message.blockedCount;
-          }
-          if (message.totalBlocked !== undefined) {
-            this.globalStats.totalBlocked = message.totalBlocked;
-          }
-          this.updateStatsUI();
-          break;
+      case "STATS_UPDATE":
+        if (message.blockedCount !== undefined) {
+          this.siteStats.totalBlocked = message.blockedCount;
+        }
+        if (message.totalBlocked !== undefined) {
+          this.globalStats.totalBlocked = message.totalBlocked;
+        }
+        this.updateStatsUI();
+        break;
+      case "AUTH_STATE_CHANGE":
+        console.log("🔄 POPUP: Received auth state change", {
+          isAuthenticated: message.isAuthenticated,
+          hasUser: !!message.user
+        });
+        this.authState = {
+          isAuthenticated: message.isAuthenticated,
+          user: message.user
+        };
+        this.updateAuthUI();
+        this.updateStatsUI();
+        break;
     }
   }
 
@@ -295,18 +332,20 @@ class PopupState {
   // Handle login button clicks
   async handleLoginClick() {
     console.log("🔑 POPUP: Login button clicked");
-
     try {
       const isAuthenticated = await this.checkAuthState();
-
       if (isAuthenticated) {
         console.log("🔐 POPUP: User already authenticated");
-        // Get profile data if authenticated
-        await this.getProfileData();
-        this.showUserMenu();
+        // UI automatically updated by checkAuthState()
       } else {
-        console.log("🔓 POPUP: User not authenticated - initiating login");
-        // Additional login logic would go here
+        console.log("🔓 POPUP: User not authenticated - opening login page");
+        // Open the login page in a new tab
+        const loginUrl = `https://${this.stagingWebsite}/login`;
+        chrome.tabs.create({ url: loginUrl });
+        
+        // Hide the profile overlay and close the popup
+        this.hideProfileOverlay();
+        setTimeout(() => window.close(), 300); // Give time for the animation
       }
     } catch (error) {
       console.error("❌ POPUP: Error in login flow:", error);
@@ -323,12 +362,6 @@ class PopupState {
         console.log("✅ POPUP: Logout successful");
         this.authState = { isAuthenticated: false, user: null };
         this.updateAuthUI();
-        
-        // Remove any open user menu
-        const existingMenu = document.querySelector('.user-menu');
-        if (existingMenu) {
-          existingMenu.remove();
-        }
       } else {
         console.log("❌ POPUP: Logout failed:", response?.error || "Unknown error");
       }
@@ -411,13 +444,14 @@ class PopupState {
 
   // Update stats UI
   updateStatsUI() {
-    if (!this.elements.blockedCountEl || !this.elements.totalBlockedEl) return;
+    // Update stats in main popup
+    if (this.elements.blockedCountEl && this.elements.totalBlockedEl) {
+      const currentSiteCount = parseInt(this.elements.blockedCountEl.textContent) || 0;
+      const currentTotalCount = parseInt(this.elements.totalBlockedEl.textContent) || 0;
 
-    const currentSiteCount = parseInt(this.elements.blockedCountEl.textContent) || 0;
-    const currentTotalCount = parseInt(this.elements.totalBlockedEl.textContent) || 0;
-
-    this.animateNumber(this.elements.blockedCountEl, currentSiteCount, this.siteStats.totalBlocked);
-    this.animateNumber(this.elements.totalBlockedEl, currentTotalCount, this.globalStats.totalBlocked);
+      this.animateNumber(this.elements.blockedCountEl, currentSiteCount, this.siteStats.totalBlocked);
+      this.animateNumber(this.elements.totalBlockedEl, currentTotalCount, this.globalStats.totalBlocked);
+    }
   }
 
   // Update blocked items UI
@@ -460,29 +494,60 @@ class PopupState {
     }, 50);
   }
 
+  // Show only one profile view at a time
+  showProfileView(viewType) {
+    // Hide all views first
+    if (this.elements.profileLoadingView) {
+      this.elements.profileLoadingView.classList.add("hidden");
+    }
+    if (this.elements.loggedOutView) {
+      this.elements.loggedOutView.classList.add("hidden");
+    }
+    if (this.elements.loggedInView) {
+      this.elements.loggedInView.classList.add("hidden");
+    }
+
+    // Show the requested view
+    switch (viewType) {
+      case 'loading':
+        if (this.elements.profileLoadingView) {
+          this.elements.profileLoadingView.classList.remove("hidden");
+        }
+        break;
+      case 'logged-out':
+        if (this.elements.loggedOutView) {
+          this.elements.loggedOutView.classList.remove("hidden");
+        }
+        break;
+      case 'logged-in':
+        if (this.elements.loggedInView) {
+          this.elements.loggedInView.classList.remove("hidden");
+        }
+        break;
+    }
+  }
+
   // Update auth UI
   updateAuthUI() {
-    if (!this.elements.loginButton) return;
-
-    if (this.authState.isAuthenticated) {
-      this.elements.loginButton.innerHTML = `
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-          <circle cx="12" cy="7" r="4"></circle>
-        </svg>
-        Profile
-      `;
-      this.elements.loginButton.classList.add("authenticated");
-    } else {
-      this.elements.loginButton.innerHTML = `
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-          <polyline points="10,17 15,12 10,7"></polyline>
-          <line x1="15" y1="12" x2="3" y2="12"></line>
-        </svg>
-        Login / Sign Up
-      `;
-      this.elements.loginButton.classList.remove("authenticated");
+    // Update profile page view (only if overlay is visible)
+    if (this.elements.profileOverlay && this.elements.profileOverlay.classList.contains("visible")) {
+      if (this.authState.isAuthenticated) {
+        // Show logged in view
+        this.showProfileView('logged-in');
+        
+        // Update user info
+        if (this.authState.user) {
+          if (this.elements.userName) {
+            this.elements.userName.textContent = this.authState.user.name || this.authState.user.email || "User";
+          }
+          if (this.elements.userEmail) {
+            this.elements.userEmail.textContent = this.authState.user.email || "";
+          }
+        }
+      } else {
+        // Show logged out view
+        this.showProfileView('logged-out');
+      }
     }
   }
 
@@ -493,45 +558,26 @@ class PopupState {
     }
   }
 
-  // Show settings modal
-  showSettingsModal() {
-    if (this.elements.settingsModal) {
-      this.elements.settingsModal.classList.remove("hidden");
+  // Show profile overlay
+  showProfileOverlay() {
+    if (this.elements.profileOverlay) {
+      this.elements.profileOverlay.classList.remove("hidden");
+      this.elements.profileOverlay.classList.add("visible");
+      // Show loading view initially, then check auth state
+      this.showProfileView('loading');
+      this.checkAuthState();
     }
   }
 
-  // Hide settings modal
-  hideSettingsModal() {
-    if (this.elements.settingsModal) {
-      this.elements.settingsModal.classList.add("hidden");
+  // Hide profile overlay
+  hideProfileOverlay() {
+    if (this.elements.profileOverlay) {
+      this.elements.profileOverlay.classList.remove("visible");
+      this.elements.profileOverlay.classList.add("hidden");
     }
   }
 
-  // Show user menu for authenticated users
-  showUserMenu() {
-    const menu = document.createElement("div");
-    menu.className = "user-menu";
-    
-    // Build user info display using templates
-    let userInfoHTML = '';
-    if (this.authState.user) {
-      userInfoHTML = UserMenuTemplates.userProfile(this.authState.user, this.escapeHtml);
-    } else {
-      userInfoHTML = UserMenuTemplates.userInfo();
-    }
-    
-    // Set menu content using template
-    menu.innerHTML = UserMenuTemplates.menuContainer(userInfoHTML);
 
-    document.body.appendChild(menu);
-
-    // Close menu when clicking outside the content
-    menu.addEventListener("click", (e) => {
-      if (e.target === menu) {
-        menu.remove();
-      }
-    });
-  }
 
   // Utility methods
   animateNumber(element, from, to) {
