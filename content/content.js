@@ -19,7 +19,6 @@ class StateManagement {
     this.loadingOverlay = null;
     this.isDisabled = false;
     this.messageListenerSetup = false;
-    
     // Bind methods to preserve 'this' context
     this.handleMutation = this.handleMutation.bind(this);
     this.processMutations = this.processMutations.bind(this);
@@ -34,32 +33,35 @@ class StateManagement {
     this.command = null;
     this.skipExtraction = false;
   }
+disable() {
+  this.gridTracker.clearAllBlurs();
+  this.isDisabled = true;
+  this.stopObserving();
 
-  disable() {
-    this.gridTracker.clearAllBlurs();
-    this.isDisabled = true;
-    this.stopObserving();
-    
-    if (window.navigation) {
-      if (this.navigationSuccessHandler) {
-        window.navigation.removeEventListener('navigatesuccess', this.navigationSuccessHandler);
-        this.navigationSuccessHandler = null;
-      }
-      if (this.navigationErrorHandler) {
-        window.navigation.removeEventListener('navigateerror', this.navigationErrorHandler);
-        this.navigationErrorHandler = null;
-      }
+  /* detach Navigation-API listeners if present */
+  if (window.navigation) {
+    if (this.navigationStartHandler) {
+      window.navigation.removeEventListener('navigate', this.navigationStartHandler);
+      this.navigationStartHandler = null;
     }
-    
-    window.removeEventListener('load', arguments.callee);
-    window.removeEventListener('DOMContentLoaded', arguments.callee);
-    
-    this.clearTimeouts();
-    this.gridTracker.reset();
-    this.tagsToIgnore = [];
-    this.tagsToCollapse = [];
-    this.command = null;
+    if (this.navigationSuccessHandler) {
+      window.navigation.removeEventListener('navigatesuccess', this.navigationSuccessHandler);
+      this.navigationSuccessHandler = null;
+    }
+    if (this.navigationErrorHandler) {
+      window.navigation.removeEventListener('navigateerror', this.navigationErrorHandler);
+      this.navigationErrorHandler = null;
+    }
   }
+  window.removeEventListener('load', arguments.callee);
+  window.removeEventListener('DOMContentLoaded', arguments.callee);
+
+  this.clearTimeouts();
+  this.gridTracker.reset();
+  this.tagsToIgnore = [];
+  this.tagsToCollapse = [];
+  this.command = null;
+}
 
   enable(config = null) {
     this.isDisabled = false;
@@ -83,7 +85,6 @@ class StateManagement {
     
     // Trigger initial extraction
     if (!this.isDisabled) {
-      console.log('[Topaz] INITIAL_EXTRACTION: Triggered from enable(), config:', config);
       handleInitialExtraction(config);
     }
   }
@@ -155,26 +156,34 @@ class StateManagement {
     const gridStructure = [];
 
     const newGrids = currentGrids.slice(gridCountBefore);
-    
-    for (const grid of newGrids) {
-      grid.children.forEach((child) => {
-        this.gridTracker.blurElementById(child.id);
-      });
-
-      gridStructure.push({
-        id: grid.id,
-        gridText: grid.element.innerText,
-        children: grid.children.map((child) => ({
-          id: child.id,
-          text: child.text,
-        })),
-      });
+    if (newGrids.length > 0) {
+      console.log(`🔍 [Topaz Blur] MUTATIONS - ${newGrids.length} new grids detected`);
     }
+    
+          for (const grid of newGrids) {
+        console.log(`🔍 [Topaz Blur] NEW GRID: Blurring ${grid.children.length} children from grid ${grid.id}`);
+        
+        grid.children.forEach((child) => {
+          this.gridTracker.blurElementById(child.id);
+        });
+
+        gridStructure.push({
+          id: grid.id,
+          gridText: grid.element.innerText,
+          children: grid.children.map((child) => ({
+            id: child.id,
+            text: child.text,
+          })),
+        });
+      }
 
     let newChildrenCount = 0;
+    
     for (const previousGrid of previousGrids) {
       const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
-      if (!currentGrid) continue;
+      if (!currentGrid) {
+        continue;
+      }
 
       this.gridTracker.updateGridChildren(currentGrid);
 
@@ -182,22 +191,24 @@ class StateManagement {
         (child) => !previousGrid.childrenIds.has(child.id),
       );
 
-      if (newChildren.length > 0) {
-        newChildrenCount += newChildren.length;
-        
-        newChildren.forEach((child) => {
-          this.gridTracker.blurElementById(child.id);
-        });
+              if (newChildren.length > 0) {
+          newChildrenCount += newChildren.length;
+          
+          console.log(`🔍 [Topaz Blur] NEW CHILDREN: Blurring ${newChildren.length} new children in grid ${currentGrid.id}`);
+          
+          newChildren.forEach((child) => {
+            this.gridTracker.blurElementById(child.id);
+          });
 
-        gridStructure.push({
-          id: currentGrid.id,
-          gridText: currentGrid.element.innerText,
-          children: newChildren.map((child) => ({
-            id: child.id,
-            text: child.text,
-          })),
-        });
-      }
+          gridStructure.push({
+            id: currentGrid.id,
+            gridText: currentGrid.element.innerText,
+            children: newChildren.map((child) => ({
+              id: child.id,
+              text: child.text,
+            })),
+          });
+        }
     }
 
     if (gridStructure.length > 0) {
@@ -208,6 +219,10 @@ class StateManagement {
       };
 
       this.sendGridStructureForAnalysis(analysisData);
+    }
+    
+    if (newChildrenCount > 0) {
+      console.log(`🔍 [Topaz Blur] MUTATIONS - ${newChildrenCount} new children blurred`);
     }
   }
 
@@ -296,9 +311,11 @@ class StateManagement {
             message.gridInstructions &&
             Array.isArray(message.gridInstructions)
           ) {
+            console.log(`🔍 [Topaz Blur] SERVER INSTRUCTIONS - Clearing blurs and hiding elements`);
             this.gridTracker.clearAllBlurs();
             
             const markedCount = this.gridTracker.hideGridChildrenByIds(message.gridInstructions);
+            console.log(`🔍 [Topaz Blur] SERVER INSTRUCTIONS - Hidden ${markedCount} elements`);
             
             if (markedCount > 0) {
               sendMessageToBackground({
@@ -319,13 +336,11 @@ class StateManagement {
           this.stopObserving();
           sendResponse(this.createResponse(true, 'Observer stopped'));
           break;
-
         case "UNHIDE_ELEMENT":
           if (this.isDisabled) {
             sendResponse(this.createResponse(false, 'Extension is disabled'));
             break;
           }
-          
           if (message.elementId) {
             const success = this.gridTracker.unhideElementById(message.elementId);
             const responseMessage = success ? "Element unhidden" : "Element not found";
@@ -334,7 +349,6 @@ class StateManagement {
             sendResponse(this.createResponse(false, "Missing element ID"));
           }
           break;
-
         case "GET_HIDDEN_ELEMENTS":
           const hiddenElements = this.gridTracker.getHiddenElements();
 
@@ -365,39 +379,61 @@ class StateManagement {
       return true;
     });
   }
-
   setupSPANavigationListener() {
-    if (window.navigation) {
-      // Remove existing listeners first to avoid duplicates
-      if (this.navigationSuccessHandler) {
-        window.navigation.removeEventListener('navigatesuccess', this.navigationSuccessHandler);
-      }
-      if (this.navigationErrorHandler) {
-        window.navigation.removeEventListener('navigateerror', this.navigationErrorHandler);
-      }
-      
-      // Create new handlers
-      this.navigationSuccessHandler = (event) => {
-        setTimeout(() => {
-          if (!this.isDisabled) {
-            console.log('[Topaz] INITIAL_EXTRACTION: Triggered from SPA navigation');
-            handleInitialExtraction(null);
-          }
-        }, 0);
-      };
-      
-      this.navigationErrorHandler = (event) => {
-        // Silent error handling
-      };
-      
-      // Add the listeners
-      this.stopObserving();
-      window.navigation.addEventListener('navigatesuccess', this.navigationSuccessHandler);
-      window.navigation.addEventListener('navigateerror', this.navigationErrorHandler);
+    if (!('navigation' in window)) return;          // Navigation API not supported
+  
+    /* ── remove any old handlers ───────────────────────────────────────── */
+    if (this.navigationStartHandler) {
+      window.navigation.removeEventListener('navigate', this.navigationStartHandler);
     }
-  }
+    if (this.navigationSuccessHandler) {
+      window.navigation.removeEventListener('navigatesuccess', this.navigationSuccessHandler);
+    }
+    if (this.navigationErrorHandler) {
+      window.navigation.removeEventListener('navigateerror', this.navigationErrorHandler);
+    }
+  
+    /* ── (1) fires as soon as the SPA nav begins ───────────────────────── */
+    this.navigationStartHandler = () => {
+      console.log(`🔍 [Topaz Blur] SPA NAVIGATION START - Clearing all blurs`);
+      this.stopObserving();              // pause MutationObserver
+      this.clearTimeouts();              // cancel pending blurs/unblurs
+      this.gridTracker.clearAllBlurs();  // un-blur outgoing page
+    };
+  
+    /* ── (2) fires after the new route is committed ────────────────────── */
+        this.navigationSuccessHandler = () => {
+      console.log(`🔍 [Topaz Blur] SPA NAVIGATION SUCCESS - Starting new page extraction`);
+      this.clearTimeouts();
+      const runExtraction = () => {
+        if (this.isDisabled) {
+          return;
+        }
+        //handleInitialExtraction(null);   // scan + blur new page
+        this.startObserving();           // resume live watching
+      };
 
-  // Public getters for accessing state
+      if (document.readyState === 'complete') {
+        setTimeout(runExtraction, 0);
+      } else {
+        const onLoad = () => {
+          window.removeEventListener('load', onLoad);
+          setTimeout(runExtraction, 0);
+        };
+        window.addEventListener('load', onLoad, { once: true });
+      }
+    };
+  
+    /* optional error handler */
+    this.navigationErrorHandler = () => { /* silent */ };
+  
+    /* ── register handlers ─────────────────────────────────────────────── */
+    window.navigation.addEventListener('navigate',        this.navigationStartHandler);
+    window.navigation.addEventListener('navigatesuccess', this.navigationSuccessHandler);
+    window.navigation.addEventListener('navigateerror',   this.navigationErrorHandler);
+  }
+  
+
   getTagsToIgnore() {
     return this.tagsToIgnore;
   }
@@ -432,44 +468,32 @@ function getSearchQuery() {
 }
 
 async function handleInitialExtraction(config = null) {
-  console.log('[Topaz] INITIAL_EXTRACTION: Called with config:', config, 'disabled:', stateManagement.isExtensionDisabled(), 'skipExtraction:', stateManagement.skipExtraction, 'readyState:', document.readyState);
+  console.log(`🔍 [Topaz Blur] INITIAL EXTRACTION - Starting`);
   
-  if (stateManagement.isExtensionDisabled()) {
-    console.log('[Topaz] INITIAL_EXTRACTION: Skipped - extension disabled');
+  if (stateManagement.isExtensionDisabled() || stateManagement.skipExtraction) {
+    console.log(`🔍 [Topaz Blur] INITIAL EXTRACTION - Skipped (disabled or config)`);
     return;
   }
-  
-  if (stateManagement.skipExtraction) {
-    console.log('[Topaz] INITIAL_EXTRACTION: Skipped - extraction disabled by config');
+
+  if (document.readyState !== 'complete') {
+    console.log(`🔍 [Topaz Blur] INITIAL EXTRACTION - Waiting for page load`);
+    window.addEventListener('load', () => handleInitialExtraction(config), { once: true });
     return;
   }
-  
-  if (document.readyState !== "complete") {
-    console.log('[Topaz] INITIAL_EXTRACTION: Document not ready, waiting for load event');
-    window.addEventListener("load", () => {
-      console.log('[Topaz] INITIAL_EXTRACTION: Triggered from load event');
-      handleInitialExtraction(config);
-    }, { once: true });
-    return;
-  }
-  
-  console.log('[Topaz] INITIAL_EXTRACTION: Starting grid extraction');
+
+  /* scan page */
   gridTracker.findAllGridContainers();
   
-  const allGrids = gridTracker.getAllGrids();
-  console.log('[Topaz] INITIAL_EXTRACTION: Found', allGrids.length, 'grids');
+  console.log(`🔍 [Topaz Blur] INITIAL BLUR ALL - ${gridTracker.getAllGrids().length} grids found`);
+  const blurredCount  = gridTracker.blurAllGridElements();
+  console.log(`🔍 [Topaz Blur] INITIAL BLUR ALL - ${blurredCount} elements blurred`);
   
-  if (stateManagement.isExtensionDisabled()) {
-    console.log('[Topaz] INITIAL_EXTRACTION: Extension disabled during extraction - aborting');
-    return;
-  }
-  
-  const blurredCount = gridTracker.blurAllGridElements();
   const gridStructure = gridTracker.getGridJSON();
-  
-  console.log('[Topaz] INITIAL_EXTRACTION: Complete - blurred:', blurredCount, 'totalGrids:', gridStructure.totalGrids);
-  
+
   stateManagement.sendGridStructureForAnalysis(gridStructure);
+
+  /* ensure live mutations are watched after the scan */
+  stateManagement.startObserving();
 }
 
 function sendMessageToBackground(message) {

@@ -338,10 +338,16 @@ class PopupState {
         console.log("🔐 POPUP: User already authenticated");
         // UI automatically updated by checkAuthState()
       } else {
-        console.log("🔓 POPUP: User not authenticated - opening login page");
-        // Open the login page in a new tab
-        const loginUrl = `https://${this.stagingWebsite}/login`;
-        chrome.tabs.create({ url: loginUrl });
+        console.log("🔓 POPUP: User not authenticated - sending login message to background");
+        
+        // Send login message to background script
+        const response = await this.sendMessageToBackground({ type: "LOGIN" });
+        
+        if (response?.success) {
+          console.log("✅ POPUP: Login initiated successfully");
+        } else {
+          console.log("❌ POPUP: Login initiation failed:", response?.error || "Unknown error");
+        }
         
         // Hide the profile overlay and close the popup
         this.hideProfileOverlay();
