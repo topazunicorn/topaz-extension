@@ -10,6 +10,7 @@ const Auth = {
   state: {
     isAuthenticated: false,
     accessToken: null,
+    profileData: null,
   },
 
   // Initialize auth system
@@ -32,6 +33,7 @@ const Auth = {
       this.state = {
         isAuthenticated: result[this.STORAGE_KEYS.AUTH_STATE] || false,
         accessToken: result[this.STORAGE_KEYS.ACCESS_TOKEN] || null,
+        profileData: result[this.STORAGE_KEYS.PROFILE_DATA] || null,
       };
 
       console.log("📦 AUTH: Loaded from storage:", {
@@ -62,6 +64,7 @@ const Auth = {
     chrome.runtime.sendMessage({
       type: "AUTH_STATE_CHANGE",
       isAuthenticated: this.state.isAuthenticated,
+      accessToken: this.state.accessToken,
     });
   },
 
@@ -125,7 +128,6 @@ const Auth = {
       }
 
       const data = await response.json();
-      console.log("🔐 AUTH: Status check response:", data);
       if (data.isAuthenticated) {
         if (!this.state.isAuthenticated) {
           await this.setAuthData({
@@ -189,8 +191,37 @@ const Auth = {
   getAuthState() {
     return {
       isAuthenticated: this.state.isAuthenticated,
-      hasToken: !!this.state.accessToken,
     };
+  },
+
+  async logout() {
+    await this.clearAuthState();
+    return { success: true };
+  },
+
+  async getProfileData() {
+    // Return cached profile data if it exists
+    if (this.state.profileData) {
+      return this.state.profileData;
+    }
+
+    // If not cached, fetch from server
+    try {
+      const response = await this.makeAuthenticatedRequest('/api/user-info');
+      
+      if (response.ok) {
+        const data = await response.json();
+        // Cache the profile data
+        this.state.profileData = data.user;
+        return this.state.profileData;
+      } else {
+        console.error('Failed to fetch profile data:', response.status, response.statusText);
+        return null;
+      }
+    } catch (error) {
+      console.error('Error fetching profile data:', error);
+      return null;
+    }
   },
 };
 

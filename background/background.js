@@ -1,103 +1,164 @@
 import Auth from "./auth.js";
 import API from "./api.js";
 
-let extensionEnabled = true; // Default to enabled
-const stagingWebsite = "preview.topazblock.com";
-const ALLOWED_WEBSITES = ["youtube.com"];
-let accessToken = null;
-let isAuthenticated = false;
+/**************************************
+ * EXTENSION STATE MANAGEMENT
+ * Centralized state management class
+ **************************************/
 
-// Site configuration
-let siteConfigs = [];
-const tabUrls = new Map();
-const tabCooldownMap = new Map(); // Track cooldown after same_site_navigation
-
-// Load extension state from Chrome storage
-async function loadExtensionState() {
-  try {
-    const result = await chrome.storage.local.get(['extensionEnabled']);
-    extensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-  } catch (error) {
-    extensionEnabled = true; // Default to enabled on error
-  }
-}
-
-// Save extension state to Chrome storage
-async function saveExtensionState() {
-  try {
-    await chrome.storage.local.set({ extensionEnabled });
-  } catch (error) {
-    // Silent fail
-  }
-}
-
-// Load site configurations from config.json
-async function loadSiteConfigs() {
-  try {
-    const response = await fetch(chrome.runtime.getURL("config.json"));
-    const rawConfigs = await response.json();
-    // Convert object to array format for easier searching
-    siteConfigs = Object.keys(rawConfigs).map((key) => ({
-      ...rawConfigs[key],
-      configKey: key,
-    }));
-  } catch (error) {
-    // Silent fail
-  }
-}
-
-// Find appropriate config for a given URL
-function getConfigForUrl(url) {
-  if (!url) return null;
-
-  try {
-    const urlObj = new URL(url);
+class ExtensionState {
+  constructor() {
+    // Extension state
+    this.extensionEnabled = true; // Default to enabled
+    this.accessToken = null;
+    this.isAuthenticated = false;
     
-    // Find matching config using regex patterns
-    const config = siteConfigs.find((siteConfig) => {
-      if (!siteConfig.urlPattern) {
-        return false;
-      }
+    // Site configuration
+    this.siteConfigs = [];
+    this.tabUrls = new Map();
+    this.tabCooldownMap = new Map(); // Track cooldown after same_site_navigation
+    // Constants
+    this.stagingWebsite = "preview.topazblock.com";
+    this.ALLOWED_WEBSITES = ["youtube.com"];
+  }
 
-      try {
-        const regex = new RegExp(siteConfig.urlPattern);
-        return regex.test(url);
-      } catch (regexError) {
-        return false;
-      }
-    });
+  // Load extension state from Chrome storage
+  async loadExtensionState() {
+    try {
+      const result = await chrome.storage.local.get(['extensionEnabled', 'accessToken', 'isAuthenticated']);
+      this.extensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
+      this.accessToken = result.accessToken || null;
+      this.isAuthenticated = result.isAuthenticated || false;
+    } catch (error) {
+      this.extensionEnabled = true; // Default to enabled on error
+      this.accessToken = null;
+      this.isAuthenticated = false;
+    }
+  }
 
-    return config;
-  } catch (error) {
-    return null;
+  async saveExtensionState() {
+    try {
+      await chrome.storage.local.set({ 
+        extensionEnabled: this.extensionEnabled,
+        accessToken: this.accessToken,
+        isAuthenticated: this.isAuthenticated
+      });
+    } catch (error) {
+      // Silent fail
+    }
+  }
+
+  // Load site configurations from config.json
+  async loadSiteConfigs() {
+    try {
+      const response = await fetch(chrome.runtime.getURL("config.json"));
+      const rawConfigs = await response.json();
+      // Convert object to array format for easier searching
+      this.siteConfigs = Object.keys(rawConfigs).map((key) => ({
+        ...rawConfigs[key],
+        configKey: key,
+      }));
+    } catch (error) {
+      // Silent fail
+    }
+  }
+
+  // Find appropriate config for a given URL
+  getConfigForUrl(url) {
+    if (!url) return null;
+
+    try {
+      const urlObj = new URL(url);
+      
+      // Find matching config using regex patterns
+      const config = this.siteConfigs.find((siteConfig) => {
+        if (!siteConfig.urlPattern) {
+          return false;
+        }
+
+        try {
+          const regex = new RegExp(siteConfig.urlPattern);
+          return regex.test(url);
+        } catch (regexError) {
+          return false;
+        }
+      });
+
+      return config;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // Check if URL is from an allowed website
+  isAllowedWebsite(url) {
+    if (!url) return false;
+
+    try {
+      const hostname = new URL(url).hostname.toLowerCase();
+      // Remove 'www.' prefix if present
+      const cleanHostname = hostname.replace(/^www\./, "");
+      return this.ALLOWED_WEBSITES.some((allowedSite) => {
+        // Check if hostname matches exactly or is a subdomain
+        return (
+          cleanHostname === allowedSite ||
+          cleanHostname.endsWith("." + allowedSite)
+        );
+      });
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // Update blocked content stats
+  async updateStats(blockedCount, currentUrl) {
+    if (!currentUrl || blockedCount <= 0) return;
+
+    try {
+      const url = new URL(currentUrl);
+      const hostname = url.hostname.replace(/^www\./, "");
+
+      // Update site-specific stats
+      const siteStorageKey = `topaz_stats_${hostname}`;
+      const siteResult = await chrome.storage.local.get([siteStorageKey]);
+      const siteStats = siteResult[siteStorageKey] || {
+        blockedToday: 0,
+        hostname: hostname,
+      };
+
+      siteStats.blockedToday += blockedCount;
+      siteStats.lastActivity = new Date().toISOString();
+
+      // Update global stats
+      const globalResult = await chrome.storage.local.get(["topazGlobalStats"]);
+      const globalStats = globalResult.topazGlobalStats || {
+        totalBlocked: 0,
+        sitesFiltered: 0,
+      };
+
+      globalStats.totalBlocked += blockedCount;
+      globalStats.lastActivity = new Date().toISOString();
+
+      // Save both stats
+      await chrome.storage.local.set({
+        [siteStorageKey]: siteStats,
+        topazGlobalStats: globalStats,
+      });
+    } catch (error) {
+      // Silent fail
+    }
+  }
+
+  // Initialize extension state
+  async initialize() {
+    await this.loadSiteConfigs();
+    await this.loadExtensionState();
+    Auth.init();
   }
 }
 
-// Check if URL is from an allowed website
-function isAllowedWebsite(url) {
-  if (!url) return false;
-
-  try {
-    const hostname = new URL(url).hostname.toLowerCase();
-    // Remove 'www.' prefix if present
-    const cleanHostname = hostname.replace(/^www\./, "");
-    return ALLOWED_WEBSITES.some((allowedSite) => {
-      // Check if hostname matches exactly or is a subdomain
-      return (
-        cleanHostname === allowedSite ||
-        cleanHostname.endsWith("." + allowedSite)
-      );
-    });
-  } catch (error) {
-    return false;
-  }
-}
-
-// Initialize extension
-loadSiteConfigs();
-loadExtensionState();
-Auth.init();
-
+// Create global state instance
+const extensionState = new ExtensionState();
 
 /**************************************
  * TAB MANAGEMENT & CONTENT EXTRACTION
@@ -113,7 +174,7 @@ function enableTab(
   attempt = 1,
 ) {
   // Get config for the tab's URL
-  const config = url ? getConfigForUrl(url) : null;
+  const config = url ? extensionState.getConfigForUrl(url) : null;
   
   console.log(`🔄 ENABLE ATTEMPT ${attempt}/${maxRetries}:`, {
     tabId: tabId,
@@ -176,7 +237,7 @@ function sendMessageToAllTabs(message) {
 function enableAllAllowedTabs() {
   chrome.tabs.query({}, (tabs) => {
     const allowedTabs = tabs.filter(
-      (tab) => tab.url && isAllowedWebsite(tab.url),
+      (tab) => tab.url && extensionState.isAllowedWebsite(tab.url),
     );
 
     allowedTabs.forEach((tab) => {
@@ -289,7 +350,7 @@ function handleAnalyzeGridStructure(message, sender, sendResponse) {
 
 function handleContentBlocked(message, sender, sendResponse) {
   if (message.blockedCount && message.currentUrl) {
-    updateStats(message.blockedCount, message.currentUrl);
+    extensionState.updateStats(message.blockedCount, message.currentUrl);
     sendResponse({
       success: true,
       message: "Stats updated",
@@ -349,22 +410,18 @@ function handleExtensionToggled(message, sender, sendResponse) {
     enabled: isEnabled,
     action: isEnabled ? "enabling" : "disabling"
   });
-
   // Update the global state
-  extensionEnabled = isEnabled;
-  
+  extensionState.extensionEnabled = isEnabled;
   // Save the state to Chrome storage
-  saveExtensionState();
+  extensionState.saveExtensionState();
 
   if (isEnabled) {
     // Enable all allowed tabs with their specific configs
     chrome.tabs.query({}, (tabs) => {
       const allowedTabs = tabs.filter(
-        (tab) => tab.url && isAllowedWebsite(tab.url),
+        (tab) => tab.url && extensionState.isAllowedWebsite(tab.url),
       );
-      
       console.log(`🔄 ENABLING ${allowedTabs.length} ALLOWED TABS WITH CONFIGS`);
-      
       allowedTabs.forEach((tab) => {
         enableTab(tab.id, tab.url);
       });
@@ -389,10 +446,7 @@ function handleExtensionToggled(message, sender, sendResponse) {
 }
 
 function handleGetAuthState(message, sender, sendResponse) {
-  Auth.checkAuthStatus()
-    .then((authState) => sendResponse({ success: true, authState }))
-    .catch((error) => sendResponse({ success: false, error: error.message }));
-  return true; // Keep channel open for async response
+  sendResponse({ success: true, authState: Auth.getAuthState() });
 }
 
 function handleLogin(message, sender, sendResponse) {
@@ -414,8 +468,9 @@ function handleAuthStateChange(message, sender, sendResponse) {
     isAuthenticated: message.isAuthenticated,
     accessToken: message.accessToken,
   });
-  accessToken = message.accessToken;
-  isAuthenticated = message.isAuthenticated;
+  extensionState.accessToken = message.accessToken;
+  extensionState.isAuthenticated = message.isAuthenticated;
+  extensionState.saveExtensionState();
   sendResponse({ success: true, authState: Auth.getAuthState() });
 }
 
@@ -425,46 +480,6 @@ function handleMakeAuthenticatedRequest(message, sender, sendResponse) {
     .then((data) => sendResponse({ success: true, data }))
     .catch((error) => sendResponse({ success: false, error: error.message }));
   return true; // Keep channel open for async response
-}
-
-// Search results are now handled by the standard analyzeGridStructure function
-
-async function updateStats(blockedCount, currentUrl) {
-  if (!currentUrl || blockedCount <= 0) return;
-
-  try {
-    const url = new URL(currentUrl);
-    const hostname = url.hostname.replace(/^www\./, "");
-
-    // Update site-specific stats
-    const siteStorageKey = `topaz_stats_${hostname}`;
-    const siteResult = await chrome.storage.local.get([siteStorageKey]);
-    const siteStats = siteResult[siteStorageKey] || {
-      blockedToday: 0,
-      hostname: hostname,
-    };
-
-    siteStats.blockedToday += blockedCount;
-    siteStats.lastActivity = new Date().toISOString();
-
-    // Update global stats
-    const globalResult = await chrome.storage.local.get(["topazGlobalStats"]);
-    const globalStats = globalResult.topazGlobalStats || {
-      totalBlocked: 0,
-      sitesFiltered: 0,
-    };
-
-    globalStats.totalBlocked += blockedCount;
-    globalStats.lastActivity = new Date().toISOString();
-
-    // Save both stats
-    await chrome.storage.local.set({
-      [siteStorageKey]: siteStats,
-      topazGlobalStats: globalStats,
-    });
-  } catch (error) {
-    // Silent fail
-  }
 }
 
 /**************************************
@@ -481,7 +496,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 
   // Check if we're in cooldown period after same_site_navigation
   const now = Date.now();
-  const cooldownEnd = tabCooldownMap.get(tabId) || 0;
+  const cooldownEnd = extensionState.tabCooldownMap.get(tabId) || 0;
   
   if (now < cooldownEnd) {
     return;
@@ -490,22 +505,22 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (!tab.url || !tab.url.startsWith("http")) {
     return;
   }
-  if (!isAllowedWebsite(tab.url)) {
+  if (!extensionState.isAllowedWebsite(tab.url)) {
     return;
   }
   
   // Don't enable tabs if extension is disabled
-  if (!extensionEnabled) {
+  if (!extensionState.extensionEnabled) {
     console.log("[Topaz] ENABLE/DISABLE: Skipping tab enable - extension is disabled");
     return;
   }
 
-  const previousUrl = tabUrls.get(tabId);
+  const previousUrl = extensionState.tabUrls.get(tabId);
   const urlHasChanged = previousUrl !== tab.url;
 
   // Always send config update when URL changes, regardless of navigation type
   if (urlHasChanged) {
-    const config = getConfigForUrl(tab.url);
+    const config = extensionState.getConfigForUrl(tab.url);
     
     chrome.tabs.sendMessage(tabId, {
       type: "GET_CONFIG",
@@ -534,7 +549,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     } else {
       navigationType = "page_refresh";
     }
-    tabUrls.set(tabId, tab.url);
+    extensionState.tabUrls.set(tabId, tab.url);
 
     if (
       navigationType === "new_tab" ||
@@ -550,7 +565,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       enableTab(tabId, tab.url);
     } else {
       // Set 3-second cooldown after same_site_navigation
-      tabCooldownMap.set(tabId, now + 3000);
+      extensionState.tabCooldownMap.set(tabId, now + 3000);
     }
   }
 });
@@ -586,3 +601,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   return true;
 });
+
+// Initialize extension
+extensionState.initialize();
