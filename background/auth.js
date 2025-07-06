@@ -288,8 +288,6 @@ const Auth = {
     }
   },
 
-
-
   async logout() {
     console.log("🔓 AUTH: Logout initiated:", {
       wasAuthenticated: this.state.isAuthenticated,
@@ -297,25 +295,14 @@ const Auth = {
     });
     
     try {
-      console.log("🔓 AUTH: Calling server logout endpoint...");
-      const response = await fetch(`https://${this.stagingWebsite}/api/logout`, {
-        method: 'POST',
-        credentials: 'include', 
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
+      // Open logout page in new tab
+      console.log("🔓 AUTH: Opening logout page in new tab...");
+      const logoutUrl = `https://${this.stagingWebsite}/logout`;
+      chrome.tabs.create({ url: logoutUrl });
       
-      if (!response.ok) {
-        console.log("⚠️ AUTH: Server logout failed but continuing with local cleanup:", {
-          status: response.status,
-          statusText: response.statusText
-        });
-      } else {
-        console.log("✅ AUTH: Server logout successful");
-      }
+      console.log("✅ AUTH: Logout tab opened successfully");
     } catch (error) {
-      console.log("⚠️ AUTH: Server logout error but continuing with local cleanup:", error.message);
+      console.log("⚠️ AUTH: Failed to open logout tab:", error.message);
     }
     
     await this.clearAuthState();

@@ -43,7 +43,7 @@
     --topaz-z-index-above: 2;
 
     /* Transitions */
-    --topaz-transition-duration: 0.3s;
+    --topaz-transition-duration: 0.5s;
     --topaz-transition-easing: ease;
 
     /* Spacing */
@@ -161,13 +161,35 @@
     }
 }
 
-/* Deletion Animation (for future use) */
+/* Deletion Animation */
 .topaz-deleting {
     transition:
         opacity var(--topaz-transition-duration) ease-out,
         transform var(--topaz-transition-duration) ease-out;
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.8);
+    pointer-events: none;
+}
+
+/* Pop-out deletion animation with bounce effect */
+.topaz-pop-delete {
+    animation: topaz-pop-delete var(--topaz-transition-duration) ease-out forwards;
+    pointer-events: none;
+}
+
+@keyframes topaz-pop-delete {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    30% {
+        opacity: 0.8;
+        transform: scale(1.05);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.7);
+    }
 }
 
 /* Blur Overlay - Legacy method (keeping for compatibility) */
@@ -190,9 +212,10 @@
 .topaz-element-blurred {
     filter: blur(var(--topaz-element-blur)) !important;
     opacity: var(--topaz-blur-opacity) !important;
-    /* transition:
+    transition:
         filter var(--topaz-transition-duration) var(--topaz-transition-easing),
-        opacity var(--topaz-transition-duration) var(--topaz-transition-easing) !important; */
+        opacity var(--topaz-transition-duration) var(--topaz-transition-easing),
+        box-shadow var(--topaz-transition-duration) var(--topaz-transition-easing) !important;
     box-shadow: var(--topaz-blur-shadow) !important;
     position: relative !important;
     z-index: var(--topaz-z-index-normal) !important;
@@ -208,6 +231,7 @@
     background: rgba(var(--topaz-black), var(--topaz-blur-bg-opacity));
     z-index: var(--topaz-z-index-above);
     pointer-events: none;
+    transition: background var(--topaz-transition-duration) var(--topaz-transition-easing);
 }
 
 /* Grid Highlighting */
