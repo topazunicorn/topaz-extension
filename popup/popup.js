@@ -55,7 +55,7 @@ class PopupState {
       blockedCountEl: document.getElementById("blockedCount"),
       totalBlockedEl: document.getElementById("totalBlocked"),
       blockedItemsList: document.getElementById("blockedItemsList"),
-            settingsIcon: document.getElementById("settingsIcon"),
+      settingsIcon: document.getElementById("settingsIcon"),
       profileOverlay: document.getElementById("profileOverlay"),
       backButton: document.getElementById("backButton"),
       refreshButton: document.getElementById("refreshBlockedItems"),
@@ -101,10 +101,8 @@ class PopupState {
       this.updateToggleUI();
       this.updateStatsUI();
       this.updateBlockedItemsUI();
-      
-      console.log("🔧 POPUP: All state initialized successfully");
     } catch (error) {
-      console.error("❌ POPUP: Error initializing state:", error);
+      // ... existing code ...
     }
   }
 
@@ -125,7 +123,6 @@ class PopupState {
 
     // Refresh button
     this.elements.refreshButton?.addEventListener("click", () => {
-      console.log("🔄 POPUP: Refresh button clicked");
       this.loadBlockedItemsFromContentScript();
     });
 
@@ -140,9 +137,7 @@ class PopupState {
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       this.isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-      console.log("🔧 POPUP: Extension state loaded:", { enabled: this.isExtensionEnabled });
     } catch (error) {
-      console.log("❌ POPUP: Error loading extension state:", error.message);
       this.isExtensionEnabled = true;
     }
   }
@@ -159,7 +154,7 @@ class PopupState {
         this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
       }
     } catch (error) {
-      console.log("❌ POPUP: Error loading stats:", error);
+      // ... existing code ...
     }
   }
 
@@ -179,7 +174,7 @@ class PopupState {
         }
       }
     } catch (error) {
-      console.log("❌ POPUP: Error getting current site stats:", error);
+      // ... existing code ...
     }
   }
 
@@ -194,19 +189,10 @@ class PopupState {
         this.authState = response.authState;
         
         if (this.authState.isAuthenticated) {
-          console.log("📦 POPUP: User is authenticated", {
-            hasUser: !!this.authState.user
-          });
-          // Update UI immediately with user data
           this.updateAuthUI();
-          
-          // Also trigger a server check to ensure auth is still valid
           this.verifyAuthWithServer();
-          
           return true;
         } else {
-          console.log("📦 POPUP: User is not authenticated");
-          // Update UI for unauthenticated state
           this.updateAuthUI();
           return false;
         }
@@ -214,7 +200,6 @@ class PopupState {
       
       return false;
     } catch (error) {
-      console.error("❌ POPUP: Failed to check auth state:", error);
       return false;
     }
   }
@@ -222,30 +207,25 @@ class PopupState {
   // Verify authentication with server (runs in background)
   async verifyAuthWithServer() {
     try {
-      // Re-check auth state which will also verify with server
       const response = await this.sendMessageToBackground({
         type: "GET_AUTH_STATE",
       });
 
       if (response?.success) {
-        console.log("✅ POPUP: Auth verification complete");
-        // Update auth state if it changed
         if (response.authState) {
           const stateChanged = this.authState.isAuthenticated !== response.authState.isAuthenticated ||
                              JSON.stringify(this.authState.user) !== JSON.stringify(response.authState.user);
           
           if (stateChanged) {
-            console.log("🔄 POPUP: Auth state changed after server verification");
             this.authState = response.authState;
             this.updateAuthUI();
           }
         }
       }
     } catch (error) {
-      console.error("❌ POPUP: Failed to verify auth with server:", error);
+      // ... existing code ...
     }
   }
-
 
   // Refresh stats from background
   async refreshStats() {
@@ -259,7 +239,7 @@ class PopupState {
 
       this.updateStatsUI();
     } catch (error) {
-      console.log("❌ POPUP: Error refreshing stats:", error);
+      // ... existing code ...
     }
   }
 
@@ -288,10 +268,6 @@ class PopupState {
         this.updateStatsUI();
         break;
       case "AUTH_STATE_CHANGE":
-        console.log("🔄 POPUP: Received auth state change", {
-          isAuthenticated: message.isAuthenticated,
-          hasUser: !!message.user
-        });
         this.authState = {
           isAuthenticated: message.isAuthenticated,
           user: message.user
@@ -306,11 +282,6 @@ class PopupState {
   async handleToggleClick(event) {
     const newState = !this.isExtensionEnabled;
 
-    console.log("🖱️ POPUP: Toggle button clicked - sending to background", {
-      currentState: this.isExtensionEnabled ? "enabled" : "disabled",
-      newState: newState ? "enabled" : "disabled",
-    });
-
     try {
       const response = await this.sendMessageToBackground({
         type: "EXTENSION_TOGGLED",
@@ -318,67 +289,46 @@ class PopupState {
       });
 
       if (response?.success) {
-        console.log("✅ POPUP: Extension toggle successful:", response.message);
         this.isExtensionEnabled = newState;
         this.updateToggleUI();
-      } else {
-        console.log("❌ POPUP: Extension toggle failed:", response?.message || "No response");
       }
     } catch (error) {
-      console.error("❌ POPUP: Error toggling extension:", error);
+      // ... existing code ...
     }
   }
 
   // Handle login button clicks
   async handleLoginClick() {
-    console.log("🔑 POPUP: Login button clicked");
     try {
       const isAuthenticated = await this.checkAuthState();
       if (isAuthenticated) {
-        console.log("🔐 POPUP: User already authenticated");
-        // UI automatically updated by checkAuthState()
+        // ... existing code ...
       } else {
-        console.log("🔓 POPUP: User not authenticated - sending login message to background");
-        
-        // Send login message to background script
         const response = await this.sendMessageToBackground({ type: "LOGIN" });
         
-        if (response?.success) {
-          console.log("✅ POPUP: Login initiated successfully");
-        } else {
-          console.log("❌ POPUP: Login initiation failed:", response?.error || "Unknown error");
-        }
-        
-        // Hide the profile overlay and close the popup
         this.hideProfileOverlay();
-        setTimeout(() => window.close(), 300); // Give time for the animation
+        setTimeout(() => window.close(), 300);
       }
     } catch (error) {
-      console.error("❌ POPUP: Error in login flow:", error);
+      // ... existing code ...
     }
   }
   
   // Handle logout button clicks
   async handleLogout() {
-    console.log("🔓 POPUP: Logout button clicked");
-
     try {
       const response = await this.sendMessageToBackground({ type: "LOGOUT" });
       if (response?.success) {
-        console.log("✅ POPUP: Logout successful");
         this.authState = { isAuthenticated: false, user: null };
         this.updateAuthUI();
-      } else {
-        console.log("❌ POPUP: Logout failed:", response?.error || "Unknown error");
       }
     } catch (error) {
-      console.error("❌ POPUP: Logout error:", error);
+      // ... existing code ...
     }
   }
+
   // Load blocked items from content script with retry logic
   async loadBlockedItemsFromContentScript(retryCount = 0) {
-    console.log(`🔄 POPUP: Pulling hidden elements from content script (attempt ${retryCount + 1})`);
-
     if (retryCount === 0 && this.blockedItems.length === 0) {
       this.showBlockedItemsLoading();
     }
@@ -386,7 +336,6 @@ class PopupState {
     try {
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tabs[0]?.url?.startsWith("http")) {
-        console.log("❌ POPUP: Tab URL not supported for content scripts");
         this.blockedItems = [];
         this.updateBlockedItemsUI();
         return;
@@ -397,8 +346,6 @@ class PopupState {
         { type: "GET_HIDDEN_ELEMENTS" },
         (response) => {
           if (chrome.runtime.lastError) {
-            console.log("❌ POPUP: Error getting hidden elements:", chrome.runtime.lastError.message);
-            
             if (retryCount < this.retryConfig.maxRetries && 
                 chrome.runtime.lastError.message.includes("Receiving end does not exist")) {
               setTimeout(() => {
@@ -410,18 +357,15 @@ class PopupState {
             this.blockedItems = [];
             this.updateBlockedItemsUI();
           } else if (response?.success && response.hiddenElements) {
-            console.log(`✅ POPUP: Successfully received ${response.hiddenElements.length} hidden elements`);
-            this.blockedItems = response.hiddenElements.slice(-20); // Keep only last 20
+            this.blockedItems = response.hiddenElements.slice(-20);
             this.updateBlockedItemsUI();
           } else {
-            console.log("⚠️ POPUP: No valid response from content script", response);
             this.blockedItems = [];
             this.updateBlockedItemsUI();
           }
         }
       );
     } catch (error) {
-      console.log("❌ POPUP: Exception while loading blocked items:", error);
       this.blockedItems = [];
       this.updateBlockedItemsUI();
     }
@@ -583,8 +527,6 @@ class PopupState {
     }
   }
 
-
-
   // Utility methods
   animateNumber(element, from, to) {
     if (from === to) return;
@@ -631,7 +573,6 @@ class PopupState {
       const response = await chrome.runtime.sendMessage(message);
       return response;
     } catch (error) {
-      console.error("❌ POPUP: Error sending message to background:", error);
       return null;
     }
   }
@@ -647,7 +588,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Expose refresh function for manual use
 window.refreshBlockedItems = () => {
-  console.log("🔄 POPUP: Manual refresh requested");
   popupState.loadBlockedItemsFromContentScript();
 };
 
