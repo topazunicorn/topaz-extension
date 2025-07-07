@@ -20,7 +20,6 @@ class StateManagement {
     this.loadingOverlay = null;
     this.isDisabled = false;
     this.messageListenerSetup = false;
-    // Bind methods to preserve 'this' context
     this.handleMutation = this.handleMutation.bind(this);
     this.processMutations = this.processMutations.bind(this);
     this.setupMessageListener = this.setupMessageListener.bind(this);
@@ -315,7 +314,7 @@ disable() {
             console.log(`🔍 [Topaz Blur] SERVER INSTRUCTIONS - Clearing blurs and hiding elements`);
             this.gridTracker.clearAllBlurs();
             
-            const markedCount = this.gridTracker.hideGridChildrenByIds(message.gridInstructions);
+            const markedCount = this.gridTracker.hideGridChildrenByIds(message.gridInstructions, this.hidingMethod);
             console.log(`🔍 [Topaz Blur] SERVER INSTRUCTIONS - Hidden ${markedCount} elements`);
             
             if (markedCount > 0) {
