@@ -135,8 +135,6 @@ body {
     width: 32px; /* Same width as back button for centering */
 }
 
-
-
 /* Toggle Section */
 .toggle-section {
     display: flex;
@@ -427,8 +425,6 @@ body {
     color: #999;
     margin: 0 0 24px 0;
 }
-
-
 
 /* Blocked Items Section */
 .blocked-items-section {

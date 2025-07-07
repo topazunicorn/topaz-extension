@@ -146,7 +146,6 @@ class GridTracker {
       return false;
     }
 
-    // Store old children state before updating
     const oldChildrenMap = new Map();
     if (gridObject.children) {
       gridObject.children.forEach((child) => {
@@ -190,16 +189,13 @@ class GridTracker {
         text: child.innerText,
       };
 
-      // Preserve hidden state from old children or check DOM state
       const oldChild = oldChildrenMap.get(childId);
       if (oldChild && oldChild.element === child && oldChild.isHidden) {
-        // Preserve isHidden if it's the same element
         childObject.isHidden = true;
       } else if (
         child.style.display === "none" ||
         child.dataset.topazState === "hidden"
       ) {
-        // Check DOM state for hidden elements
         childObject.isHidden = true;
       }
 
@@ -253,10 +249,7 @@ class GridTracker {
       return false;
     }
 
-    // Apply blur directly to the element
     targetElement.classList.add("topaz-element-blurred");
-
-    // Store the blur state on the element for tracking
     targetElement.dataset.topazBlurId = elementId;
 
     return true;
@@ -282,10 +275,6 @@ class GridTracker {
       element.classList.remove("topaz-element-blurred");
       element.removeAttribute("data-topaz-blur-id");
     });
-
-    if (count > 0) {
-      console.log(`🔍 [Topaz Blur] CLEAR ALL - ${count} elements unblurred`);
-    }
   }
 
   blurAllGridElements() {
@@ -297,10 +286,7 @@ class GridTracker {
           continue;
         }
 
-        // Apply blur directly to the element
         child.element.classList.add("topaz-element-blurred");
-
-        // Store the blur state on the element for tracking
         child.element.dataset.topazBlurId = child.id;
 
         successfulBlurs++;
@@ -314,9 +300,6 @@ class GridTracker {
     let totalFlagged = 0;
     let totalAttempted = 0;
     let blockedThisTime = 0;
-
-    // Log the children that are being deleted
-    console.log("🗑️ [Topaz Delete] Children being deleted:", gridInstructions);
 
     for (const instructionObj of gridInstructions) {
       for (const [gridId, childIdsToHide] of Object.entries(instructionObj)) {
@@ -368,41 +351,24 @@ class GridTracker {
       }
     }
 
-    // Add debug print for hidden elements based on hiding method
     switch (hidingMethod) {
       case "height":
         const collapsedElements = document.querySelectorAll(
           ".topaz-collapsed-element",
         ).length;
-        if (collapsedElements > 0) {
-          console.log(
-            `🗑️ [Topaz Hide] Collapsed ${collapsedElements} elements (React-safe)`,
-          );
-        }
         break;
       case "display":
         const hiddenElements = document.querySelectorAll(
           "[data-topaz-state='hidden']",
         ).length;
-        if (hiddenElements > 0) {
-          console.log(
-            `🗑️ [Topaz Hide] Hidden ${hiddenElements} elements (display: none)`,
-          );
-        }
         break;
       case "highlighting":
         const flaggedElements = document.querySelectorAll(
           "[data-topaz-state='flagged']",
         ).length;
-        if (flaggedElements > 0) {
-          console.log(
-            `🚩 [Topaz Flag] Highlighted ${flaggedElements} elements with border`,
-          );
-        }
         break;
     }
 
-    // Show notification if we blocked any items
     if (blockedThisTime > 0) {
       const oldCount = this.blockedCount;
       this.blockedCount += blockedThisTime;
@@ -412,13 +378,7 @@ class GridTracker {
     return totalFlagged;
   }
 
-  /**
-   * Creates and displays a notification toast
-   * @param {number} count Number of items blocked in this action
-   * @param {number} startValue Starting value for counter animation
-   */
   showNotification(count, startValue = null) {
-    // If notification already exists, just update the count
     if (
       this.notificationElement &&
       document.contains(this.notificationElement)
@@ -427,50 +387,36 @@ class GridTracker {
       return;
     }
 
-    // Create notification element if it doesn't exist
     this.notificationElement = document.createElement("div");
     this.notificationElement.className = "topaz-notification";
 
-    // Add click event to dismiss the notification
     this.notificationElement.addEventListener("click", () => {
       this.hideNotification();
     });
 
-    // No close button - entire notification is clickable
-
-    // Logo
     const logo = document.createElement("img");
     logo.className = "topaz-notification-logo";
     logo.src = chrome.runtime.getURL("topaz.svg");
     logo.alt = "Topaz";
 
-    // Content container
     const content = document.createElement("div");
     content.className = "topaz-notification-content";
 
-    // Title with counter
     const title = document.createElement("div");
     title.className = "topaz-notification-title";
 
-    // Set title with counter
     title.innerHTML =
       'Topaz Block <span class="topaz-notification-counter">0</span>';
 
-    // No message text, just the title with counter
-
-    // Assemble the notification
     content.appendChild(title);
     this.notificationElement.appendChild(logo);
     this.notificationElement.appendChild(content);
 
-    // Add to document
     document.body.appendChild(this.notificationElement);
 
-    // Trigger animation after a small delay to ensure the element is in the DOM
     setTimeout(() => {
       this.notificationElement.classList.add("topaz-notification-visible");
 
-      // Animate the counter
       const counterElement = this.notificationElement.querySelector(
         ".topaz-notification-counter",
       );
@@ -483,14 +429,9 @@ class GridTracker {
       }
     }, 10);
 
-    // Set timeout to hide notification after 5 seconds
     this.resetNotificationTimeout();
   }
 
-  /**
-   * Updates the counter on an existing notification
-   * @param {number} additionalCount Number of new items to add to the count
-   */
   updateNotificationCount(additionalCount) {
     if (!this.notificationElement) return;
 
@@ -498,9 +439,7 @@ class GridTracker {
       ".topaz-notification-counter",
     );
     if (counterElement) {
-      // Get the current visible value from the counter
       const currentDisplayValue = parseInt(counterElement.textContent) || 0;
-      // Animate from current visible value to the new total
       this.animateCounter(
         counterElement,
         currentDisplayValue,
@@ -508,22 +447,13 @@ class GridTracker {
       );
     }
 
-    // Make sure notification is visible
     this.notificationElement.classList.add("topaz-notification-visible");
 
-    // Refresh both timeouts
     this.resetNotificationTimeout();
     this.resetFadeTimeout();
   }
 
-  /**
-   * Animates a counter from start to end value with easing
-   * @param {HTMLElement} element Element to update
-   * @param {number} startValue Start value
-   * @param {number} endValue End value
-   */
   animateCounter(element, startValue, endValue) {
-    // Cancel any existing animation
     if (this.counterAnimationFrame) {
       cancelAnimationFrame(this.counterAnimationFrame);
       this.counterAnimationFrame = null;
@@ -534,42 +464,33 @@ class GridTracker {
       return;
     }
 
-    // If it's a small increment (1-3), make it faster for a more responsive feel
     const incrementSize = Math.abs(endValue - startValue);
-    const duration = incrementSize <= 3 ? 400 : 800; // Animation duration in milliseconds (faster for better pop effect)
+    const duration = incrementSize <= 3 ? 400 : 800;
     const startTime = performance.now();
 
     const updateCounter = (currentTime) => {
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
 
-      // Ease out cubic function: progress = 1 - (1 - progress)^3
-      // More pronounced ease out for small increments
       const easedProgress =
         incrementSize <= 3
-          ? 1 - Math.pow(1 - progress, 2) // Quadratic ease out for small increments
-          : 1 - Math.pow(1 - progress, 3); // Cubic ease out for larger increments
+          ? 1 - Math.pow(1 - progress, 2)
+          : 1 - Math.pow(1 - progress, 3);
 
       const prevValue = parseInt(element.textContent) || 0;
       const currentValue = Math.round(
         startValue + (endValue - startValue) * easedProgress,
       );
 
-      // Add pop animation when the displayed value changes
       if (currentValue !== prevValue && currentValue !== startValue) {
-        // Start with the largest scale - remove existing animation if any
         element.classList.remove("topaz-notification-counter-pop");
-        // Apply immediate scale transform
         element.style.transform = "scale(1.4)";
         element.style.color = "#ffb74d";
 
-        // Force a reflow
         void element.offsetWidth;
 
-        // Now add the animation class to smoothly return to normal
         element.classList.add("topaz-notification-counter-pop");
 
-        // Remove the inline transform after animation completes
         setTimeout(() => {
           if (element && document.contains(element)) {
             element.style.transform = "";
@@ -591,25 +512,18 @@ class GridTracker {
     this.counterAnimationFrame = requestAnimationFrame(updateCounter);
   }
 
-  /**
-   * Reset the notification timeout to hide after 5 seconds of inactivity
-   */
   resetNotificationTimeout() {
-    // Clear existing timeout
     if (this.notificationTimeout) {
       clearTimeout(this.notificationTimeout);
       this.notificationTimeout = null;
     }
 
-    // Set new timeout - hide after 5 seconds
     this.notificationTimeout = setTimeout(() => {
       this.hideNotification();
     }, 5000);
 
-    // Also reset the fade timeout when there's activity
     this.resetFadeTimeout();
 
-    // Remove faded class if it exists
     if (
       this.notificationElement &&
       this.notificationElement.classList.contains("topaz-notification-faded")
@@ -618,17 +532,12 @@ class GridTracker {
     }
   }
 
-  /**
-   * Reset the fade timeout to fade notification after 2.5 seconds of inactivity
-   */
   resetFadeTimeout() {
-    // Clear existing timeout
     if (this.fadeTimeout) {
       clearTimeout(this.fadeTimeout);
       this.fadeTimeout = null;
     }
 
-    // Remove faded class if it exists
     if (
       this.notificationElement &&
       this.notificationElement.classList.contains("topaz-notification-faded")
@@ -636,7 +545,6 @@ class GridTracker {
       this.notificationElement.classList.remove("topaz-notification-faded");
     }
 
-    // Set new timeout - fade after 2.5 seconds
     this.fadeTimeout = setTimeout(() => {
       if (this.notificationElement) {
         this.notificationElement.classList.add("topaz-notification-faded");
@@ -644,17 +552,12 @@ class GridTracker {
     }, 2500);
   }
 
-  /**
-   * Hide and remove the notification toast
-   */
   hideNotification() {
     if (!this.notificationElement) return;
 
-    // Add hiding animation class
     this.notificationElement.classList.add("topaz-notification-hiding");
     this.notificationElement.classList.remove("topaz-notification-visible");
 
-    // Remove from DOM after animation finishes
     setTimeout(() => {
       if (this.notificationElement && this.notificationElement.parentNode) {
         this.notificationElement.parentNode.removeChild(
@@ -662,16 +565,14 @@ class GridTracker {
         );
       }
       this.notificationElement = null;
-      this.blockedCount = 0; // Reset counter when notification is removed
+      this.blockedCount = 0;
 
-      // Cancel any ongoing animation
       if (this.counterAnimationFrame) {
         cancelAnimationFrame(this.counterAnimationFrame);
         this.counterAnimationFrame = null;
       }
     }, 500);
 
-    // Clear timeouts
     if (this.notificationTimeout) {
       clearTimeout(this.notificationTimeout);
       this.notificationTimeout = null;
@@ -684,10 +585,8 @@ class GridTracker {
   }
 
   unhideElementById(elementId) {
-    // First try to find it as a grid
     const grid = this.getGridById(elementId);
     if (grid && grid.element && document.contains(grid.element)) {
-      // Remove all possible hiding/flagging methods
       grid.element.classList.remove("topaz-collapsed-element");
       grid.element.style.removeProperty("display");
       grid.element.style.removeProperty("border");
@@ -697,11 +596,9 @@ class GridTracker {
       return true;
     }
 
-    // Then try to find it as a child in any grid
     for (const grid of this.getAllGrids()) {
       const child = grid.children.find((c) => c.id === elementId);
       if (child && child.element && document.contains(child.element)) {
-        // Remove all possible hiding/flagging methods
         child.element.classList.remove("topaz-collapsed-element");
         child.element.style.removeProperty("display");
         child.element.style.removeProperty("border");
@@ -819,76 +716,35 @@ class GridTracker {
     }
 
     element.classList.add("topaz-hiding-animation");
-
-    /*
-
-        const rect = element.getBoundingClientRect();
-    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-    const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
-
-
-    const isVisible = (
-      rect.bottom > 0 &&
-      rect.right > 0 &&
-      rect.top < viewportHeight &&
-      rect.left < viewportWidth
-    );
-
-    if (!isVisible) {
-      element.classList.add('topaz-hiding-animation');
-    } else {
-      element.classList.add('topaz-instant-hide');
-    }
-    */
   }
 
-
   async reset() {
-    console.log('🔄 [Topaz Reset] Starting complete reset - undoing all hiding effects');
-
-    // Clear all blurs first
     this.clearAllBlurs();
-
-    // Undo all hiding effects by iterating through tracked grids
     this.undoAllHiding();
-
-    // Also perform a global cleanup for any elements that might have been missed
     this.globalCleanup();
-
-    // Reset grid tracking
     this.grids = [];
     this.gridIndex = 0;
-
-    console.log('✅ [Topaz Reset] Complete reset finished');
   }
 
   undoAllHiding() {
     let restoredCount = 0;
 
-    // Iterate through all tracked grids and their children
     for (const grid of this.grids) {
-      // Restore grid element if it was hidden
       if (grid.element && document.contains(grid.element)) {
         if (this.restoreElement(grid.element)) {
           restoredCount++;
         }
       }
 
-      // Restore all children elements
       for (const child of grid.children) {
         if (child.element && document.contains(child.element)) {
           if (this.restoreElement(child.element)) {
             restoredCount++;
-            // Reset tracking flags
             child.isHidden = false;
             child.isFlagged = false;
           }
         }
       }
-    }
-
-    if (restoredCount > 0) {
-      console.log(`🔄 [Topaz Reset] Restored ${restoredCount} tracked elements`);
     }
   }
 
@@ -899,19 +755,16 @@ class GridTracker {
 
     let wasRestored = false;
 
-    // Remove height collapse method (topaz-collapsed-element)
     if (element.classList.contains('topaz-collapsed-element')) {
       element.classList.remove('topaz-collapsed-element');
       wasRestored = true;
     }
 
-    // Remove display: none method
     if (element.style.display === 'none' || element.dataset.topazState === 'hidden') {
       element.style.removeProperty('display');
       wasRestored = true;
     }
 
-    // Remove highlighting method
     if (element.dataset.topazState === 'flagged') {
       element.style.removeProperty('border');
       element.style.removeProperty('border-radius');
@@ -919,13 +772,11 @@ class GridTracker {
       wasRestored = true;
     }
 
-    // Remove any topaz state markers
     if (element.dataset.topazState) {
       element.removeAttribute('data-topaz-state');
       wasRestored = true;
     }
 
-    // Remove any animation classes
     if (element.classList.contains('topaz-hiding-animation')) {
       element.classList.remove('topaz-hiding-animation');
       wasRestored = true;
@@ -942,7 +793,6 @@ class GridTracker {
   globalCleanup() {
     let globalRestoredCount = 0;
 
-    // Find and restore all elements with topaz-collapsed-element class
     const collapsedElements = document.querySelectorAll('.topaz-collapsed-element');
     collapsedElements.forEach(element => {
       element.classList.remove('topaz-collapsed-element');
@@ -950,7 +800,6 @@ class GridTracker {
       globalRestoredCount++;
     });
 
-    // Find and restore all elements with display: none and topaz state
     const hiddenElements = document.querySelectorAll('[data-topaz-state="hidden"]');
     hiddenElements.forEach(element => {
       element.style.removeProperty('display');
@@ -958,7 +807,6 @@ class GridTracker {
       globalRestoredCount++;
     });
 
-    // Find and restore all flagged elements
     const flaggedElements = document.querySelectorAll('[data-topaz-state="flagged"]');
     flaggedElements.forEach(element => {
       element.style.removeProperty('border');
@@ -968,14 +816,10 @@ class GridTracker {
       globalRestoredCount++;
     });
 
-    // Remove any remaining animation classes
     const animatedElements = document.querySelectorAll('.topaz-hiding-animation, .topaz-instant-hide');
     animatedElements.forEach(element => {
       element.classList.remove('topaz-hiding-animation', 'topaz-instant-hide');
       globalRestoredCount++;
     });
-
-    if (globalRestoredCount > 0) {
-      console.log(`🔄 [Topaz Reset] Global cleanup restored ${globalRestoredCount} additional elements`);
-    }
-}}
+  }
+}
