@@ -305,7 +305,7 @@ class GridTracker {
     return successfulBlurs;
   }
 
-  hideGridChildrenByIds(gridInstructions) {
+  hideGridChildrenByIds(gridInstructions, hidingMethod = "display") {
     let totalFlagged = 0;
     let totalAttempted = 0;
 
@@ -335,13 +335,27 @@ class GridTracker {
             // Play the beautiful animation first
             this.createHidingAnimation(child.element);
             
-            // Apply the collapse after the animation completes
+            // Apply hiding method after the animation completes
             setTimeout(() => {
               if (child.element && document.contains(child.element)) {
-                // Use collapse method instead of display: none
-                child.element.classList.add('topaz-collapsed-element');
-                child.element.dataset.topazState = "hidden";
-                child.isHidden = true;
+                if (hidingMethod === "height") {
+                  // Use height collapse method (React-safe)
+                  child.element.classList.add('topaz-collapsed-element');
+                  child.element.dataset.topazState = "hidden";
+                  child.isHidden = true;
+                } else if (hidingMethod === "display") {
+                  // Use traditional display: none method
+                  child.element.style.display = "none";
+                  child.element.dataset.topazState = "hidden";
+                  child.isHidden = true;
+                } else if (hidingMethod === "highlighting") {
+                  // Use highlighting method (border around flagged content)
+                  child.element.style.border = "3px solid #ff6b6b";
+                  child.element.style.borderRadius = "8px";
+                  child.element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
+                  child.element.dataset.topazState = "flagged";
+                  child.isFlagged = true;
+                }
               }
             }, 400); // Match the animation duration
             
@@ -359,14 +373,34 @@ class GridTracker {
       }
     }
 
-    // Add debug print for hidden elements
-    const hiddenElements = document.querySelectorAll(
-      ".topaz-collapsed-element",
-    ).length;
-    if (hiddenElements > 0) {
-      console.log(
-        `🗑️ [Topaz Hide] Collapsed ${hiddenElements} elements (React-safe)`,
-      );
+    // Add debug print for hidden elements based on hiding method
+    if (hidingMethod === "height") {
+      const hiddenElements = document.querySelectorAll(
+        ".topaz-collapsed-element",
+      ).length;
+      if (hiddenElements > 0) {
+        console.log(
+          `🗑️ [Topaz Hide] Collapsed ${hiddenElements} elements (React-safe)`,
+        );
+      }
+    } else if (hidingMethod === "display") {
+      const hiddenElements = document.querySelectorAll(
+        "[data-topaz-state='hidden']",
+      ).length;
+      if (hiddenElements > 0) {
+        console.log(
+          `🗑️ [Topaz Hide] Hidden ${hiddenElements} elements (display: none)`,
+        );
+      }
+    } else if (hidingMethod === "highlighting") {
+      const flaggedElements = document.querySelectorAll(
+        "[data-topaz-state='flagged']",
+      ).length;
+      if (flaggedElements > 0) {
+        console.log(
+          `🚩 [Topaz Flag] Highlighted ${flaggedElements} elements with border`,
+        );
+      }
     }
 
     return totalFlagged;
@@ -376,8 +410,12 @@ class GridTracker {
     // First try to find it as a grid
     const grid = this.getGridById(elementId);
     if (grid && grid.element && document.contains(grid.element)) {
-      // Remove collapse class to restore the element
+      // Remove all possible hiding/flagging methods
       grid.element.classList.remove('topaz-collapsed-element');
+      grid.element.style.removeProperty("display");
+      grid.element.style.removeProperty("border");
+      grid.element.style.removeProperty("border-radius");
+      grid.element.style.removeProperty("box-shadow");
       grid.element.removeAttribute("data-topaz-state");
       return true;
     }
@@ -386,18 +424,15 @@ class GridTracker {
     for (const grid of this.getAllGrids()) {
       const child = grid.children.find((c) => c.id === elementId);
       if (child && child.element && document.contains(child.element)) {
-        // Remove collapse class to restore the element
+        // Remove all possible hiding/flagging methods
         child.element.classList.remove('topaz-collapsed-element');
+        child.element.style.removeProperty("display");
+        child.element.style.removeProperty("border");
+        child.element.style.removeProperty("border-radius");
+        child.element.style.removeProperty("box-shadow");
         child.element.removeAttribute("data-topaz-state");
         child.isHidden = false;
-
-        // COMMENTED OUT: Original border removal logic
-        // // Remove flagging border styles
-        // child.element.style.removeProperty("border");
-        // child.element.style.removeProperty("border-radius");
-        // child.element.style.removeProperty("box-shadow");
-        // child.element.removeAttribute("data-topaz-state");
-        // child.isFlagged = false;
+        child.isFlagged = false;
 
         return true;
       }
