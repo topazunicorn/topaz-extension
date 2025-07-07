@@ -10,7 +10,8 @@
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "brainrot",
-    "skipExtraction": false
+    "skipExtraction": false,
+    "hidingMethod": "display"
   },
   "youtube-results": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/results\\?.*search_query=.*$",
@@ -23,7 +24,8 @@
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "search",
-    "skipExtraction": false
+    "skipExtraction": false,
+    "hidingMethod": "display"
   },
   "youtubeChannel": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
@@ -32,13 +34,29 @@
     ],
     "tagsToCollapse": [],
     "command": "channel",
-    "skipExtraction": true
+    "skipExtraction": true,
+    "hidingMethod": "display"
   },
   "youtubeSubscriptions": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
     "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *"],
     "tagsToCollapse": [],
     "command": "subscriptions",
-    "skipExtraction": true
+    "skipExtraction": true,
+    "hidingMethod": "display"
+  },
+  "twitter": {
+    "urlPattern": "^(https?://)?(www\\.)?(twitter\\.com|x\\.com).*$",
+    "tagsToIgnore": [
+      "script",
+      "style",
+      "link",
+      "noscript",
+      "body"
+    ],
+    "tagsToCollapse": [],
+    "command": "brainrot",
+    "skipExtraction": false,
+    "hidingMethod": "height"
   }
 }

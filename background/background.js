@@ -18,7 +18,7 @@ class ExtensionState {
     this.tabCooldownMap = new Map(); // Track cooldown after same_site_navigation
     // Constants
     this.stagingWebsite = "preview.topazblock.com";
-    this.ALLOWED_WEBSITES = ["youtube.com"]; // Extension only works on YouTube
+    this.ALLOWED_WEBSITES = ["youtube.com", "twitter.com", "x.com"]; // Extension works on YouTube and Twitter/X
   }
 
   // Load extension state from Chrome storage
