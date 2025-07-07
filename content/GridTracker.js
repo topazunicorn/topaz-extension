@@ -842,21 +842,140 @@ class GridTracker {
     */
   }
 
+
   async reset() {
+    console.log('🔄 [Topaz Reset] Starting complete reset - undoing all hiding effects');
+
+    // Clear all blurs first
     this.clearAllBlurs();
 
-    if (this.notificationElement) {
-      this.hideNotification();
-    }
+    // Undo all hiding effects by iterating through tracked grids
+    this.undoAllHiding();
 
-    // Cancel any ongoing animation
-    if (this.counterAnimationFrame) {
-      cancelAnimationFrame(this.counterAnimationFrame);
-      this.counterAnimationFrame = null;
-    }
+    // Also perform a global cleanup for any elements that might have been missed
+    this.globalCleanup();
 
+    // Reset grid tracking
     this.grids = [];
     this.gridIndex = 0;
-    this.blockedCount = 0;
+
+    console.log('✅ [Topaz Reset] Complete reset finished');
   }
-}
+
+  undoAllHiding() {
+    let restoredCount = 0;
+
+    // Iterate through all tracked grids and their children
+    for (const grid of this.grids) {
+      // Restore grid element if it was hidden
+      if (grid.element && document.contains(grid.element)) {
+        if (this.restoreElement(grid.element)) {
+          restoredCount++;
+        }
+      }
+
+      // Restore all children elements
+      for (const child of grid.children) {
+        if (child.element && document.contains(child.element)) {
+          if (this.restoreElement(child.element)) {
+            restoredCount++;
+            // Reset tracking flags
+            child.isHidden = false;
+            child.isFlagged = false;
+          }
+        }
+      }
+    }
+
+    if (restoredCount > 0) {
+      console.log(`🔄 [Topaz Reset] Restored ${restoredCount} tracked elements`);
+    }
+  }
+
+  restoreElement(element) {
+    if (!element || !document.contains(element)) {
+      return false;
+    }
+
+    let wasRestored = false;
+
+    // Remove height collapse method (topaz-collapsed-element)
+    if (element.classList.contains('topaz-collapsed-element')) {
+      element.classList.remove('topaz-collapsed-element');
+      wasRestored = true;
+    }
+
+    // Remove display: none method
+    if (element.style.display === 'none' || element.dataset.topazState === 'hidden') {
+      element.style.removeProperty('display');
+      wasRestored = true;
+    }
+
+    // Remove highlighting method
+    if (element.dataset.topazState === 'flagged') {
+      element.style.removeProperty('border');
+      element.style.removeProperty('border-radius');
+      element.style.removeProperty('box-shadow');
+      wasRestored = true;
+    }
+
+    // Remove any topaz state markers
+    if (element.dataset.topazState) {
+      element.removeAttribute('data-topaz-state');
+      wasRestored = true;
+    }
+
+    // Remove any animation classes
+    if (element.classList.contains('topaz-hiding-animation')) {
+      element.classList.remove('topaz-hiding-animation');
+      wasRestored = true;
+    }
+
+    if (element.classList.contains('topaz-instant-hide')) {
+      element.classList.remove('topaz-instant-hide');
+      wasRestored = true;
+    }
+
+    return wasRestored;
+  }
+
+  globalCleanup() {
+    let globalRestoredCount = 0;
+
+    // Find and restore all elements with topaz-collapsed-element class
+    const collapsedElements = document.querySelectorAll('.topaz-collapsed-element');
+    collapsedElements.forEach(element => {
+      element.classList.remove('topaz-collapsed-element');
+      element.removeAttribute('data-topaz-state');
+      globalRestoredCount++;
+    });
+
+    // Find and restore all elements with display: none and topaz state
+    const hiddenElements = document.querySelectorAll('[data-topaz-state="hidden"]');
+    hiddenElements.forEach(element => {
+      element.style.removeProperty('display');
+      element.removeAttribute('data-topaz-state');
+      globalRestoredCount++;
+    });
+
+    // Find and restore all flagged elements
+    const flaggedElements = document.querySelectorAll('[data-topaz-state="flagged"]');
+    flaggedElements.forEach(element => {
+      element.style.removeProperty('border');
+      element.style.removeProperty('border-radius');
+      element.style.removeProperty('box-shadow');
+      element.removeAttribute('data-topaz-state');
+      globalRestoredCount++;
+    });
+
+    // Remove any remaining animation classes
+    const animatedElements = document.querySelectorAll('.topaz-hiding-animation, .topaz-instant-hide');
+    animatedElements.forEach(element => {
+      element.classList.remove('topaz-hiding-animation', 'topaz-instant-hide');
+      globalRestoredCount++;
+    });
+
+    if (globalRestoredCount > 0) {
+      console.log(`🔄 [Topaz Reset] Global cleanup restored ${globalRestoredCount} additional elements`);
+    }
+}}

@@ -35,7 +35,7 @@ class StateManagement {
     this.hidingMethod = "display"; // Reset to default
   }
 disable() {
-  this.gridTracker.clearAllBlurs();
+  this.gridTracker.reset();
   this.isDisabled = true;
   this.stopObserving();
 
@@ -58,7 +58,6 @@ disable() {
   window.removeEventListener('DOMContentLoaded', arguments.callee);
 
   this.clearTimeouts();
-  this.gridTracker.reset();
   this.tagsToIgnore = [];
   this.tagsToCollapse = [];
   this.command = null;
@@ -242,7 +241,6 @@ disable() {
     this.command = config.command;
     this.skipExtraction = config.skipExtraction || false;
     this.hidingMethod = config.hidingMethod || "display"; // Set hiding method from config
-    
     return true;
   }
 
