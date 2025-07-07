@@ -35,7 +35,9 @@
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://youtube.com/*",
-    "https://m.youtube.com/*"
+    "https://m.youtube.com/*",
+    "https://twitter.com/*",
+    "https://x.com/*"
   ],
   "web_accessible_resources": [
     {

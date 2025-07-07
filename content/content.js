@@ -14,6 +14,7 @@ class StateManagement {
     this.tagsToCollapse = [];
     this.command = null;
     this.skipExtraction = false; // Add this flag
+    this.hidingMethod = "display"; // Default to height collapse method
     this.mutationTimeout = null;
     this.analysisTimeout = null;
     this.loadingOverlay = null;
@@ -32,6 +33,7 @@ class StateManagement {
     this.tagsToCollapse = [];
     this.command = null;
     this.skipExtraction = false;
+    this.hidingMethod = "display"; // Reset to default
   }
 disable() {
   this.gridTracker.clearAllBlurs();
@@ -240,6 +242,7 @@ disable() {
     this.tagsToCollapse = config.tagsToCollapse || [];
     this.command = config.command;
     this.skipExtraction = config.skipExtraction || false;
+    this.hidingMethod = config.hidingMethod || "display"; // Set hiding method from config
     
     return true;
   }
@@ -301,12 +304,10 @@ disable() {
             sendResponse(this.createResponse(false, 'Extension is disabled', { markedCount: 0 }));
             break;
           }
-          
           if (this.analysisTimeout) {
             clearTimeout(this.analysisTimeout);
             this.analysisTimeout = null;
           }
-
           if (
             message.gridInstructions &&
             Array.isArray(message.gridInstructions)
@@ -491,7 +492,6 @@ async function handleInitialExtraction(config = null) {
   const gridStructure = gridTracker.getGridJSON();
 
   stateManagement.sendGridStructureForAnalysis(gridStructure);
-
   /* ensure live mutations are watched after the scan */
   stateManagement.startObserving();
 }
