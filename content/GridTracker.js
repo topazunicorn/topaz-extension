@@ -332,27 +332,20 @@ class GridTracker {
             ) {
               continue;
             }
-
             this.removeBlurById(child.id);
-
-            
-            //setTimeout(() => {
               if (child.element && document.contains(child.element)) {
                 switch (hidingMethod) {
                   case "height":
-                    // Use height collapse method (React-safe)
                     child.element.classList.add('topaz-collapsed-element');
                     child.element.dataset.topazState = "hidden";
                     child.isHidden = true;
                     break;
                   case "display":
-                    // Use traditional display: none method
                     child.element.style.display = "none";
                     child.element.dataset.topazState = "hidden";
                     child.isHidden = true;
                     break;
                   case "highlighting":
-                    // Use highlighting method (border around flagged content)
                     child.element.style.border = "3px solid #ff6b6b";
                     child.element.style.borderRadius = "8px";
                     child.element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
@@ -361,17 +354,7 @@ class GridTracker {
                     break;
                 }
               }
-           // }, 0);
-            
             totalFlagged++;
-
-            // COMMENTED OUT: Original border flagging logic
-            // // Add border to flagged tweet instead of hiding
-            // child.element.style.border = "3px solid #ff6b6b";
-            // child.element.style.borderRadius = "8px";
-            // child.element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
-            // child.element.dataset.topazState = "flagged";
-            // child.isFlagged = true;
           }
         }
       }
