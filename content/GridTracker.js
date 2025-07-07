@@ -336,7 +336,7 @@ class GridTracker {
             this.removeBlurById(child.id);
 
             
-            setTimeout(() => {
+            //setTimeout(() => {
               if (child.element && document.contains(child.element)) {
                 switch (hidingMethod) {
                   case "height":
@@ -361,7 +361,7 @@ class GridTracker {
                     break;
                 }
               }
-            }, 0);
+           // }, 0);
             
             totalFlagged++;
 
