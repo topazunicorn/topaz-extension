@@ -305,9 +305,12 @@ class GridTracker {
     return successfulBlurs;
   }
 
-  hideGridChildrenByIds(gridInstructions, hidingMethod = "display") {
+    hideGridChildrenByIds(gridInstructions, hidingMethod = "display") {
     let totalFlagged = 0;
     let totalAttempted = 0;
+
+    // Log the children that are being deleted
+    console.log("🗑️ [Topaz Delete] Children being deleted:", gridInstructions);
 
     for (const instructionObj of gridInstructions) {
       for (const [gridId, childIdsToHide] of Object.entries(instructionObj)) {
@@ -329,35 +332,36 @@ class GridTracker {
             ) {
               continue;
             }
-            // Remove blur before hiding
+
             this.removeBlurById(child.id);
 
-            // Play the beautiful animation first
-            this.createHidingAnimation(child.element);
             
-            // Apply hiding method after the animation completes
             setTimeout(() => {
               if (child.element && document.contains(child.element)) {
-                if (hidingMethod === "height") {
-                  // Use height collapse method (React-safe)
-                  child.element.classList.add('topaz-collapsed-element');
-                  child.element.dataset.topazState = "hidden";
-                  child.isHidden = true;
-                } else if (hidingMethod === "display") {
-                  // Use traditional display: none method
-                  child.element.style.display = "none";
-                  child.element.dataset.topazState = "hidden";
-                  child.isHidden = true;
-                } else if (hidingMethod === "highlighting") {
-                  // Use highlighting method (border around flagged content)
-                  child.element.style.border = "3px solid #ff6b6b";
-                  child.element.style.borderRadius = "8px";
-                  child.element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
-                  child.element.dataset.topazState = "flagged";
-                  child.isFlagged = true;
+                switch (hidingMethod) {
+                  case "height":
+                    // Use height collapse method (React-safe)
+                    child.element.classList.add('topaz-collapsed-element');
+                    child.element.dataset.topazState = "hidden";
+                    child.isHidden = true;
+                    break;
+                  case "display":
+                    // Use traditional display: none method
+                    child.element.style.display = "none";
+                    child.element.dataset.topazState = "hidden";
+                    child.isHidden = true;
+                    break;
+                  case "highlighting":
+                    // Use highlighting method (border around flagged content)
+                    child.element.style.border = "3px solid #ff6b6b";
+                    child.element.style.borderRadius = "8px";
+                    child.element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
+                    child.element.dataset.topazState = "flagged";
+                    child.isFlagged = true;
+                    break;
                 }
               }
-            }, 400); // Match the animation duration
+            }, 0);
             
             totalFlagged++;
 
@@ -374,33 +378,37 @@ class GridTracker {
     }
 
     // Add debug print for hidden elements based on hiding method
-    if (hidingMethod === "height") {
-      const hiddenElements = document.querySelectorAll(
-        ".topaz-collapsed-element",
-      ).length;
-      if (hiddenElements > 0) {
-        console.log(
-          `🗑️ [Topaz Hide] Collapsed ${hiddenElements} elements (React-safe)`,
-        );
-      }
-    } else if (hidingMethod === "display") {
-      const hiddenElements = document.querySelectorAll(
-        "[data-topaz-state='hidden']",
-      ).length;
-      if (hiddenElements > 0) {
-        console.log(
-          `🗑️ [Topaz Hide] Hidden ${hiddenElements} elements (display: none)`,
-        );
-      }
-    } else if (hidingMethod === "highlighting") {
-      const flaggedElements = document.querySelectorAll(
-        "[data-topaz-state='flagged']",
-      ).length;
-      if (flaggedElements > 0) {
-        console.log(
-          `🚩 [Topaz Flag] Highlighted ${flaggedElements} elements with border`,
-        );
-      }
+    switch (hidingMethod) {
+      case "height":
+        const collapsedElements = document.querySelectorAll(
+          ".topaz-collapsed-element",
+        ).length;
+        if (collapsedElements > 0) {
+          console.log(
+            `🗑️ [Topaz Hide] Collapsed ${collapsedElements} elements (React-safe)`,
+          );
+        }
+        break;
+      case "display":
+        const hiddenElements = document.querySelectorAll(
+          "[data-topaz-state='hidden']",
+        ).length;
+        if (hiddenElements > 0) {
+          console.log(
+            `🗑️ [Topaz Hide] Hidden ${hiddenElements} elements (display: none)`,
+          );
+        }
+        break;
+      case "highlighting":
+        const flaggedElements = document.querySelectorAll(
+          "[data-topaz-state='flagged']",
+        ).length;
+        if (flaggedElements > 0) {
+          console.log(
+            `🚩 [Topaz Flag] Highlighted ${flaggedElements} elements with border`,
+          );
+        }
+        break;
     }
 
     return totalFlagged;
@@ -541,86 +549,31 @@ class GridTracker {
       return;
     }
 
-    // Get the element's position and dimensions
-    const rect = element.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
+    element.classList.add('topaz-hiding-animation');
 
-    // Create the main hiding overlay with logo
-    const overlay = document.createElement('div');
-    overlay.className = 'topaz-deletion-overlay';
-    overlay.style.left = `${centerX - 25}px`;
-    overlay.style.top = `${centerY - 25}px`;
-    overlay.style.width = '50px';
-    overlay.style.height = '50px';
-    
-    // Add the Topaz logo
-    const logo = document.createElement('img');
-    logo.className = 'topaz-deletion-logo';
-    logo.src = chrome.runtime.getURL('topaz.svg');
-    logo.alt = 'Topaz';
-    
-    overlay.appendChild(logo);
-    document.body.appendChild(overlay);
+    /*
 
-    // Start the zoom out animation
-    overlay.classList.add('topaz-zoom-out');
+        const rect = element.getBoundingClientRect();
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
 
-    // Create particle explosion
-    this.createParticleExplosion(centerX, centerY);
 
-    // Clean up after animation
-    setTimeout(() => {
-      if (overlay.parentNode) {
-        overlay.parentNode.removeChild(overlay);
-      }
-    }, 500);
+    const isVisible = (
+      rect.bottom > 0 &&
+      rect.right > 0 &&
+      rect.top < viewportHeight &&
+      rect.left < viewportWidth
+    );
 
-    // Temporarily fade out the original element for visual effect
-    // This will be reset when display:none is applied
-    element.style.transition = 'opacity 0.3s ease-out';
-    element.style.opacity = '0';
-  }
-
-  createParticleExplosion(centerX, centerY) {
-    const particleCount = 8;
-    const particles = [];
-
-    for (let i = 0; i < particleCount; i++) {
-      const particle = document.createElement('div');
-      particle.className = 'topaz-particle';
-      
-      // Position at center
-      particle.style.left = `${centerX - 2}px`;
-      particle.style.top = `${centerY - 2}px`;
-      
-      document.body.appendChild(particle);
-      particles.push(particle);
-
-      // Calculate direction for explosion (8 directions)
-      const angle = (i / particleCount) * 2 * Math.PI;
-      const distance = 30; // pixels to travel
-      const endX = centerX + Math.cos(angle) * distance;
-      const endY = centerY + Math.sin(angle) * distance;
-
-      // Animate particle
-      setTimeout(() => {
-        particle.style.transition = 'all 0.5s ease-out';
-        particle.style.left = `${endX - 2}px`;
-        particle.style.top = `${endY - 2}px`;
-        particle.classList.add('topaz-particle-explode');
-      }, 50); // Small delay to ensure element is rendered
+    if (!isVisible) {
+      element.classList.add('topaz-hiding-animation');
+    } else {
+      element.classList.add('topaz-instant-hide');
     }
-
-    // Clean up particles
-    setTimeout(() => {
-      particles.forEach(particle => {
-        if (particle.parentNode) {
-          particle.parentNode.removeChild(particle);
-        }
-      });
-    }, 500);
+    */
   }
+
+
 
   async reset() {
 

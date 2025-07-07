@@ -57,6 +57,6 @@
     "tagsToCollapse": [],
     "command": "brainrot",
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "height"
   }
 }
