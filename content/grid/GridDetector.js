@@ -218,7 +218,20 @@ class GridDetector {
       ...this.tagsToIgnore.map((tag) => tag.toUpperCase()),
     ]);
 
-    return children.filter((child) => {
+    const validChildren = [];
+    
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+      
+      // Debug: Check specifically for ytd-continuation-item-renderer
+      if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
+        console.log('🎯 GridDetector: Found ytd-continuation-item-renderer element');
+        console.log('📋 GridDetector: child.tagName:', child.tagName);
+        console.log('🚫 GridDetector: allTagsToIgnore.has(child.tagName):', allTagsToIgnore.has(child.tagName));
+        console.log('📍 GridDetector: child.offsetParent:', child.offsetParent);
+        console.log('👁️ GridDetector: child.offsetParent === null:', child.offsetParent === null);
+      }
+      
       if (allTagsToIgnore.has(child.tagName)) {
         if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
           console.log('❌ GridDetector: ytd-continuation-item-renderer filtered out by tagsToIgnore');

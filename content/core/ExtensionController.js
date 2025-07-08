@@ -57,23 +57,20 @@ class ExtensionController {
     this.eventBus.on('message:url-changed', ({ url }) => {
       this.handleUrlChanged(url); 
     });
+
+    // Listen for config updates to sync tagsToIgnore with GridManager
+    this.eventBus.on(EVENTS.CONFIG_UPDATED, (config) => {
+      this.handleConfigUpdate(config);
+    });
   }
 
-  /**
-   * Enable the extension
-   * @param {Object} config - Optional configuration
-   */
-  async enable(config = null) {
+  async enable() {
     this.isDisabled = false;
-    
- 
     await this.configManager.setConfigFromUrl(window.location.href);
-    
     this.navigationManager.setupNavigationListeners();
-    
     if (!this.configManager.shouldSkipExtraction()) {
       this.performInitialExtraction();
-    }
+    } 
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
   }
 
@@ -101,11 +98,17 @@ class ExtensionController {
   }
 
   async handleUrlChanged(url) {
-    // Reset states for new page
     this.clearAnalysisTimeout();
     this.gridManager.reset();
-    // Load new config for the URL
     await this.configManager.setConfigFromUrl(url);
+  }
+
+  handleConfigUpdate(config) {
+    if (!config || !config.tagsToIgnore) {
+      return;
+    }
+
+    this.gridManager.setTagsToIgnore(config.tagsToIgnore);
   }
 
 
@@ -114,7 +117,6 @@ class ExtensionController {
       return;
     }
     
-    // Store previous grid state
     const previousGrids = this.gridManager.getAllGrids().map(grid => ({
       id: grid.id,
       element: grid.element,
