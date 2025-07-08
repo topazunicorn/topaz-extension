@@ -1,0 +1,319 @@
+/**
+ * Main controller that orchestrates all extension components
+ */
+class ExtensionController {
+  constructor() {
+    this.isDisabled = false;
+    this.analysisTimeout = null;
+    
+    // Initialize EventBus
+    this.eventBus = new EventBus();
+  
+    // Initialize all managers
+    this.configManager = new ConfigManager(this.eventBus);
+    this.gridManager = new GridManager();
+    this.domObserver = new DOMObserver(this.eventBus);
+    this.navigationManager = new NavigationManager(this.eventBus);
+    this.messageHandler = new MessageHandler(this.eventBus);
+    this.notificationManager = new NotificationManager();
+    this.elementEffects = new ElementEffects();
+    
+    // Setup event listeners
+    this.setupEventListeners();
+    
+    // Setup message listener
+    this.messageHandler.setupMessageListener();
+  }
+
+  /**
+   * Setup event listeners for coordination between components
+   */
+  setupEventListeners() {
+    this.eventBus.on(EVENTS.DOM_MUTATED, (data) => {
+      this.handleDOMMutation(data);
+    });
+    
+    this.eventBus.on('message:disable', ({ sendResponse }) => {
+      this.handleDisable(sendResponse);
+    });
+    
+    this.eventBus.on('message:enable', ({ config, sendResponse }) => {
+      this.handleEnable(config, sendResponse);
+    });
+    this.eventBus.on('message:hide-grid-children', ({ gridInstructions, sendResponse }) => {
+      this.handleHideGridChildren(gridInstructions, sendResponse);
+    });
+    this.eventBus.on('message:stop-observing', ({ sendResponse }) => {
+      this.handleStopObserving(sendResponse);
+    });
+    this.eventBus.on('message:unhide-element', ({ elementId, sendResponse }) => {
+      this.handleUnhideElement(elementId, sendResponse);
+    });
+    
+    this.eventBus.on('message:get-hidden-elements', ({ sendResponse }) => {
+      this.handleGetHiddenElements(sendResponse);
+    });
+
+    this.eventBus.on('message:url-changed', ({ url }) => {
+      this.handleUrlChanged(url); 
+    });
+  }
+
+  /**
+   * Enable the extension
+   * @param {Object} config - Optional configuration
+   */
+  async enable(config = null) {
+    this.isDisabled = false;
+    
+ 
+    await this.configManager.setConfigFromUrl(window.location.href);
+    
+    this.navigationManager.setupNavigationListeners();
+    
+    if (!this.configManager.shouldSkipExtraction()) {
+      this.performInitialExtraction();
+    }
+    this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
+  }
+
+  disable() {
+    this.isDisabled = true;
+    this.domObserver.stopObserving();
+    this.navigationManager.removeNavigationListeners();
+    this.clearAnalysisTimeout();
+    this.elementEffects.restoreAllElements();
+    this.gridManager.reset();
+    this.notificationManager.hide();
+    this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
+  }
+
+  performInitialExtraction() {
+    if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
+      return;
+    }
+    this.gridManager.findAllGridContainers();
+    const elementsToBlur = this.gridManager.getElementsToBlur();
+    this.elementEffects.blurElements(elementsToBlur);
+    const gridStructure = this.gridManager.getGridJSON();
+    this.sendGridStructureForAnalysis(gridStructure);
+    this.domObserver.startObserving();
+  }
+
+  async handleUrlChanged(url) {
+    // Reset states for new page
+    this.clearAnalysisTimeout();
+    this.gridManager.reset();
+    // Load new config for the URL
+    await this.configManager.setConfigFromUrl(url);
+    
+  
+  }
+
+
+  handleDOMMutation(data) {
+    if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
+      return;
+    }
+    
+    // Store previous grid state
+    const previousGrids = this.gridManager.getAllGrids().map(grid => ({
+      id: grid.id,
+      element: grid.element,
+      childrenIds: new Set(grid.children.map(child => child.id))
+    }));
+    
+    // Find new grids
+    const newGrids = this.gridManager.findAllGridContainers();
+    const currentGrids = this.gridManager.getAllGrids();
+    
+    // Process new grids and changed grids
+    const gridStructure = [];
+    
+    // Handle completely new grids
+    for (const grid of newGrids) {
+      this.elementEffects.blurElements(grid.children);
+      
+      gridStructure.push({
+        id: grid.id,
+        gridText: grid.element.innerText,
+        children: grid.children.map(child => ({
+          id: child.id,
+          text: child.text
+        }))
+      });
+    }
+    
+    // Handle existing grids with new children
+    for (const previousGrid of previousGrids) {
+      const currentGrid = currentGrids.find(g => g.id === previousGrid.id);
+      if (!currentGrid) continue;
+      
+      this.gridManager.updateGridChildren(currentGrid);
+      
+      const newChildren = currentGrid.children.filter(
+        child => !previousGrid.childrenIds.has(child.id)
+      );
+      
+      if (newChildren.length > 0) {
+        this.elementEffects.blurElements(newChildren);
+        
+        gridStructure.push({
+          id: currentGrid.id,
+          gridText: currentGrid.element.innerText,
+          children: newChildren.map(child => ({
+            id: child.id,
+            text: child.text
+          }))
+        });
+      }
+    }
+    
+    // Send for analysis if there are changes
+    if (gridStructure.length > 0) {
+      const analysisData = {
+        timestamp: new Date().toISOString(),
+        totalGrids: gridStructure.length,
+        grids: gridStructure
+      };
+      
+      this.sendGridStructureForAnalysis(analysisData);
+    }
+  }
+
+  sendGridStructureForAnalysis(gridStructure) {
+    if (this.isDisabled || !gridStructure || gridStructure.totalGrids === 0) {
+      return;
+    }
+    this.clearAnalysisTimeout();
+    this.analysisTimeout = setTimeout(() => {
+      if (!this.isDisabled) {
+        this.elementEffects.clearAllBlurs();
+      }
+      this.analysisTimeout = null;
+    }, TIMINGS.ANALYSIS_TIMEOUT);
+    
+    this.messageHandler.sendMessageToBackground({
+      type: MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE,
+      gridStructure: gridStructure
+    }).catch(() => {
+    });
+    
+    this.eventBus.emit(EVENTS.ANALYSIS_REQUESTED, gridStructure);
+  }
+
+  /**
+   * Clear analysis timeout
+   */
+  clearAnalysisTimeout() {
+    if (this.analysisTimeout) {
+      clearTimeout(this.analysisTimeout);
+      this.analysisTimeout = null;
+    }
+  }
+
+  handleDisable(sendResponse) {
+    this.disable();
+    sendResponse(this.messageHandler.createResponse(true, 'Extension disabled and all functionality stopped'));
+  }
+
+  handleEnable(config, sendResponse) {
+    this.enable(config);
+    sendResponse(this.messageHandler.createResponse(true, 'Extension enabled and functionality restored'));
+  }
+
+  handleHideGridChildren(gridInstructions, sendResponse) {
+    if (this.isDisabled) {
+      sendResponse(this.messageHandler.createResponse(false, 'Extension is disabled', { markedCount: 0 }));
+      return;
+    }
+    this.clearAnalysisTimeout();
+    if (!gridInstructions || !Array.isArray(gridInstructions)) {
+      sendResponse(this.messageHandler.createResponse(true, 'No grid instructions provided', { markedCount: 0 }));
+      return;
+    }
+    const clearedCount = this.elementEffects.clearAllBlurs();
+    const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
+    const hidingMethod = this.configManager.getHidingMethod();
+    const markedCount = this.elementEffects.hideElements(elementsToHide, hidingMethod);
+    if (markedCount > 0) {
+      this.notificationManager.incrementBlockedCount(markedCount);
+      this.messageHandler.sendMessageToBackground({
+        type: MESSAGE_TYPES.CONTENT_BLOCKED,
+        blockedCount: markedCount,
+        currentUrl: window.location.href
+      });
+    }
+    sendResponse(this.messageHandler.createResponse(true, 'Grid children hidden', { markedCount }));    
+    this.eventBus.emit(EVENTS.GRID_CHILDREN_HIDDEN, { markedCount });
+  }
+
+  handleStopObserving(sendResponse) {
+    this.domObserver.stopObserving();
+    sendResponse(this.messageHandler.createResponse(true, 'Observer stopped'));
+  }
+  
+  handleUnhideElement(elementId, sendResponse) {
+    if (this.isDisabled) {
+      sendResponse(this.messageHandler.createResponse(false, 'Extension is disabled'));
+      return;
+    }
+    
+    if (!elementId) {
+      sendResponse(this.messageHandler.createResponse(false, 'Missing element ID'));
+      return;
+    }
+    
+    // Find element in grid manager
+    const result = this.gridManager.findChildById(elementId);
+    let success = false;
+    
+    if (result) {
+      const unhiddenCount = this.elementEffects.unhideElements([{
+        id: elementId,
+        element: result.child.element
+      }]);
+      success = unhiddenCount > 0;
+      if (success) {
+        result.child.isHidden = false;
+      }
+    } else {
+      // Try to unhide without element reference
+      const unhiddenCount = this.elementEffects.unhideElements([{
+        id: elementId
+      }]);
+      success = unhiddenCount > 0;
+    }
+    const message = success ? 'Element unhidden' : 'Element not found';
+    sendResponse(this.messageHandler.createResponse(success, message, { elementId }));
+  }
+
+  handleGetHiddenElements(sendResponse) {
+    const hiddenElements = this.gridManager.getHiddenElements();
+    
+    if (!Array.isArray(hiddenElements)) {
+      sendResponse(this.messageHandler.createResponse(false, 'Invalid hidden elements data'));
+      return;
+    }
+    
+    sendResponse(this.messageHandler.createResponse(true, 'Hidden elements retrieved', {
+      hiddenElements: hiddenElements,
+      count: hiddenElements.length
+    }));
+  }
+
+  /**
+   * Destroy the controller and all components
+   */
+  destroy() {
+    this.disable();
+    this.configManager.destroy();
+    this.gridManager.destroy();
+    this.domObserver.destroy();
+    this.navigationManager.destroy();
+    this.messageHandler.destroy();
+    this.notificationManager.destroy();
+    this.elementEffects.destroy();
+    this.eventBus.destroy();
+  }
+} 

@@ -1,0 +1,172 @@
+import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
+import { createLogger } from '../utils/logger.js';
+import Auth from '../auth.js';
+
+/**
+ * AuthHandler - Handles authentication-related messages
+ */
+class AuthHandler {
+  constructor(eventBus, stateManager) {
+    this.eventBus = eventBus;
+    this.stateManager = stateManager;
+    this.logger = createLogger('AuthHandler');
+  }
+
+  getHandlers() {
+    return {
+      [MESSAGE_TYPES.GET_AUTH_STATE]: this.handleGetAuthState.bind(this),
+      [MESSAGE_TYPES.LOGIN]: this.handleLogin.bind(this),
+      [MESSAGE_TYPES.LOGOUT]: this.handleLogout.bind(this),
+      [MESSAGE_TYPES.AUTH_STATE_CHANGE]: this.handleAuthStateChange.bind(this),
+      [MESSAGE_TYPES.MAKE_AUTHENTICATED_REQUEST]: this.handleMakeAuthenticatedRequest.bind(this)
+    };
+  }
+
+  /**
+   * Handle get auth state message
+   */
+  async handleGetAuthState(message, sender) {
+    this.logger.debug('Get auth state requested');
+
+    try {
+      const authStatus = await Auth.checkAuthStatus();
+      
+      this.logger.info('Auth state retrieved', {
+        isAuthenticated: Auth.state.isAuthenticated
+      });
+
+      return {
+        authState: {
+          isAuthenticated: Auth.state.isAuthenticated,
+          user: Auth.state.user
+        }
+      };
+    } catch (error) {
+      this.logger.error('Failed to get auth state', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Handle login message
+   */
+  async handleLogin(message, sender) {
+    this.logger.debug('Login requested');
+
+    try {
+      const result = await Auth.login();
+      
+      if (result.success) {
+        this.eventBus.emit(EVENTS.AUTH_LOGIN_SUCCESS, {
+          user: Auth.state.user
+        });
+        this.logger.info('Login initiated successfully');
+      } else {
+        this.logger.error('Login failed', result.error);
+      }
+
+      return {
+        message: result.success ? 'Login initiated' : 'Login failed',
+        error: result.error
+      };
+    } catch (error) {
+      this.logger.error('Login error', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Handle logout message
+   */
+  async handleLogout(message, sender) {
+    this.logger.debug('Logout requested');
+
+    try {
+      const result = await Auth.logout();
+      
+      if (result.success) {
+        // Update state manager
+        await this.stateManager.setAuthenticated(false);
+        
+        this.eventBus.emit(EVENTS.AUTH_LOGOUT_SUCCESS, {});
+        this.logger.info('Logout successful');
+      } else {
+        this.logger.error('Logout failed', result.error);
+      }
+
+      return {
+        message: result.success ? 'Logout successful' : 'Logout failed',
+        error: result.error
+      };
+    } catch (error) {
+      this.logger.error('Logout error', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Handle auth state change message
+   */
+  async handleAuthStateChange(message, sender) {
+    this.logger.debug('Auth state change', {
+      isAuthenticated: message.isAuthenticated
+    });
+
+    if (message.isAuthenticated === undefined) {
+      throw new Error('Missing auth state');
+    }
+
+    try {
+      // Update state manager
+      await this.stateManager.setAuthenticated(
+        message.isAuthenticated,
+        message.user || null
+      );
+
+      this.logger.info('Auth state updated', {
+        isAuthenticated: message.isAuthenticated
+      });
+
+      return {
+        message: 'Auth state updated'
+      };
+    } catch (error) {
+      this.logger.error('Failed to update auth state', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Handle make authenticated request message
+   */
+  async handleMakeAuthenticatedRequest(message, sender) {
+    this.logger.debug('Authenticated request', {
+      endpoint: message.endpoint
+    });
+
+    if (!message.endpoint) {
+      throw new Error('Missing endpoint');
+    }
+
+    try {
+      const response = await Auth.makeAuthenticatedRequest(
+        message.endpoint,
+        message.options || {}
+      );
+      
+      const data = await response.json();
+      
+      this.logger.info('Authenticated request successful', {
+        endpoint: message.endpoint,
+        status: response.status
+      });
+
+      return { data };
+    } catch (error) {
+      this.logger.error('Authenticated request failed', error);
+      throw error;
+    }
+  }
+}
+
+export default AuthHandler; 
