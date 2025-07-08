@@ -23,25 +23,25 @@ class Logger {
 
   debug(message, ...args) {
     if (this._shouldLog('debug')) {
-      console.log(...this._format('debug', message, ...args));
+      // console.log(...this._format('debug', message, ...args));
     }
   }
 
   info(message, ...args) {
     if (this._shouldLog('info')) {
-      console.log(...this._format('info', message, ...args));
+      // console.log(...this._format('info', message, ...args));
     }
   }
 
   warn(message, ...args) {
     if (this._shouldLog('warn')) {
-      console.warn(...this._format('warn', message, ...args));
+      // console.warn(...this._format('warn', message, ...args));
     }
   }
 
   error(message, ...args) {
     if (this._shouldLog('error')) {
-      console.error(...this._format('error', message, ...args));
+      // console.error(...this._format('error', message, ...args));
     }
   }
 
@@ -64,11 +64,11 @@ export const LoggerConfig = {
   setGlobalLogLevel(level) {
     // This would be used to set log level for all loggers
     // In a real implementation, we'd track all created loggers
-    console.log(`[Logger] Global log level set to: ${level}`);
+    // console.log(`[Logger] Global log level set to: ${level}`);
   },
   
   setGlobalEnabled(enabled) {
-    console.log(`[Logger] Global logging ${enabled ? 'enabled' : 'disabled'}`);
+    // console.log(`[Logger] Global logging ${enabled ? 'enabled' : 'disabled'}`);
   }
 };
 
