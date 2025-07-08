@@ -1,3 +1,4 @@
+
 /**
  * Pure grid detection logic - no state management
  * Updated with "Highest Score v2" algorithm and enhanced dynamic programming
@@ -11,15 +12,11 @@ class GridDetector {
     this.scoreCache = new WeakMap();
   }
 
-  /**
-   * Set tags to ignore during detection
-   * @param {Array<string>} tags - Tag names to ignore
-   */
   setTagsToIgnore(tags) {
     this.tagsToIgnore = tags || [];
   }
 
-  // findAllGridContainers remains the same...
+
   findAllGridContainers() {
     console.time("🧠 Grid Detection");
     const foundGrids = new Set();
@@ -63,6 +60,7 @@ class GridDetector {
       }
     }
 
+
     const gridsArray = Array.from(foundGrids);
     console.timeEnd("🧠 Grid Detection");
     console.log(`🧠 Found ${gridsArray.length} grids`);
@@ -76,12 +74,7 @@ class GridDetector {
       : null;
   }
 
-  /**
-   * FINALIZED: Finds the ancestor with the highest score.
-   * ENHANCED with a score cache to avoid re-calculating scores for common ancestors.
-   * @param {HTMLElement} anchorElement - Starting element
-   * @returns {HTMLElement|null} Card element or null
-   */
+
   findCardAncestor(anchorElement) {
     let currentNode = anchorElement;
     let bestCandidate = null;
@@ -163,7 +156,6 @@ class GridDetector {
     return bestCandidate;
   }
 
-  // generateDeepSignature, isGridValid, and getValidGridChildren remain the same...
   generateDeepSignature(el) {
     if (!el) return "";
     if (this.signatureCache.has(el)) {
@@ -186,6 +178,7 @@ class GridDetector {
       .map((key) => `${key}:${counts[key]}`)
       .join(",");
     signatureParts.push(structure);
+
     const finalSignature = signatureParts.join("|");
     this.signatureCache.set(el, finalSignature);
     return finalSignature;
@@ -205,6 +198,7 @@ class GridDetector {
     if (allTagsToIgnore.has(gridElement.tagName)) {
       return false;
     }
+
     const childrenWithText = Array.from(gridElement.children).filter(
       (child) => {
         const text = child.innerText;
@@ -223,14 +217,32 @@ class GridDetector {
       ...HARDCODED_TAGS_TO_IGNORE,
       ...this.tagsToIgnore.map((tag) => tag.toUpperCase()),
     ]);
+
     return children.filter((child) => {
       if (allTagsToIgnore.has(child.tagName)) {
-        return false;
+        if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
+          console.log('❌ GridDetector: ytd-continuation-item-renderer filtered out by tagsToIgnore');
+        }
+        continue;
       }
+      
       if (child.offsetParent === null) {
-        return false;
+        if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
+          console.log('❌ GridDetector: ytd-continuation-item-renderer filtered out by offsetParent check');
+        }
+        continue;
       }
-      return true;
-    });
+      
+      if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
+        console.log('✅ GridDetector: ytd-continuation-item-renderer passed all checks. HELLO');
+        console.log('🔍 GridDetector: HARDCODED_TAGS_TO_IGNORE:', Array.from(HARDCODED_TAGS_TO_IGNORE));
+        console.log('🔍 GridDetector: this.tagsToIgnore:', this.tagsToIgnore);
+        console.log('🔍 GridDetector: allTagsToIgnore (combined):', Array.from(allTagsToIgnore));
+      }
+      
+      validChildren.push(child);
+    }
+    
+    return validChildren;
   }
 }

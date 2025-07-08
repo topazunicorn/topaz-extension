@@ -106,8 +106,6 @@ class ExtensionController {
     this.gridManager.reset();
     // Load new config for the URL
     await this.configManager.setConfigFromUrl(url);
-    
-  
   }
 
 
