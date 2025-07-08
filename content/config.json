@@ -6,7 +6,8 @@
       "body",
       "video",
       "html5-video-container",
-      "video-stream"
+      "video-stream",
+      "ytd-app"
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "brainrot",
