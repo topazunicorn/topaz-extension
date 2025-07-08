@@ -1,4 +1,3 @@
-
 /**
  * Pure grid detection logic - no state management
  * Updated with "Highest Score v2" algorithm and enhanced dynamic programming
@@ -18,7 +17,6 @@ class GridDetector {
 
 
   findAllGridContainers() {
-    console.time("🧠 Grid Detection");
     const foundGrids = new Set();
     let allElements;
 
@@ -62,8 +60,6 @@ class GridDetector {
 
 
     const gridsArray = Array.from(foundGrids);
-    console.timeEnd("🧠 Grid Detection");
-    console.log(`🧠 Found ${gridsArray.length} grids`);
     return gridsArray;
   }
 
@@ -233,24 +229,11 @@ class GridDetector {
       }
       
       if (allTagsToIgnore.has(child.tagName)) {
-        if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
-          console.log('❌ GridDetector: ytd-continuation-item-renderer filtered out by tagsToIgnore');
-        }
         continue;
       }
       
       if (child.offsetParent === null) {
-        if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
-          console.log('❌ GridDetector: ytd-continuation-item-renderer filtered out by offsetParent check');
-        }
         continue;
-      }
-      
-      if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
-        console.log('✅ GridDetector: ytd-continuation-item-renderer passed all checks. HELLO');
-        console.log('🔍 GridDetector: HARDCODED_TAGS_TO_IGNORE:', Array.from(HARDCODED_TAGS_TO_IGNORE));
-        console.log('🔍 GridDetector: this.tagsToIgnore:', this.tagsToIgnore);
-        console.log('🔍 GridDetector: allTagsToIgnore (combined):', Array.from(allTagsToIgnore));
       }
       
       validChildren.push(child);

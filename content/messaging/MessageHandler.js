@@ -104,7 +104,6 @@ class MessageHandler {
   }
 
   handleUrlChanged(message, sendResponse) {
-    console.log('🧠 TOPAZ MessageHandler 🔄 URL changed detected:', message.url);
     this.eventBus.emit('message:url-changed', { 
       url: message.url, 
       sendResponse 

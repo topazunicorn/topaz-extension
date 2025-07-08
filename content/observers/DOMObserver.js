@@ -1,6 +1,3 @@
-/**
- * Simple DOM mutation observer with basic debouncing
- */
 class DOMObserver {
   constructor(eventBus) {
     this.eventBus = eventBus;
@@ -10,6 +7,7 @@ class DOMObserver {
     this.debounceDelay = 300;
 
     this.handleMutations = this.handleMutations.bind(this);
+    this.processMutations = this.processMutations.bind(this); // Bind this method too
   }
 
   startObserving() {
@@ -24,10 +22,14 @@ class DOMObserver {
       this.isObserving = true;
       return true;
     } catch (error) {
+      console.error("DOMObserver: Failed to start observing.", error);
       return false;
     }
   }
 
+  /**
+   * Stops observing, clears any pending callbacks and empties the mutation buffer.
+   */
   stopObserving() {
     if (this.observer) {
       this.observer.disconnect();
@@ -42,6 +44,11 @@ class DOMObserver {
     this.isObserving = false;
   }
 
+  /**
+   * Handles incoming mutations by adding them to a buffer and scheduling
+   * processing for when the main thread is idle.
+   * @param {MutationRecord[]} mutations - The mutations detected by the observer.
+   */
   handleMutations(mutations) {
     const isFirstMutation = !this.debounceTimeout;
 
@@ -63,6 +70,11 @@ class DOMObserver {
     }, this.debounceDelay);
   }
 
+  /**
+   * Clones the buffered mutation data to avoid holding references to live DOM nodes.
+   * @param {MutationRecord[]} mutations - The array of mutations to clone.
+   * @returns {object[]} Cloned mutation data.
+   */
   cloneMutationData(mutations) {
     return mutations.map((mutation) => ({
       type: mutation.type,
@@ -113,7 +125,7 @@ class DOMObserver {
   }
 
   /**
-   * Destroy observer
+   * Destroys the observer and cleans up resources.
    */
   destroy() {
     this.stopObserving();

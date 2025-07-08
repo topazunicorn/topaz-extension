@@ -174,7 +174,7 @@ class ExtensionController {
       });
     }
 
-    // Handle existing grids with new children
+    // Handle existing grids with new or changed children
     for (const previousGrid of previousGrids) {
       const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
       if (!currentGrid) continue;
