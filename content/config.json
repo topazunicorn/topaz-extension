@@ -12,7 +12,7 @@
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "brainrot",
     "skipExtraction": false,
-    "hidingMethod": "display"
+    "hidingMethod": "highlighting"
   },
   "youtube-results": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/results\\?.*search_query=.*$",
