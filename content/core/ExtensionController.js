@@ -116,11 +116,13 @@ class ExtensionController {
     if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
       return;
     }
-    
-    const previousGrids = this.gridManager.getAllGrids().map(grid => ({
+
+    const previousGrids = this.gridManager.getAllGrids().map((grid) => ({
       id: grid.id,
       element: grid.element,
-      childrenIds: new Set(grid.children.map(child => child.id))
+      childrenData: new Map(
+        grid.children.map((child) => [child.id, child.text]),
+      ),
     }));
     
     // Find new grids
@@ -137,34 +139,43 @@ class ExtensionController {
       gridStructure.push({
         id: grid.id,
         gridText: grid.element.innerText,
-        children: grid.children.map(child => ({
+        children: grid.children.map((child) => ({
           id: child.id,
-          text: child.text
-        }))
+          text: child.text,
+        })),
       });
     }
     
     // Handle existing grids with new children
     for (const previousGrid of previousGrids) {
-      const currentGrid = currentGrids.find(g => g.id === previousGrid.id);
+      const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
       if (!currentGrid) continue;
       
       this.gridManager.updateGridChildren(currentGrid);
       
       const newChildren = currentGrid.children.filter(
-        child => !previousGrid.childrenIds.has(child.id)
+        (child) => !previousGrid.childrenData.has(child.id),
       );
-      
-      if (newChildren.length > 0) {
-        this.elementEffects.blurElements(newChildren);
-        
+
+      // Also check for content changes in existing children
+      const changedChildren = currentGrid.children.filter(
+        (child) =>
+          previousGrid.childrenData.has(child.id) &&
+          previousGrid.childrenData.get(child.id) !== child.text,
+      );
+
+      const childrenToAnalyze = [...newChildren, ...changedChildren];
+
+      if (childrenToAnalyze.length > 0) {
+        this.elementEffects.blurElements(childrenToAnalyze);
+
         gridStructure.push({
           id: currentGrid.id,
           gridText: currentGrid.element.innerText,
-          children: newChildren.map(child => ({
+          children: childrenToAnalyze.map((child) => ({
             id: child.id,
-            text: child.text
-          }))
+            text: child.text,
+          })),
         });
       }
     }
@@ -174,7 +185,7 @@ class ExtensionController {
       const analysisData = {
         timestamp: new Date().toISOString(),
         totalGrids: gridStructure.length,
-        grids: gridStructure
+        grids: gridStructure,
       };
       
       this.sendGridStructureForAnalysis(analysisData);
