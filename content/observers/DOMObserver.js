@@ -1,15 +1,15 @@
-/**
- * Simple DOM mutation observer with basic debouncing
- */
 class DOMObserver {
   constructor(eventBus) {
     this.eventBus = eventBus;
     this.observer = null;
     this.isObserving = false;
-    this.debounceTimeout = null;
-    this.debounceDelay = 300;
-    
+
+    // Replaced debounce logic with properties for idle callback and buffering
+    this.idleCallbackId = null;
+    this.mutationsBuffer = [];
+
     this.handleMutations = this.handleMutations.bind(this);
+    this.processMutations = this.processMutations.bind(this); // Bind this method too
   }
 
   startObserving() {
@@ -24,35 +24,50 @@ class DOMObserver {
       this.isObserving = true;
       return true;
     } catch (error) {
+      console.error("DOMObserver: Failed to start observing.", error);
       return false;
     }
   }
 
+  /**
+   * Stops observing, clears any pending callbacks and empties the mutation buffer.
+   */
   stopObserving() {
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
     }
     
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-      this.debounceTimeout = null;
+    // Cancel any scheduled idle callback to prevent it from running
+    if (this.idleCallbackId) {
+      cancelIdleCallback(this.idleCallbackId);
+      this.idleCallbackId = null;
     }
     
+    this.mutationsBuffer = []; // Clear the buffer
     this.isObserving = false;
   }
 
+  /**
+   * Handles incoming mutations by adding them to a buffer and scheduling
+   * processing for when the main thread is idle.
+   * @param {MutationRecord[]} mutations - The mutations detected by the observer.
+   */
   handleMutations(mutations) {
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-    }
+    // Add all new mutations to our buffer
+    this.mutationsBuffer.push(...mutations);
     
-    const clonedMutations = this.cloneMutationData(mutations);
-    this.debounceTimeout = setTimeout(() => {
-      this.processMutations(clonedMutations);
-    }, this.debounceDelay);
+    // If a callback isn't already scheduled, schedule one now
+    if (!this.idleCallbackId) {
+      this.idleCallbackId = requestIdleCallback(this.processMutations);
+    }
   }
 
+  /**
+   * Clones the buffered mutation data to avoid holding references to live DOM nodes.
+   * @param {MutationRecord[]} mutations - The array of mutations to clone.
+   * @returns {object[]} Cloned mutation data.
+   */
   cloneMutationData(mutations) {
     return mutations.map(mutation => ({
       type: mutation.type,
@@ -67,15 +82,22 @@ class DOMObserver {
     }));
   }
 
-  processMutations(mutations) {
-    if (!this.isObserving) return;
-    
+
+  processMutations() {
+    if (!this.isObserving || this.mutationsBuffer.length === 0) {
+      this.idleCallbackId = null;
+      return;
+    }
+
+    const clonedMutations = this.cloneMutationData(this.mutationsBuffer);
+    this.mutationsBuffer = [];
+
     this.eventBus.emit(EVENTS.DOM_MUTATED, {
-      mutations,
+      mutations: clonedMutations,
       timestamp: Date.now()
     });
     
-    this.debounceTimeout = null;
+    this.idleCallbackId = null;
   }
 
   isCurrentlyObserving() {
@@ -99,7 +121,7 @@ class DOMObserver {
   }
 
   /**
-   * Destroy observer
+   * Destroys the observer and cleans up resources.
    */
   destroy() {
     this.stopObserving();

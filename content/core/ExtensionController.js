@@ -124,12 +124,9 @@ class ExtensionController {
         grid.children.map((child) => [child.id, child.text]),
       ),
     }));
-    
-    // Find new grids
+
     const newGrids = this.gridManager.findAllGridContainers();
     const currentGrids = this.gridManager.getAllGrids();
-    
-    // Process new grids and changed grids
     const gridStructure = [];
     
     // Handle completely new grids
@@ -145,12 +142,12 @@ class ExtensionController {
         })),
       });
     }
-    
-    // Handle existing grids with new children
+
+    // Handle existing grids with new or changed children
     for (const previousGrid of previousGrids) {
       const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
       if (!currentGrid) continue;
-      
+
       this.gridManager.updateGridChildren(currentGrid);
       
       const newChildren = currentGrid.children.filter(
