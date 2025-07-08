@@ -98,13 +98,6 @@ class ConfigManager {
   getTagsToIgnore() {
     return [...this.config.tagsToIgnore];
   }
-  /**
-   * Get command
-   * @returns {string|null} Command
-   */
-  getCommand() {
-    return this.config.command;
-  }
 
   /**
    * Check if extraction should be skipped
