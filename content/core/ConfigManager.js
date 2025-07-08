@@ -25,11 +25,7 @@ class ConfigManager {
    */
   async setConfigFromUrl(url) {
     try {
-      console.log('🧠 TOPAZ ConfigManager 🔍 Processing URL for config:', url);
-      
       await this.loadConfig();
-      
-      console.log('🧠 TOPAZ ConfigManager 📋 Available site configs:', Object.keys(this.siteConfigs));
       
       // Try to match URL against each site config's regex pattern
       let matchedConfig = null;
@@ -40,38 +36,26 @@ class ConfigManager {
           try {
             const pattern = new RegExp(siteConfig.urlPattern);
             if (pattern.test(url)) {
-              console.log('🧠 TOPAZ ConfigManager ✅ URL matches pattern for', siteName);
-              console.log('🧠 TOPAZ ConfigManager 🔍 Pattern:', siteConfig.urlPattern);
               matchedConfig = siteConfig;
               matchedSiteName = siteName;
               break;
-            } else {
-              console.log('🧠 TOPAZ ConfigManager ❌ URL does not match pattern for', siteName, ':', siteConfig.urlPattern);
             }
           } catch (regexError) {
-            console.error('🧠 TOPAZ ConfigManager ⚠️ Invalid regex pattern for', siteName, ':', siteConfig.urlPattern, regexError);
+            console.error('Invalid regex pattern for', siteName, ':', siteConfig.urlPattern, regexError);
           }
-        } else {
-          console.log('🧠 TOPAZ ConfigManager ⚠️ No urlPattern found for', siteName);
         }
       }
       
       if (matchedConfig) {
-        console.log('🧠 TOPAZ ConfigManager ✅ Site config found for', matchedSiteName, ':', matchedConfig);
         this.applyConfig(matchedConfig);
-        console.log('🧠 TOPAZ ConfigManager 🔧 Applied config:', this.config);
         return;
       }
       
-      console.log('🧠 TOPAZ ConfigManager ⚠️ No matching URL pattern found for:', url);
-      
       // No specific config found, use defaults
       this.resetToDefaults();
-      console.log('🧠 TOPAZ ConfigManager 🔧 Reset to default config:', this.config);
     } catch (error) {
-      console.error('🧠 TOPAZ ConfigManager ❌ Error loading config for URL:', url, error);
+      console.error('Error loading config for URL:', url, error);
       this.resetToDefaults();
-      console.log('🧠 TOPAZ ConfigManager 🔧 Fallback to default config:', this.config);
       throw error;
     }
   }
@@ -154,9 +138,6 @@ class ConfigManager {
     }
   }
 
-  /**
-   * Destroy config manager
-   */
   destroy() {
     this.resetConfig();
   }
