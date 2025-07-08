@@ -8,7 +8,7 @@ class DOMObserver {
     this.isObserving = false;
     this.debounceTimeout = null;
     this.debounceDelay = 300;
-    
+
     this.handleMutations = this.handleMutations.bind(this);
   }
 
@@ -19,7 +19,7 @@ class DOMObserver {
       this.observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: true
+        characterData: true,
       });
       this.isObserving = true;
       return true;
@@ -33,28 +33,38 @@ class DOMObserver {
       this.observer.disconnect();
       this.observer = null;
     }
-    
+
     if (this.debounceTimeout) {
       clearTimeout(this.debounceTimeout);
       this.debounceTimeout = null;
     }
-    
+
     this.isObserving = false;
   }
 
   handleMutations(mutations) {
+    const isFirstMutation = !this.debounceTimeout;
+
+    if (isFirstMutation) {
+      console.log(
+        "🧠 TOPAZ MUTATION: DOM mutations detected, starting debounce",
+      );
+      console.time("🧠 TOPAZ MUTATION: Debounce Wait Time");
+    }
+
     if (this.debounceTimeout) {
       clearTimeout(this.debounceTimeout);
     }
-    
+
     const clonedMutations = this.cloneMutationData(mutations);
     this.debounceTimeout = setTimeout(() => {
+      console.timeEnd("🧠 TOPAZ MUTATION: Debounce Wait Time");
       this.processMutations(clonedMutations);
     }, this.debounceDelay);
   }
 
   cloneMutationData(mutations) {
-    return mutations.map(mutation => ({
+    return mutations.map((mutation) => ({
       type: mutation.type,
       target: mutation.target,
       addedNodes: Array.from(mutation.addedNodes),
@@ -63,18 +73,22 @@ class DOMObserver {
       nextSibling: mutation.nextSibling,
       attributeName: mutation.attributeName,
       attributeNamespace: mutation.attributeNamespace,
-      oldValue: mutation.oldValue
+      oldValue: mutation.oldValue,
     }));
   }
 
   processMutations(mutations) {
     if (!this.isObserving) return;
-    
+
+    console.log("🧠 TOPAZ MUTATION: Processing mutations after debounce");
+    console.time("🧠 TOPAZ MUTATION: Mutation Processing Time");
+
     this.eventBus.emit(EVENTS.DOM_MUTATED, {
       mutations,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
-    
+
+    console.timeEnd("🧠 TOPAZ MUTATION: Mutation Processing Time");
     this.debounceTimeout = null;
   }
 
@@ -93,7 +107,7 @@ class DOMObserver {
       this.observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: true
+        characterData: true,
       });
     }
   }
