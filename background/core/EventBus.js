@@ -1,13 +1,8 @@
-/**
- * EventBus - Central event system for background script communication
- * Implements a publish-subscribe pattern for decoupled module communication
- */
 class EventBus {
   constructor() {
     this.events = new Map();
     this.debug = false;
   }
-
   /**
    * Subscribe to an event
    * @param {string} eventName - Name of the event

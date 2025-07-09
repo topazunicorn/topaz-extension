@@ -42,6 +42,10 @@ class MessageHandler {
         this.handleUnhideElement(message, sendResponse);
         break;
         
+      case MESSAGE_TYPES.RESTORE_ALL_ELEMENTS:
+        this.handleRestoreAllElements(message, sendResponse);
+        break;
+        
       case MESSAGE_TYPES.GET_HIDDEN_ELEMENTS:
         this.handleGetHiddenElements(message, sendResponse);
         break;
@@ -97,6 +101,13 @@ class MessageHandler {
   }
 
   /**
+   * Handle RESTORE_ALL_ELEMENTS message
+   */
+  handleRestoreAllElements(message, sendResponse) {
+    this.eventBus.emit('message:restore-all-elements', { sendResponse });
+  }
+
+  /**
    * Handle GET_HIDDEN_ELEMENTS message
    */
   handleGetHiddenElements(message, sendResponse) {
@@ -130,13 +141,6 @@ class MessageHandler {
     });
   }
 
-  /**
-   * Create standardized response
-   * @param {boolean} success - Success status
-   * @param {string} message - Response message
-   * @param {Object} extraData - Additional data
-   * @returns {Object} Response object
-   */
   createResponse(success, message = '', extraData = {}) {
     return {
       success: success,

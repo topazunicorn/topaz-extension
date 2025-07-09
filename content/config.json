@@ -26,7 +26,7 @@
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "search",
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "youtubeChannel": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
