@@ -12,6 +12,7 @@ class ExtensionController {
     // Initialize all managers
     this.configManager = new ConfigManager(this.eventBus);
     this.gridManager = new GridManager();
+    this.elementEffects = new ElementEffects();
     this.domObserver = new DOMObserver(
       this.eventBus,
       this.gridManager,
@@ -21,7 +22,6 @@ class ExtensionController {
     this.navigationManager = new NavigationManager(this.eventBus);
     this.messageHandler = new MessageHandler(this.eventBus);
     this.notificationManager = new NotificationManager();
-    this.elementEffects = new ElementEffects();
 
     // Setup event listeners
     this.setupEventListeners();
