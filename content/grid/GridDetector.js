@@ -5,10 +5,6 @@
 class GridDetector {
   constructor() {
     this.tagsToIgnore = [];
-    // DP Cache 1: For element structural signatures.
-    this.signatureCache = new WeakMap();
-    // DP ENHANCEMENT: DP Cache 2: For ancestor scores.
-    this.scoreCache = new WeakMap();
   }
 
   setTagsToIgnore(tags) {
@@ -18,11 +14,7 @@ class GridDetector {
 
   findAllGridContainers() {
     const foundGrids = new Set();
-    let allElements;
-
-    allElements = Array.from(
-      document.querySelectorAll("body *:nth-child(n+3)"),
-    );
+    const allElements = Array.from(document.querySelectorAll("body *"));
 
     const allTagsToIgnore = new Set([
       ...HARDCODED_TAGS_TO_IGNORE,
@@ -30,6 +22,7 @@ class GridDetector {
     ]);
 
     for (const element of allElements) {
+      // Skip invisible or already processed elements
       if (element.offsetWidth === 0 || element.offsetHeight === 0) continue;
       if (allTagsToIgnore.has(element.tagName)) {
         continue;
@@ -44,8 +37,8 @@ class GridDetector {
       }
       if (isProcessed) continue;
 
+      // Find, validate, and add the grid
       const gridContainer = this.findGridContainer(element);
-
       if (
         gridContainer &&
         !foundGrids.has(gridContainer) &&
@@ -57,7 +50,6 @@ class GridDetector {
         foundGrids.add(gridContainer);
       }
     }
-
 
     const gridsArray = Array.from(foundGrids);
     return gridsArray;
@@ -76,9 +68,9 @@ class GridDetector {
     let bestCandidate = null;
     let highestScore = 0;
 
-    const maxDepth = GRID_VALIDATION.MAX_CARD_DEPTH || 15;
+    const maxDepth = 15;
     const viewportWidth = document.documentElement.clientWidth;
-    const MIN_SIMILAR_ITEMS = GRID_VALIDATION.MIN_SIMILAR_ITEMS || 3;
+    const MIN_SIMILAR_ITEMS = 3;
 
     for (
       let i = 0;
@@ -86,79 +78,57 @@ class GridDetector {
       i++
     ) {
       currentNode = currentNode.parentElement;
+      if (currentNode.tagName === "BODY" || currentNode.tagName === "HTML") break;
 
-      if (currentNode.tagName === "BODY" || currentNode.tagName === "HTML")
-        break;
+      // Ignore elements that are nearly the width of the viewport
+      const elementWidth = currentNode.getBoundingClientRect().width;
+      if (elementWidth / viewportWidth > 0.9) continue;
 
-      let finalScore = -1; // Use -1 to indicate not yet calculated
+      const parent = currentNode.parentElement;
+      if (!parent) continue;
 
-      // DP ENHANCEMENT: Check the score cache first.
-      if (this.scoreCache.has(currentNode)) {
-        finalScore = this.scoreCache.get(currentNode);
-      } else {
-        // --- Gatekeeper 1: Locality Rule ---
-        const elementWidth = currentNode.getBoundingClientRect().width;
-        const widthThreshold = GRID_VALIDATION.VIEWPORT_WIDTH_THRESHOLD || 0.9;
-        if (elementWidth / viewportWidth > widthThreshold) {
-          // Store a score of 0 to prevent re-checking this invalid node.
-          this.scoreCache.set(currentNode, 0);
-          continue;
-        }
+      // --- Scoring Logic ---
 
-        // --- Gatekeeper 2: Cluster Rule ---
-        const parent = currentNode.parentElement;
-        if (!parent) continue;
+      // 1. Cluster Score: How many siblings have the same structure?
+      const siblings = Array.from(parent.children);
+      const ourSignature = this.generateDeepSignature(currentNode);
+      const matchCount = siblings.filter(
+        (s) => this.generateDeepSignature(s) === ourSignature,
+      ).length;
 
-        const siblings = Array.from(parent.children);
-        const ourSignature = this.generateDeepSignature(currentNode);
-        const matchCount = siblings.filter(
-          (s) => this.generateDeepSignature(s) === ourSignature,
+      if (matchCount < MIN_SIMILAR_ITEMS) continue;
+      const CLUSTER_SCORE_CAP = 10;
+      const clusterStrengthScore =
+        Math.min(matchCount, CLUSTER_SCORE_CAP) / CLUSTER_SCORE_CAP;
+
+      // 2. Containment Score: Does this element look like a container?
+      // (A good container has complex children, not just simple text tags)
+      const children = Array.from(currentNode.children);
+      let containmentScore = 0.5; // Default score
+      if (children.length > 0) {
+        const simpleChildrenCount = children.filter((c) =>
+          SIMPLE_CONTENT_TAGS.has(c.tagName),
         ).length;
-
-        if (matchCount < MIN_SIMILAR_ITEMS) {
-          // Store a score of 0 to prevent re-checking this invalid node.
-          this.scoreCache.set(currentNode, 0);
-          continue;
-        }
-
-        // --- If gates are passed, calculate a score ---
-        const CLUSTER_SCORE_CAP = GRID_VALIDATION.CLUSTER_SCORE_CAP || 10;
-        const clusterStrengthScore =
-          Math.min(matchCount, CLUSTER_SCORE_CAP) / CLUSTER_SCORE_CAP;
-
-        const children = Array.from(currentNode.children);
-        let containmentScore = 0.5;
-        if (children.length > 0) {
-          const simpleChildrenCount = children.filter((c) =>
-            SIMPLE_CONTENT_TAGS.has(c.tagName),
-          ).length;
-          const simplicityRatio = simpleChildrenCount / children.length;
-          containmentScore = 1 - simplicityRatio;
-        }
-
-        // Calculate the final score
-        finalScore = clusterStrengthScore * 0.6 + containmentScore * 0.4;
-
-        // DP ENHANCEMENT: Store the newly computed score in the cache.
-        this.scoreCache.set(currentNode, finalScore);
+        const simplicityRatio = simpleChildrenCount / children.length;
+        containmentScore = 1 - simplicityRatio; // Higher score for less simple children
       }
+
+      // Combine scores (cluster strength is more important)
+      const finalScore = clusterStrengthScore * 0.6 + containmentScore * 0.4;
 
       if (finalScore > highestScore) {
         highestScore = finalScore;
         bestCandidate = currentNode;
       }
     }
-
     return bestCandidate;
   }
 
   generateDeepSignature(el) {
     if (!el) return "";
-    if (this.signatureCache.has(el)) {
-      return this.signatureCache.get(el);
-    }
     const signatureParts = [el.tagName];
     const maxDepth = 3;
+
     function traverse(node, depth, counts) {
       if (depth > maxDepth) return;
       for (const child of node.children) {
@@ -167,26 +137,19 @@ class GridDetector {
         traverse(child, depth + 1, counts);
       }
     }
+
     const counts = {};
     traverse(el, 1, counts);
     const sortedKeys = Object.keys(counts).sort();
-    const structure = sortedKeys
-      .map((key) => `${key}:${counts[key]}`)
-      .join(",");
-    signatureParts.push(structure);
+    const structure = sortedKeys.map((key) => `${key}:${counts[key]}`).join(",");
 
-    const finalSignature = signatureParts.join("|");
-    this.signatureCache.set(el, finalSignature);
-    return finalSignature;
+    signatureParts.push(structure);
+    return signatureParts.join("|");
   }
 
   isGridValid(gridElement) {
-    if (
-      !gridElement ||
-      gridElement.children.length < GRID_VALIDATION.MIN_CHILDREN
-    ) {
-      return false;
-    }
+    if (!gridElement || gridElement.children.length < 2) return false;
+
     const allTagsToIgnore = new Set([
       ...HARDCODED_TAGS_TO_IGNORE,
       ...this.tagsToIgnore.map((tag) => tag.toUpperCase()),
@@ -196,12 +159,10 @@ class GridDetector {
     }
 
     const childrenWithText = Array.from(gridElement.children).filter(
-      (child) => {
-        const text = child.innerText;
-        return text && text.trim().length > GRID_VALIDATION.MIN_TEXT_LENGTH;
-      },
+      (child) => child.innerText && child.innerText.trim().length > 10,
     );
-    return childrenWithText.length >= GRID_VALIDATION.MIN_CHILDREN;
+    const MIN_VALID_CHILDREN = 2;
+    return childrenWithText.length >= MIN_VALID_CHILDREN;
   }
 
   getValidGridChildren(gridElement) {
@@ -218,15 +179,6 @@ class GridDetector {
     
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
-      
-      // Debug: Check specifically for ytd-continuation-item-renderer
-      if (child.tagName === 'YTD-CONTINUATION-ITEM-RENDERER') {
-        console.log('🎯 GridDetector: Found ytd-continuation-item-renderer element');
-        console.log('📋 GridDetector: child.tagName:', child.tagName);
-        console.log('🚫 GridDetector: allTagsToIgnore.has(child.tagName):', allTagsToIgnore.has(child.tagName));
-        console.log('📍 GridDetector: child.offsetParent:', child.offsetParent);
-        console.log('👁️ GridDetector: child.offsetParent === null:', child.offsetParent === null);
-      }
       
       if (allTagsToIgnore.has(child.tagName)) {
         continue;
