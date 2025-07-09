@@ -1,13 +1,17 @@
 class DOMObserver {
-  constructor(eventBus) {
+  constructor(eventBus, gridManager, configManager, elementEffects) {
     this.eventBus = eventBus;
+    this.gridManager = gridManager;
+    this.configManager = configManager;
+    this.elementEffects = elementEffects;
+    this.mutationProcessor = new MutationProcessor(gridManager, elementEffects);
     this.observer = null;
     this.isObserving = false;
     this.debounceTimeout = null;
     this.debounceDelay = 300;
 
     this.handleMutations = this.handleMutations.bind(this);
-    this.processMutations = this.processMutations.bind(this); // Bind this method too
+    this.processMutations = this.processMutations.bind(this);
   }
 
   startObserving() {
@@ -95,13 +99,27 @@ class DOMObserver {
     console.log("🧠 TOPAZ MUTATION: Processing mutations after debounce");
     console.time("🧠 TOPAZ MUTATION: Mutation Processing Time");
 
+    // Process the mutations
+    const result = this.processGridMutations();
+
+    // Emit the processed result
     this.eventBus.emit(EVENTS.DOM_MUTATED, {
       mutations,
       timestamp: Date.now(),
+      gridStructure: result.gridStructure,
+      hasChanges: result.hasChanges,
     });
 
     console.timeEnd("🧠 TOPAZ MUTATION: Mutation Processing Time");
     this.debounceTimeout = null;
+  }
+
+  /**
+   * Process grid mutations and return analysis data
+   * @returns {Object} Processing result with grid structure and change status
+   */
+  processGridMutations() {
+    return this.mutationProcessor.processGridMutations();
   }
 
   isCurrentlyObserving() {

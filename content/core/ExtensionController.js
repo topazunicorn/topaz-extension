@@ -12,7 +12,12 @@ class ExtensionController {
     // Initialize all managers
     this.configManager = new ConfigManager(this.eventBus);
     this.gridManager = new GridManager();
-    this.domObserver = new DOMObserver(this.eventBus);
+    this.domObserver = new DOMObserver(
+      this.eventBus,
+      this.gridManager,
+      this.configManager,
+      this.elementEffects,
+    );
     this.navigationManager = new NavigationManager(this.eventBus);
     this.messageHandler = new MessageHandler(this.eventBus);
     this.notificationManager = new NotificationManager();
@@ -143,80 +148,9 @@ class ExtensionController {
       return;
     }
 
-    console.time("🧠 TOPAZ MUTATION: Grid Algorithm");
-    const previousGrids = this.gridManager.getAllGrids().map((grid) => ({
-      id: grid.id,
-      element: grid.element,
-      childrenData: new Map(
-        grid.children.map((child) => [child.id, child.text]),
-      ),
-    }));
-
-    // Find new grids
-    const newGrids = this.gridManager.findAllGridContainers();
-    console.timeEnd("🧠 TOPAZ MUTATION: Grid Algorithm");
-    const currentGrids = this.gridManager.getAllGrids();
-
-    // Process new grids and changed grids
-    const gridStructure = [];
-
-    // Handle completely new grids
-    for (const grid of newGrids) {
-      this.elementEffects.blurElements(grid.children);
-
-      gridStructure.push({
-        id: grid.id,
-        gridText: grid.element.innerText,
-        children: grid.children.map((child) => ({
-          id: child.id,
-          text: child.text,
-        })),
-      });
-    }
-
-    // Handle existing grids with new or changed children
-    for (const previousGrid of previousGrids) {
-      const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
-      if (!currentGrid) continue;
-
-      this.gridManager.updateGridChildren(currentGrid);
-
-      const newChildren = currentGrid.children.filter(
-        (child) => !previousGrid.childrenData.has(child.id),
-      );
-
-      // Also check for content changes in existing children
-      const changedChildren = currentGrid.children.filter(
-        (child) =>
-          previousGrid.childrenData.has(child.id) &&
-          previousGrid.childrenData.get(child.id) !== child.text,
-      );
-
-      const childrenToAnalyze = [...newChildren, ...changedChildren];
-
-      if (childrenToAnalyze.length > 0) {
-        this.elementEffects.blurElements(childrenToAnalyze);
-
-        gridStructure.push({
-          id: currentGrid.id,
-          gridText: currentGrid.element.innerText,
-          children: childrenToAnalyze.map((child) => ({
-            id: child.id,
-            text: child.text,
-          })),
-        });
-      }
-    }
-
-    // Send for analysis if there are changes
-    if (gridStructure.length > 0) {
-      const analysisData = {
-        timestamp: new Date().toISOString(),
-        totalGrids: gridStructure.length,
-        grids: gridStructure,
-      };
-
-      this.sendGridStructureForAnalysis(analysisData);
+    // Handle processed grid structure from DOMObserver
+    if (data.hasChanges && data.gridStructure) {
+      this.sendGridStructureForAnalysis(data.gridStructure);
     }
   }
 
