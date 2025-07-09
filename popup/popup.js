@@ -38,8 +38,14 @@ class PopupState {
   // Main initialization - calls the 3 core initialization functions
   async initialize() {
     await this.initializeUI();
-    await this.initializeState();
     await this.initializeListeners();
+    
+    // Load critical state (extension enabled/disabled) first
+    await this.loadExtensionState();
+    this.updateToggleUI();
+    
+    // Load other state asynchronously without blocking UI
+    this.initializeStateAsync();
     
     // Load data with delays for content script readiness
     setTimeout(() => this.refreshStats(), 100);
@@ -106,6 +112,32 @@ class PopupState {
     }
   }
 
+  // Initialize state asynchronously without blocking UI
+  async initializeStateAsync() {
+    try {
+      // Load stats and auth state in parallel without blocking
+      Promise.all([
+        this.loadStatsFromStorage(),
+        this.getCurrentSiteStats(),
+        this.checkAuthState()
+      ]).then(() => {
+        // Update UI with loaded state
+        this.updateStatsUI();
+        this.updateBlockedItemsUI();
+      }).catch(error => {
+        console.error('Error loading popup state:', error);
+        // Set default values if loading fails
+        this.updateStatsUI();
+        this.updateBlockedItemsUI();
+      });
+    } catch (error) {
+      console.error('Error initializing popup state:', error);
+      // Set default values if initialization fails
+      this.updateStatsUI();
+      this.updateBlockedItemsUI();
+    }
+  }
+
   // Initialize all event listeners
   async initializeListeners() {
     // Toggle button
@@ -145,45 +177,74 @@ class PopupState {
   // Load stats from storage
   async loadStatsFromStorage() {
     try {
-      const result = await chrome.storage.local.get([
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Storage timeout')), 2000)
+      );
+      
+      const storagePromise = chrome.storage.local.get([
         "topazSiteStats",
         "topazGlobalStats",
       ]);
+      
+      const result = await Promise.race([storagePromise, timeoutPromise]);
 
       if (result.topazGlobalStats) {
         this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
       }
     } catch (error) {
-      // ... existing code ...
+      console.warn('Failed to load stats from storage:', error);
+      // Use default values on error
     }
   }
 
   // Get current site stats
   async getCurrentSiteStats() {
     try {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Tabs query timeout')), 2000)
+      );
+      
+      const tabsPromise = chrome.tabs.query({ active: true, currentWindow: true });
+      const tabs = await Promise.race([tabsPromise, timeoutPromise]);
+      
       if (tabs[0]?.url) {
         const url = new URL(tabs[0].url);
         this.currentHostname = url.hostname.replace(/^www\./, "");
 
         const storageKey = `topaz_stats_${this.currentHostname}`;
-        const result = await chrome.storage.local.get([storageKey]);
+        
+        const storageTimeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Storage timeout')), 1000)
+        );
+        
+        const storagePromise = chrome.storage.local.get([storageKey]);
+        const result = await Promise.race([storagePromise, storageTimeoutPromise]);
 
         if (result[storageKey]) {
           this.siteStats.totalBlocked = result[storageKey].blockedToday || 0;
         }
       }
     } catch (error) {
-      // ... existing code ...
+      console.warn('Failed to load current site stats:', error);
+      // Use default values on error
     }
   }
 
   // Check current auth state - returns true/false based on background auth state
   async checkAuthState() {
     try {
-      const response = await this.sendMessageToBackground({
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Auth state timeout')), 2000)
+      );
+      
+      const authPromise = this.sendMessageToBackground({
         type: "GET_AUTH_STATE",
       });
+      
+      const response = await Promise.race([authPromise, timeoutPromise]);
 
       if (response?.success && response.authState) {
         this.authState = response.authState;
@@ -200,6 +261,7 @@ class PopupState {
       
       return false;
     } catch (error) {
+      console.warn('Failed to check auth state:', error);
       return false;
     }
   }
@@ -230,16 +292,26 @@ class PopupState {
   // Refresh stats from background
   async refreshStats() {
     try {
-      await this.getCurrentSiteStats();
+      // Load stats with timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Refresh stats timeout')), 3000)
+      );
       
-      const result = await chrome.storage.local.get(["topazGlobalStats"]);
-      if (result.topazGlobalStats) {
-        this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
-      }
-
+      const refreshPromise = (async () => {
+        await this.getCurrentSiteStats();
+        
+        const result = await chrome.storage.local.get(["topazGlobalStats"]);
+        if (result.topazGlobalStats) {
+          this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
+        }
+      })();
+      
+      await Promise.race([refreshPromise, timeoutPromise]);
       this.updateStatsUI();
     } catch (error) {
-      // ... existing code ...
+      console.warn('Failed to refresh stats:', error);
+      // Update UI with current values even if refresh failed
+      this.updateStatsUI();
     }
   }
 

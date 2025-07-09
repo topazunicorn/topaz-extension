@@ -139,7 +139,6 @@ class ElementEffects {
           break;
 
         case HIDING_METHODS.HIGHLIGHTING:
-          // Grid container is the direct parent of the card element
           const gridContainer = element.parentElement;
           if (gridContainer) {
             gridContainer.style.border = "3px dotted #ff6b6b";
@@ -272,24 +271,36 @@ class ElementEffects {
   }
 
   /**
-   * Restore elements to their original state
-   * @param {Array<HTMLElement>} elements - Elements to restore (optional - if not provided, restores all)
+   * Restore elements that were hidden by hideElements method
+   * @param {Array<HTMLElement>} elements - Elements to restore (optional - if not provided, restores all hidden elements)
    * @returns {number} Number of restored elements
    */
-  restoreElements(elements = null) {
+  async restoreElements(elements = null) {
     let elementsToRestore = [];
 
     if (elements && Array.isArray(elements)) {
       elementsToRestore = elements;
     } else {
-      // Find all elements with state attributes
-      const stateElements = document.querySelectorAll(
-        `[${DATA_ATTRIBUTES.STATE}]`,
+      // Find all elements that were hidden by hideElements method
+      // These are elements with state attributes indicating they were hidden or flagged
+      const hiddenElements = document.querySelectorAll(
+        `[${DATA_ATTRIBUTES.STATE}="${ELEMENT_STATES.HIDDEN}"]`,
       );
-      const collapsedElements = document.querySelectorAll(
-        `.${CSS_CLASSES.COLLAPSED}`,
+      const flaggedElements = document.querySelectorAll(
+        `[${DATA_ATTRIBUTES.STATE}="${ELEMENT_STATES.FLAGGED}"]`,
       );
-      elementsToRestore = [...stateElements, ...collapsedElements];
+      
+      elementsToRestore = [...hiddenElements, ...flaggedElements];
+      
+      console.log(
+        "%c🔧 TOPAZ RESTORE: Found elements to restore",
+        "color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
+        {
+          hiddenElements: hiddenElements.length,
+          flaggedElements: flaggedElements.length,
+          totalToRestore: elementsToRestore.length
+        }
+      );
     }
 
     let restoredCount = 0;
@@ -299,40 +310,52 @@ class ElementEffects {
         return;
       }
 
+      // Get the element's state to determine how it was hidden
+      const state = this.getElementState(element);
       let wasRestored = false;
 
-      // Remove classes
-      if (element.classList.contains(CSS_CLASSES.COLLAPSED)) {
+      // Restore based on hiding method used
+      if (state.hidingMethod === HIDING_METHODS.HEIGHT || element.classList.contains(CSS_CLASSES.COLLAPSED)) {
         element.classList.remove(CSS_CLASSES.COLLAPSED);
         wasRestored = true;
       }
 
-      // Remove inline styles
-      if (element.style.display === "none") {
+      if (state.hidingMethod === HIDING_METHODS.DISPLAY || element.style.display === "none") {
         element.style.removeProperty("display");
         wasRestored = true;
       }
 
-      // Remove highlighting
-      if (
-        element.style.border ||
-        element.style.borderRadius ||
-        element.style.boxShadow
-      ) {
+      if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
+        // Remove highlighting from grid container
+        const gridContainer = element.parentElement;
+        if (gridContainer && document.contains(gridContainer)) {
+          gridContainer.style.removeProperty("border");
+          gridContainer.style.removeProperty("border-radius");
+          gridContainer.style.removeProperty("box-shadow");
+          gridContainer.removeAttribute("data-topaz-grid-highlighted");
+        }
+        // Remove highlighting from individual element
         element.style.removeProperty("border");
         element.style.removeProperty("border-radius");
         element.style.removeProperty("box-shadow");
         wasRestored = true;
       }
 
-      // Remove attributes
+      // Clear state attributes
       if (element.hasAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""))) {
         element.removeAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""));
         wasRestored = true;
       }
 
-      // Clear state
-      this.elementStates.delete(element);
+      // Clear state from WeakMap
+      if (state.hidden || state.flagged) {
+        delete state.hidden;
+        delete state.flagged;
+        delete state.hidingMethod;
+        delete state.elementId;
+        this.setElementState(element, state);
+        wasRestored = true;
+      }
 
       if (wasRestored) {
         restoredCount++;
@@ -350,18 +373,28 @@ class ElementEffects {
         grid.style.removeProperty("box-shadow");
         grid.removeAttribute("data-topaz-grid-highlighted");
       });
-      this.clearAllBlurs();
     }
 
     return restoredCount;
   }
 
   /**
-   * Restore all hidden elements (convenience method)
+   * Restore all elements that were hidden by hideElements method (convenience method)
    * @returns {number} Number of restored elements
    */
-  restoreAllElements() {
-    return this.restoreElements();
+  async restoreAllElements() {
+    console.log(
+      "%c🔧 TOPAZ RESTORE: Starting restoreAllElements",
+      "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;"
+    );
+    const restoredCount = await this.restoreElements();
+    console.log(
+      "%c🔧 TOPAZ RESTORE: Completed restoreAllElements",
+      "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
+      { restoredCount }
+    );
+    
+    return restoredCount;
   }
 
   /**

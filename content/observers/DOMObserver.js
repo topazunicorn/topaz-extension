@@ -1,18 +1,18 @@
+/**
+ * A DOM mutation observer that uses requestIdleCallback for efficient,
+ * non-blocking processing of DOM changes.
+ */
 class DOMObserver {
-  constructor(eventBus, gridManager, configManager, elementEffects) {
+  constructor(eventBus) {
     this.eventBus = eventBus;
-    this.gridManager = gridManager;
-    this.configManager = configManager;
-    this.elementEffects = elementEffects;
-    this.mutationProcessor = new MutationProcessor(gridManager, elementEffects);
     this.observer = null;
     this.isObserving = false;
-    this.debounceTimeout = null;
-    this.debounceDelay = 300;
-
+    this.idleCallbackId = null;
+    this.mutationsBuffer = [];
     this.handleMutations = this.handleMutations.bind(this);
     this.processMutations = this.processMutations.bind(this);
   }
+  
 
   startObserving() {
     if (this.isObserving) return true;
@@ -21,66 +21,46 @@ class DOMObserver {
       this.observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: true,
+        characterData: false
       });
       this.isObserving = true;
       return true;
     } catch (error) {
-      console.error("DOMObserver: Failed to start observing.", error);
+      console.error("DOMObserver failed to start:", error);
       return false;
     }
   }
 
-  /**
-   * Stops observing, clears any pending callbacks and empties the mutation buffer.
-   */
   stopObserving() {
     if (this.observer) {
       this.observer.disconnect();
       this.observer = null;
     }
-
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-      this.debounceTimeout = null;
+    
+    // Important: Cancel any pending idle callback to prevent it from running.
+    if (this.idleCallbackId) {
+      cancelIdleCallback(this.idleCallbackId);
+      this.idleCallbackId = null;
     }
-
+    
+    this.mutationsBuffer = []; // Clear the buffer on stop.
     this.isObserving = false;
   }
 
   /**
-   * Handles incoming mutations by adding them to a buffer and scheduling
-   * processing for when the main thread is idle.
-   * @param {MutationRecord[]} mutations - The mutations detected by the observer.
+   * Buffers mutations and schedules processing for when the browser is idle.
    */
   handleMutations(mutations) {
-    const isFirstMutation = !this.debounceTimeout;
-
-    if (isFirstMutation) {
-      console.log(
-        "🧠 TOPAZ MUTATION: DOM mutations detected, starting debounce",
-      );
-      console.time("🧠 TOPAZ MUTATION: Debounce Wait Time");
+    this.mutationsBuffer.push(...mutations);
+    
+    // Schedule processing only if it's not already scheduled.
+    if (!this.idleCallbackId) {
+      this.idleCallbackId = requestIdleCallback(this.processMutations);
     }
-
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-    }
-
-    const clonedMutations = this.cloneMutationData(mutations);
-    this.debounceTimeout = setTimeout(() => {
-      console.timeEnd("🧠 TOPAZ MUTATION: Debounce Wait Time");
-      this.processMutations(clonedMutations);
-    }, this.debounceDelay);
   }
 
-  /**
-   * Clones the buffered mutation data to avoid holding references to live DOM nodes.
-   * @param {MutationRecord[]} mutations - The array of mutations to clone.
-   * @returns {object[]} Cloned mutation data.
-   */
   cloneMutationData(mutations) {
-    return mutations.map((mutation) => ({
+    return mutations.map(mutation => ({
       type: mutation.type,
       target: mutation.target,
       addedNodes: Array.from(mutation.addedNodes),
@@ -89,37 +69,28 @@ class DOMObserver {
       nextSibling: mutation.nextSibling,
       attributeName: mutation.attributeName,
       attributeNamespace: mutation.attributeNamespace,
-      oldValue: mutation.oldValue,
+      oldValue: mutation.oldValue
     }));
   }
 
-  processMutations(mutations) {
-    if (!this.isObserving) return;
-
-    console.log("🧠 TOPAZ MUTATION: Processing mutations after debounce");
-    console.time("🧠 TOPAZ MUTATION: Mutation Processing Time");
-
-    // Process the mutations
-    const result = this.processGridMutations();
-
-    // Emit the processed result
-    this.eventBus.emit(EVENTS.DOM_MUTATED, {
-      mutations,
-      timestamp: Date.now(),
-      gridStructure: result.gridStructure,
-      hasChanges: result.hasChanges,
-    });
-
-    console.timeEnd("🧠 TOPAZ MUTATION: Mutation Processing Time");
-    this.debounceTimeout = null;
-  }
-
   /**
-   * Process grid mutations and return analysis data
-   * @returns {Object} Processing result with grid structure and change status
+   * Processes all buffered mutations during an idle period.
    */
-  processGridMutations() {
-    return this.mutationProcessor.processGridMutations();
+  processMutations() {
+    if (!this.isObserving || this.mutationsBuffer.length === 0) {
+      this.idleCallbackId = null;
+      return;
+    }
+    
+    const clonedMutations = this.cloneMutationData(this.mutationsBuffer);
+    this.mutationsBuffer = [];
+
+    this.eventBus.emit(EVENTS.DOM_MUTATED, {
+      mutations: clonedMutations,
+      timestamp: Date.now()
+    });
+    
+    this.idleCallbackId = null;
   }
 
   isCurrentlyObserving() {
@@ -137,14 +108,11 @@ class DOMObserver {
       this.observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: true,
+        characterData: false
       });
     }
   }
 
-  /**
-   * Destroys the observer and cleans up resources.
-   */
   destroy() {
     this.stopObserving();
     this.eventBus = null;
