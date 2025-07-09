@@ -408,7 +408,7 @@ class ContentFingerprint {
      * Find if a similar deleted fingerprint exists
      * @param {string} fingerprint - Fingerprint to check
      * @returns {string|null} Similar deleted fingerprint or null
-     */
+     */ 
     findSimilarDeletedFingerprint(fingerprint) {
         for (const deletedFingerprint of this.deletedFingerprints) {
             const distance = this.hammingDistance(fingerprint, deletedFingerprint);
