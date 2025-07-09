@@ -16,6 +16,7 @@ class ElementEffects {
     if (!Array.isArray(elements)) {
       return 0;
     }
+    console.log("blurring elements");
 
     let successCount = 0;
 
@@ -74,6 +75,7 @@ class ElementEffects {
    * @returns {number} Number of elements cleared
    */
   clearAllBlurs() {
+    console.log("Clearing all blur effects");
     // Try attribute selector first
     let blurredElements = document.querySelectorAll(
       `[${DATA_ATTRIBUTES.BLUR_ID}]`,

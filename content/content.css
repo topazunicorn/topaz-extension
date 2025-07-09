@@ -43,7 +43,7 @@
     --topaz-z-index-above: 2;
 
     /* Transitions */
-    --topaz-transition-duration: 0.2s;
+    --topaz-transition-duration: 0s;
     --topaz-transition-easing: ease;
 
     /* Spacing */

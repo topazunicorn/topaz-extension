@@ -28,7 +28,7 @@ class MutationProcessor {
     const newGridData = this.processNewGrids(newGrids);
     gridStructure.push(...newGridData);
 
-    // Process existing grids with changes
+    // Process existing grids with changes (new children only, not text changes)
     const changedGridData = this.processChangedGrids(previousGrids, currentGrids);
     gridStructure.push(...changedGridData);
 
@@ -97,7 +97,7 @@ class MutationProcessor {
       // Update grid children
       this.gridManager.updateGridChildren(currentGrid);
 
-      // Find new and changed children
+      // Find new and changed children (only new children, text changes disabled)
       const childrenToAnalyze = this.findChangedChildren(
         previousGrid.childrenData,
         currentGrid.children
@@ -133,13 +133,15 @@ class MutationProcessor {
       (child) => !previousChildrenData.has(child.id)
     );
 
-    const changedChildren = currentChildren.filter(
-      (child) =>
-        previousChildrenData.has(child.id) &&
-        previousChildrenData.get(child.id) !== child.text
-    );
+    // TEMPORARILY DISABLED: Change detection for existing children
+    // const changedChildren = currentChildren.filter(
+    //   (child) =>
+    //     previousChildrenData.has(child.id) &&
+    //     previousChildrenData.get(child.id) !== child.text
+    // );
 
-    return [...newChildren, ...changedChildren];
+    // return [...newChildren, ...changedChildren];
+    return newChildren;
   }
 
   /**

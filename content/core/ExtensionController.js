@@ -13,6 +13,7 @@ class ExtensionController {
     this.configManager = new ConfigManager(this.eventBus);
     this.gridManager = new GridManager();
     this.elementEffects = new ElementEffects();
+    this.gridAnalysisQueue = new GridAnalysisQueue(this.eventBus);
     this.domObserver = new DOMObserver(
       this.eventBus,
       this.gridManager,
@@ -73,6 +74,11 @@ class ExtensionController {
     this.eventBus.on(EVENTS.CONFIG_UPDATED, (config) => {
       this.handleConfigUpdate(config);
     });
+
+    // Listen for queued analysis requests
+    this.eventBus.on(EVENTS.ANALYSIS_REQUESTED, (data) => {
+      this.handleQueuedAnalysisRequest(data);
+    });
   }
 
   async enable() {
@@ -95,6 +101,7 @@ class ExtensionController {
     this.domObserver.stopObserving();
     this.navigationManager.removeNavigationListeners();
     this.clearAnalysisTimeout();
+    this.gridAnalysisQueue.clearAllQueues();
     this.elementEffects.restoreAllElements();
     this.gridManager.reset();
     this.notificationManager.hide();
@@ -126,6 +133,7 @@ class ExtensionController {
     console.log("🧠 TOPAZ NAVIGATION: URL changed to:", url);
 
     this.clearAnalysisTimeout();
+    this.gridAnalysisQueue.clearAllQueues();
     this.gridManager.reset();
 
     console.time("🧠 TOPAZ NAVIGATION: Config Loading");
@@ -150,24 +158,50 @@ class ExtensionController {
 
     // Handle processed grid structure from DOMObserver
     if (data.hasChanges && data.gridStructure) {
-      this.sendGridStructureForAnalysis(data.gridStructure);
+      this.enqueueGridStructureForAnalysis(data.gridStructure);
     }
   }
 
-  sendGridStructureForAnalysis(gridStructure) {
+  enqueueGridStructureForAnalysis(gridStructure) {
     if (this.isDisabled || !gridStructure || gridStructure.totalGrids === 0) {
       return;
     }
+
+    // Add to queue instead of processing immediately
+    const queued = this.gridAnalysisQueue.enqueueAnalysis(gridStructure);
+    
+    if (queued) {
+      console.log(`📋 QUEUE: Grid structure enqueued for analysis (${gridStructure.totalGrids} grids)`);
+    } else {
+      console.warn(`⚠️ QUEUE: Failed to enqueue grid structure`);
+    }
+  }
+
+  handleQueuedAnalysisRequest(data) {
+    if (this.isDisabled) {
+      return;
+    }
+
+    const gridStructure = data.gridStructure;
+    const queueItem = data.queueItem;
+
     this.clearAnalysisTimeout();
     this.analysisTimeout = setTimeout(() => {
       if (!this.isDisabled) {
         this.elementEffects.clearAllBlurs();
       }
       this.analysisTimeout = null;
+      
+      // Emit analysis complete for queue management
+      this.eventBus.emit(EVENTS.ANALYSIS_COMPLETE, {
+        gridId: queueItem.gridId,
+        success: false,
+        reason: 'timeout'
+      });
     }, TIMINGS.ANALYSIS_TIMEOUT);
 
     console.groupCollapsed(
-      "%c📡 API REQUEST SENT - Grid Analysis",
+      "%c📡 API REQUEST SENT - Grid Analysis (Queued)",
       "color: white; background: #2563eb; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
     );
     console.time("🧠 TOPAZ API: Analysis Response Time");
@@ -185,7 +219,7 @@ class ExtensionController {
           grid.children.forEach((child) => {
             const result = this.gridManager.findChildById(child.id);
             console.log(
-              `  ${child.id}:`,
+              `  ${child.id}: ${child.text}`,
               result
                 ? result.child.element
                 : `Element not found for ID: ${child.id}`,
@@ -202,9 +236,19 @@ class ExtensionController {
         type: MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE,
         gridStructure: gridStructure,
       })
-      .catch(() => {});
+      .catch(() => {
+        // Emit analysis complete on error
+        this.eventBus.emit(EVENTS.ANALYSIS_COMPLETE, {
+          gridId: queueItem.gridId,
+          success: false,
+          reason: 'api_error'
+        });
+      });
+  }
 
-    this.eventBus.emit(EVENTS.ANALYSIS_REQUESTED, gridStructure);
+  sendGridStructureForAnalysis(gridStructure) {
+    // Legacy method - redirect to queue
+    this.enqueueGridStructureForAnalysis(gridStructure);
   }
 
   /**
@@ -309,6 +353,19 @@ class ExtensionController {
       }),
     );
     this.eventBus.emit(EVENTS.GRID_CHILDREN_HIDDEN, { markedCount });
+
+    // Emit analysis complete for queue management
+    if (gridInstructions && Array.isArray(gridInstructions)) {
+      gridInstructions.forEach((instructionObj) => {
+        Object.keys(instructionObj).forEach((gridId) => {
+          this.eventBus.emit(EVENTS.ANALYSIS_COMPLETE, {
+            gridId: gridId,
+            success: true,
+            markedCount: markedCount
+          });
+        });
+      });
+    }
   }
 
   handleStopObserving(sendResponse) {
@@ -383,12 +440,39 @@ class ExtensionController {
   }
 
   /**
+   * Debug method to show queue status
+   */
+  debugQueueStatus() {
+    const status = this.gridAnalysisQueue.getQueueStatus();
+    console.group("🔍 QUEUE DEBUG STATUS");
+    console.log("Total Queues:", status.totalQueues);
+    console.log("Currently Processing:", status.processingCount);
+    
+    if (status.totalQueues > 0) {
+      console.log("Queue Details:");
+      Object.entries(status.queues).forEach(([gridId, queueInfo]) => {
+        console.log(`  Grid ${gridId}:`, {
+          queueLength: queueInfo.queueLength,
+          isProcessing: queueInfo.isProcessing ? "🔄 Yes" : "⭕ No",
+          ageMs: queueInfo.oldestTimestamp ? Date.now() - queueInfo.oldestTimestamp : null
+        });
+      });
+    } else {
+      console.log("No queues active");
+    }
+    console.groupEnd();
+    
+    return status;
+  }
+
+  /**
    * Destroy the controller and all components
    */
   destroy() {
     this.disable();
     this.configManager.destroy();
     this.gridManager.destroy();
+    this.gridAnalysisQueue.destroy();
     this.domObserver.destroy();
     this.navigationManager.destroy();
     this.messageHandler.destroy();

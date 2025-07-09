@@ -9,6 +9,7 @@ class DOMObserver {
     this.isObserving = false;
     this.debounceTimeout = null;
     this.debounceDelay = 300;
+    this.mutationBuffer = [];
 
     this.handleMutations = this.handleMutations.bind(this);
     this.processMutations = this.processMutations.bind(this);
@@ -45,6 +46,7 @@ class DOMObserver {
       this.debounceTimeout = null;
     }
 
+    this.mutationBuffer = [];
     this.isObserving = false;
   }
 
@@ -67,10 +69,14 @@ class DOMObserver {
       clearTimeout(this.debounceTimeout);
     }
 
+    // Accumulate mutations in buffer
     const clonedMutations = this.cloneMutationData(mutations);
+    this.mutationBuffer.push(...clonedMutations);
+
     this.debounceTimeout = setTimeout(() => {
       console.timeEnd("🧠 TOPAZ MUTATION: Debounce Wait Time");
-      this.processMutations(clonedMutations);
+      this.processMutations(this.mutationBuffer);
+      this.mutationBuffer = []; // Clear buffer after processing
     }, this.debounceDelay);
   }
 
