@@ -1,6 +1,4 @@
-/**
- * Main controller that orchestrates all extension components
- */
+
 class ExtensionController {
   constructor() {
     this.isDisabled = false;
@@ -18,9 +16,6 @@ class ExtensionController {
     this.messageHandler.setupMessageListener();
   }
 
-  /**
-   * Setup event listeners for coordination between components
-   */
   setupEventListeners() {
     this.eventBus.on(EVENTS.DOM_MUTATED, (data) => {
       this.handleDOMMutation(data);
@@ -64,7 +59,6 @@ class ExtensionController {
       this.handleUrlChanged(url);
     });
 
-    // Listen for config updates to sync tagsToIgnore with GridManager
     this.eventBus.on(EVENTS.CONFIG_UPDATED, (config) => {
       this.handleConfigUpdate(config);
     });
@@ -73,7 +67,6 @@ class ExtensionController {
   async enable() {
     console.time("🧠 TOPAZ INITIAL: Config Loading");
     
-    // Check if extension is disabled in storage
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
@@ -128,7 +121,6 @@ class ExtensionController {
     const elementsToBlur = this.gridManager.getElementsToBlur();
     this.elementEffects.blurElements(elementsToBlur);
     
-    // Get grid structure and filter out duplicates
     const allGrids = this.gridManager.getAllGrids();
     const gridStructure = {
       timestamp: new Date().toISOString(),
@@ -136,7 +128,6 @@ class ExtensionController {
       grids: []
     };
 
-    // Process each grid and filter children through fingerprinting
     console.group(`🚀 INITIAL EXTRACTION: Processing ${allGrids.length} detected grids`);
     for (const grid of allGrids) {
       console.group(`🔍 INITIAL GRID ANALYSIS: Grid ${grid.id} with ${grid.children.length} children`);
@@ -145,19 +136,16 @@ class ExtensionController {
       
       const childrenToAnalyze = [];
       
-      // Check each child's fingerprint and auto-delete status
       for (const child of grid.children) {
         console.group(`🔍 Child ${child.id} initial analysis check`);
         console.log('Child element:', child.element);
         console.log('Child text:', child.text);
         
-        // Check if content should be auto-deleted based on previous AI decisions
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
         
         if (autoDeleteResult.shouldDelete) {
           console.log(`🗑️ AUTO-DELETE: Child ${child.id} matches previously deleted content (${autoDeleteResult.reason})`);
           
-          // Immediately hide the element without analysis
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
@@ -184,7 +172,6 @@ class ExtensionController {
 
       console.log(`📋 INITIAL ANALYSIS SUMMARY: ${childrenToAnalyze.length}/${grid.children.length} children queued for analysis`);
 
-      // Only add grid if it has children that need analysis
       if (childrenToAnalyze.length > 0) {
         gridStructure.grids.push({
           id: grid.id,
@@ -206,7 +193,6 @@ class ExtensionController {
 
     gridStructure.totalGrids = gridStructure.grids.length;
 
-    // Send for analysis and store fingerprints
     if (gridStructure.totalGrids > 0) {
       console.group(`📤 SENDING FOR INITIAL ANALYSIS: ${gridStructure.totalGrids} grids with content`);
       
@@ -220,7 +206,6 @@ class ExtensionController {
       
       this.sendGridStructureForAnalysis(gridStructure);
       
-      // Store fingerprints of elements being analyzed
       console.time("🧠 TOPAZ INITIAL: Storing fingerprints");
       for (const gridData of gridStructure.grids) {
         const grid = this.gridManager.getGridById(gridData.id);
@@ -257,8 +242,7 @@ class ExtensionController {
       "color: white; background: #ff6b6b; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
     );
     this.clearAnalysisTimeout();
-    this.gridManager.reset();
-    // Clear fingerprints for new page
+    this.gridManager.reset();   
     this.contentFingerprint.clear();
     console.log("🧠 TOPAZ NAVIGATION: Cleared content fingerprints");
 
@@ -278,11 +262,20 @@ class ExtensionController {
   }
 
   handleDOMMutation(data) {
-    if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
+    console.log(`[Topaz mutation] DOM mutation triggered - Extension disabled: ${this.isDisabled}, Skip extraction: ${this.configManager.shouldSkipExtraction()}`);
+    
+    if (this.isDisabled) {
+      console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extension is disabled`);
+      return;
+    }
+    
+    if (this.configManager.shouldSkipExtraction()) {
+      console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extraction should be skipped (likely due to URL filtering or configuration)`);
       return;
     }
 
-    console.time("🧠 TOPAZ MUTATION: Grid Algorithm");
+    console.log(`[Topaz mutation] ✅ Processing DOM mutation - URL: ${window.location.href}`);
+    
     const previousGrids = this.gridManager.getAllGrids().map((grid) => ({
       id: grid.id,
       element: grid.element,
@@ -291,35 +284,18 @@ class ExtensionController {
       ),
     }));
 
-    // Find new grids
     const newGrids = this.gridManager.findAllGridContainers();
-    console.timeEnd("🧠 TOPAZ MUTATION: Grid Algorithm");
     const currentGrids = this.gridManager.getAllGrids();
 
-    // Process new grids and changed grids
     const gridStructure = [];
 
-    // Handle completely new grids
     for (const grid of newGrids) {
-      console.group(`🆕 NEW GRID ANALYSIS: Grid ${grid.id} with ${grid.children.length} children`);
-      console.log('Grid element:', grid.element);
-      console.log('Grid text preview:', grid.element.innerText.substring(0, 100) + '...');
-      
       const childrenToAnalyze = [];
       
-      // Check each child's fingerprint and auto-delete status before adding
       for (const child of grid.children) {
-        console.group(`🔍 Child ${child.id} analysis check`);
-        console.log('Child element:', child.element);
-        console.log('Child text:', child.text);
-        
-        // Check if content should be auto-deleted based on previous AI decisions
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
         
         if (autoDeleteResult.shouldDelete) {
-          console.log(`🗑️ AUTO-DELETE: Child ${child.id} matches previously deleted content (${autoDeleteResult.reason})`);
-          
-          // Immediately hide the element without analysis
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
@@ -327,7 +303,6 @@ class ExtensionController {
           }], hidingMethod);
           
           if (hiddenCount > 0) {
-            console.log(`✅ AUTO-HIDDEN: Child ${child.id}`);
             this.notificationManager.incrementBlockedCount(hiddenCount);
             this.messageHandler.sendMessageToBackground({
               type: MESSAGE_TYPES.CONTENT_BLOCKED,
@@ -337,16 +312,9 @@ class ExtensionController {
           }
         } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
           childrenToAnalyze.push(child);
-          console.log(`✅ QUEUED FOR ANALYSIS: Child ${child.id}`);
-        } else {
-          console.log(`❌ SKIPPED (DUPLICATE): Child ${child.id}`);
         }
-        console.groupEnd();
       }
 
-      console.log(`📋 ANALYSIS SUMMARY: ${childrenToAnalyze.length}/${grid.children.length} children queued for analysis`);
-
-      // Only add grid if it has children that need analysis
       if (childrenToAnalyze.length > 0) {
         this.elementEffects.blurElements(childrenToAnalyze);
 
@@ -358,55 +326,31 @@ class ExtensionController {
             text: child.text,
           })),
         });
-        
-        console.log(`📤 ADDED TO ANALYSIS QUEUE: Grid ${grid.id} with ${childrenToAnalyze.length} children`);
-      } else {
-        console.log(`🚫 GRID SKIPPED: No new content to analyze`);
       }
-      console.groupEnd();
     }
 
-    // Handle existing grids with new or changed children
     for (const previousGrid of previousGrids) {
       const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
       if (!currentGrid) continue;
 
-      console.group(`🔄 EXISTING GRID ANALYSIS: Grid ${currentGrid.id}`);
-      console.log('Grid element:', currentGrid.element);
-
       this.gridManager.updateGridChildren(currentGrid);
 
-      // Find new children (not in previous snapshot)
       const newChildren = currentGrid.children.filter(
         (child) => !previousGrid.childrenData.has(child.id),
       );
 
-      // Check for content changes in existing children
       const changedChildren = currentGrid.children.filter(
         (child) =>
           previousGrid.childrenData.has(child.id) &&
           previousGrid.childrenData.get(child.id) !== child.text,
       );
 
-      console.log(`📊 CHANGE DETECTION: ${newChildren.length} new children, ${changedChildren.length} changed children`);
-
-      // Filter out duplicates using fingerprinting
       const childrenToAnalyze = [];
       
-      // Check new children
-      console.group(`🆕 NEW CHILDREN ANALYSIS (${newChildren.length} found)`);
       for (const child of newChildren) {
-        console.group(`🔍 New child ${child.id} analysis check`);
-        console.log('Child element:', child.element);
-        console.log('Child text:', child.text);
-        
-        // Check if content should be auto-deleted based on previous AI decisions
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
         
         if (autoDeleteResult.shouldDelete) {
-          console.log(`🗑️ AUTO-DELETE: New child ${child.id} matches previously deleted content (${autoDeleteResult.reason})`);
-          
-          // Immediately hide the element without analysis
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
@@ -414,7 +358,6 @@ class ExtensionController {
           }], hidingMethod);
           
           if (hiddenCount > 0) {
-            console.log(`✅ AUTO-HIDDEN: New child ${child.id}`);
             this.notificationManager.incrementBlockedCount(hiddenCount);
             this.messageHandler.sendMessageToBackground({
               type: MESSAGE_TYPES.CONTENT_BLOCKED,
@@ -424,29 +367,13 @@ class ExtensionController {
           }
         } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
           childrenToAnalyze.push(child);
-          console.log(`✅ QUEUED FOR ANALYSIS: New child ${child.id}`);
-        } else {
-          console.log(`❌ SKIPPED (DUPLICATE): New child ${child.id}`);
         }
-        console.groupEnd();
       }
-      console.groupEnd();
       
-      // Check changed children
-      console.group(`🔄 CHANGED CHILDREN ANALYSIS (${changedChildren.length} found)`);
       for (const child of changedChildren) {
-        console.group(`🔍 Changed child ${child.id} analysis check`);
-        console.log('Child element:', child.element);
-        console.log('Old text:', previousGrid.childrenData.get(child.id));
-        console.log('New text:', child.text);
-        
-        // Check if content should be auto-deleted based on previous AI decisions
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
         
         if (autoDeleteResult.shouldDelete) {
-          console.log(`🗑️ AUTO-DELETE: Changed child ${child.id} matches previously deleted content (${autoDeleteResult.reason})`);
-          
-          // Immediately hide the element without analysis
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
@@ -454,7 +381,6 @@ class ExtensionController {
           }], hidingMethod);
           
           if (hiddenCount > 0) {
-            console.log(`✅ AUTO-HIDDEN: Changed child ${child.id}`);
             this.notificationManager.incrementBlockedCount(hiddenCount);
             this.messageHandler.sendMessageToBackground({
               type: MESSAGE_TYPES.CONTENT_BLOCKED,
@@ -464,15 +390,8 @@ class ExtensionController {
           }
         } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
           childrenToAnalyze.push(child);
-          console.log(`✅ QUEUED FOR ANALYSIS: Changed child ${child.id}`);
-        } else {
-          console.log(`❌ SKIPPED (DUPLICATE): Changed child ${child.id}`);
         }
-        console.groupEnd();
       }
-      console.groupEnd();
-
-      console.log(`📋 ANALYSIS SUMMARY: ${childrenToAnalyze.length}/${newChildren.length + changedChildren.length} children queued for analysis`);
 
       if (childrenToAnalyze.length > 0) {
         this.elementEffects.blurElements(childrenToAnalyze);
@@ -485,25 +404,14 @@ class ExtensionController {
             text: child.text,
           })),
         });
-        
-        console.log(`📤 ADDED TO ANALYSIS QUEUE: Grid ${currentGrid.id} with ${childrenToAnalyze.length} children`);
-      } else {
-        console.log(`🚫 GRID SKIPPED: No new content to analyze`);
       }
-      console.groupEnd();
     }
 
-    // Send for analysis if there are changes
     if (gridStructure.length > 0) {
-      console.group(`📤 SENDING FOR ANALYSIS: ${gridStructure.length} grids with content`);
-      
       let totalChildrenForAnalysis = 0;
       gridStructure.forEach(grid => {
         totalChildrenForAnalysis += grid.children.length;
-        console.log(`Grid ${grid.id}: ${grid.children.length} children`);
       });
-      
-      console.log(`📊 FINAL ANALYSIS SUMMARY: ${totalChildrenForAnalysis} total children being sent for analysis`);
       
       const analysisData = {
         timestamp: new Date().toISOString(),
@@ -513,8 +421,6 @@ class ExtensionController {
 
       this.sendGridStructureForAnalysis(analysisData);
       
-      // Store fingerprints of elements being sent for analysis
-      console.time("🧠 TOPAZ: Storing fingerprints");
       for (const grid of gridStructure) {
         const gridObj = this.gridManager.getGridById(grid.id);
         if (gridObj) {
@@ -527,20 +433,11 @@ class ExtensionController {
           }
           
           if (elementsToStore.length > 0) {
-            const results = this.contentFingerprint.storeFingerprints(elementsToStore);
-            console.log(`📝 TOPAZ: Stored ${results.stored} fingerprints for grid ${grid.id}`);
+            this.contentFingerprint.storeFingerprints(elementsToStore);
           }
         }
       }
-      console.timeEnd("🧠 TOPAZ: Storing fingerprints");
-      console.groupEnd();
-    } else {
-      console.log(`🚫 NO ANALYSIS NEEDED: All content was duplicate or no changes detected`);
     }
-    
-    // Log fingerprint statistics
-    const stats = this.contentFingerprint.getStats();
-    console.log(`📊 TOPAZ Fingerprint Stats: ${stats.totalFingerprints} unique fingerprints stored (threshold: ${stats.hammingThreshold}, min length: ${stats.minTextLength})`);
   }
 
   sendGridStructureForAnalysis(gridStructure) {
@@ -560,7 +457,6 @@ class ExtensionController {
       "color: white; background: #2563eb; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
     );
 
-    // Show actual DOM elements being sent for analysis
     if (gridStructure && gridStructure.grids) {
       gridStructure.grids.forEach((grid, index) => {
         const gridObj = this.gridManager.getGridById(grid.id);
@@ -595,9 +491,6 @@ class ExtensionController {
     this.eventBus.emit(EVENTS.ANALYSIS_REQUESTED, gridStructure);
   }
 
-  /**
-   * Clear analysis timeout
-   */
   clearAnalysisTimeout() {
     if (this.analysisTimeout) {
       clearTimeout(this.analysisTimeout);
@@ -648,8 +541,6 @@ class ExtensionController {
     }
     const clearedCount = this.elementEffects.clearAllBlurs();
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
-    
-    // Mark fingerprints of hidden elements as deleted for future auto-deletion
     if (elementsToHide.length > 0) {
       const deletionResults = this.contentFingerprint.markFingerprintsAsDeleted(
         elementsToHide.map(el => el.element)
@@ -699,7 +590,6 @@ class ExtensionController {
       return;
     }
 
-    // Find element in grid manager
     const result = this.gridManager.findChildById(elementId);
     let success = false;
 
@@ -715,7 +605,6 @@ class ExtensionController {
         result.child.isHidden = false;
       }
     } else {
-      // Try to unhide without element reference
       const unhiddenCount = this.elementEffects.unhideElements([
         {
           id: elementId,
@@ -766,9 +655,6 @@ class ExtensionController {
     }
   }
 
-  /**
-   * Destroy the controller and all components
-   */
   destroy() {
     this.disable();
     this.configManager.destroy();
