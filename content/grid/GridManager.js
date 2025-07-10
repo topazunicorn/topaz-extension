@@ -36,10 +36,9 @@ class GridManager {
         }
       }
     }
-
     return newGrids;
   }
-
+  
   /**
    * Add a new grid
    * @param {HTMLElement} gridElement - Grid element
@@ -80,39 +79,40 @@ class GridManager {
       return false;
     }
 
-    // Store old children state
-    const oldChildrenMap = new Map();
-    if (gridObject.children) {
-      gridObject.children.forEach(child => {
-        oldChildrenMap.set(child.id, {
-          isHidden: child.isHidden,
-          element: child.element
-        });
-      });
+    // Get current valid children from DOM
+    const validChildren = this.gridDetector.getValidGridChildren(gridObject.element);
+
+    // If no existing children, initialize
+    if (!gridObject.children) {
+      gridObject.children = [];
     }
 
-    // Get valid children
-    const validChildren = this.gridDetector.getValidGridChildren(gridObject.element);
-    const newChildren = [];
-
-    validChildren.forEach((child, index) => {
-      const childId = `${gridObject.id}c${index}`;
-      const childObject = {
-        id: childId,
-        element: child,
-        text: child.innerText
-      };
-
-      // Preserve hidden state if child was previously tracked
-      const oldChild = oldChildrenMap.get(childId);
-      if (oldChild && oldChild.element === child && oldChild.isHidden) {
-        childObject.isHidden = true;
+    // Find max existing index for ID generation
+    let maxIndex = -1;
+    gridObject.children.forEach(child => {
+      const indexMatch = child.id.match(/c(\d+)$/);
+      if (indexMatch) {
+        const index = parseInt(indexMatch[1]);
+        if (index > maxIndex) maxIndex = index;
       }
+    });
+    let nextIndex = maxIndex + 1;
 
-      newChildren.push(childObject);
+    // Add new children that aren't already tracked
+    validChildren.forEach(child => {
+      const isAlreadyTracked = gridObject.children.some(c => c.element === child);
+      if (!isAlreadyTracked) {
+        const childId = `${gridObject.id}c${nextIndex++}`;
+        const childObject = {
+          id: childId,
+          element: child,
+          text: child.innerText
+        };
+        // New children start with isHidden undefined/false
+        gridObject.children.push(childObject);
+      }
     });
 
-    gridObject.children = newChildren;
     return true;
   }
 

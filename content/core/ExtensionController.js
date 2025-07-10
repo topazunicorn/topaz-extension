@@ -635,35 +635,6 @@ class ExtensionController {
       return;
     }
     this.clearAnalysisTimeout();
-    console.groupCollapsed(
-      "%c✅ API RESPONSE RECEIVED - Grid Analysis Complete",
-      "color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
-    );
-
-    // Show actual DOM elements being hidden
-    if (gridInstructions && Array.isArray(gridInstructions)) {
-      gridInstructions.forEach((instructionObj, index) => {
-        console.log(`Instruction ${index + 1}:`, instructionObj);
-        Object.entries(instructionObj).forEach(([gridId, childIds]) => {
-          const gridObj = this.gridManager.getGridById(gridId);
-          console.log(
-            `Grid ${gridId} DOM element:`,
-            gridObj ? gridObj.element : `Grid not found for ID: ${gridId}`,
-          );
-          console.groupCollapsed(`Hiding ${childIds.length} child elements:`);
-          childIds.forEach((childId) => {
-            const result = this.gridManager.findChildById(childId);
-            if (result && result.child.element) {
-              console.log(`  ${childId}:`, result.child.element);
-            } else {
-              console.log(`  ${childId}: Element not found`);
-            }
-          });
-          console.groupEnd();
-        });
-      });
-    }
-    console.groupEnd();
 
     if (!gridInstructions || !Array.isArray(gridInstructions)) {
       sendResponse(
@@ -677,15 +648,12 @@ class ExtensionController {
     }
     const clearedCount = this.elementEffects.clearAllBlurs();
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
-        // Mark fingerprints of hidden elements as deleted for future auto-deletion
+    
+    // Mark fingerprints of hidden elements as deleted for future auto-deletion
     if (elementsToHide.length > 0) {
-      console.time("🧠 TOPAZ: Marking fingerprints as deleted");
       const deletionResults = this.contentFingerprint.markFingerprintsAsDeleted(
         elementsToHide.map(el => el.element)
       );
-      console.timeEnd("🧠 TOPAZ: Marking fingerprints as deleted");
-      
-      console.log(`🗑️ DELETION TRACKING: Marked ${deletionResults.marked} new fingerprints as deleted (${deletionResults.alreadyDeleted} were already deleted)`);
     }
     const hidingMethod = this.configManager.getHidingMethod();
     const markedCount = this.elementEffects.hideElements(
