@@ -7,7 +7,6 @@ class ExtensionController {
     this.configManager = new ConfigManager(this.eventBus);
     this.gridManager = new GridManager();
     this.domObserver = new DOMObserver(this.eventBus);
-    this.navigationManager = new NavigationManager(this.eventBus);
     this.messageHandler = new MessageHandler(this.eventBus);
     this.notificationManager = new NotificationManager();
     this.elementEffects = new ElementEffects();
@@ -95,12 +94,24 @@ class ExtensionController {
     } catch (error) {
       console.warn("🧠 TOPAZ INITIAL: Could not check extension enabled state, proceeding with initialization", error);
     }
+    try {
+      const response = await this.messageHandler.sendMessageToBackground({ type: MESSAGE_TYPES.GET_AUTH_STATE });
+      
+      if (!response?.authState?.isAuthenticated) {
+        console.log("🧠 TOPAZ INITIAL: User not authenticated, skipping initial extraction");
+        this.isDisabled = true;
+        this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
+        console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
+        return;
+      }
+    } catch (error) {
+      console.warn("🧠 TOPAZ INITIAL: Could not check authentication status, proceeding with initialization", error);
+    }
     
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
     console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
 
-    this.navigationManager.setupNavigationListeners();
     if (!this.configManager.shouldSkipExtraction()) {
       console.time("🧠 TOPAZ INITIAL: Grid Detection");
       this.performInitialExtraction();
@@ -113,7 +124,6 @@ class ExtensionController {
     console.log("🧠 TOPAZ DISABLE: Disabling extension");
     this.isDisabled = true;
     this.domObserver.stopObserving();
-    this.navigationManager.removeNavigationListeners();
     this.clearAnalysisTimeout();
     await this.elementEffects.restoreAllElements();
     this.gridManager.reset();
@@ -654,7 +664,6 @@ class ExtensionController {
     this.configManager.destroy();
     this.gridManager.destroy();
     this.domObserver.destroy();
-    this.navigationManager.destroy();
     this.messageHandler.destroy();
     this.notificationManager.destroy();
     this.elementEffects.destroy();
