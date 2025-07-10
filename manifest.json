@@ -20,9 +20,7 @@
         "content/grid/ContentFingerprint.js",
         "content/ui/ElementEffects.js",
         "content/ui/NotificationManager.js",
-        "content/observers/MutationProcessor.js",
         "content/observers/DOMObserver.js",
-        "content/observers/NavigationManager.js",
         "content/messaging/MessageHandler.js",
         "content/core/ExtensionController.js",
         "content/index.js"
