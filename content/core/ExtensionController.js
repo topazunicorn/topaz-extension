@@ -64,6 +64,18 @@ class ExtensionController {
     });
   }
 
+  handleConfigUpdate(config) {
+    if (!config) {
+      return;
+    }
+    if (config.tagsToIgnore) {
+      this.gridManager.setTagsToIgnore(config.tagsToIgnore);
+    }
+    if (config.tagsToCollapse) {
+      this.elementEffects.hideElementsBySelectors(config.tagsToCollapse, config.hidingMethod);
+    }
+  }
+
   async enable() {
     console.time("🧠 TOPAZ INITIAL: Config Loading");
     
@@ -114,9 +126,8 @@ class ExtensionController {
     if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
       return;
     }
-    console.time("🧠 TOPAZ INITIAL: Grid Algorithm");
+    console.log("🧠 TOPAZ INITIAL: Performing initial extraction");
     this.gridManager.findAllGridContainers();
-    console.timeEnd("🧠 TOPAZ INITIAL: Grid Algorithm");
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
     this.elementEffects.blurElements(elementsToBlur);
@@ -237,28 +248,10 @@ class ExtensionController {
   }
 
   async handleUrlChanged(url) {
-    console.log(
-      "%c🚀 NAVIGATION DETECTED - NEW PAGE LOAD 🚀",
-      "color: white; background: #ff6b6b; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
-    );
     this.clearAnalysisTimeout();
     this.gridManager.reset();   
     this.contentFingerprint.clear();
-    console.log("🧠 TOPAZ NAVIGATION: Cleared content fingerprints");
-
-    console.time("🧠 TOPAZ NAVIGATION: Config Loading");
     await this.configManager.setConfigFromUrl(url);
-    console.timeEnd("🧠 TOPAZ NAVIGATION: Config Loading");
-
-    console.timeEnd("🧠 TOPAZ NAVIGATION: Total Navigation Time");
-  }
-
-  handleConfigUpdate(config) {
-    if (!config || !config.tagsToIgnore) {
-      return;
-    }
-
-    this.gridManager.setTagsToIgnore(config.tagsToIgnore);
   }
 
   handleDOMMutation(data) {
@@ -283,12 +276,9 @@ class ExtensionController {
         grid.children.map((child) => [child.id, child.text]),
       ),
     }));
-
     const newGrids = this.gridManager.findAllGridContainers();
     const currentGrids = this.gridManager.getAllGrids();
-
     const gridStructure = [];
-
     for (const grid of newGrids) {
       const childrenToAnalyze = [];
       
@@ -438,6 +428,12 @@ class ExtensionController {
         }
       }
     }
+
+    const currentConfig = this.configManager.getConfig();
+    if (currentConfig && currentConfig.tagsToCollapse) {
+      this.elementEffects.hideElementsBySelectors(currentConfig.tagsToCollapse, currentConfig.hidingMethod);
+    }
+    
   }
 
   sendGridStructureForAnalysis(gridStructure) {

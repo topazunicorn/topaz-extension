@@ -171,6 +171,35 @@ class ElementEffects {
   }
 
   /**
+   * Hide elements matching the given CSS selectors using specified method
+   * @param {string[]} selectors - Array of CSS selectors
+   * @param {string} method - Hiding method (display, height, highlighting)
+   * @returns {number} Number of successfully hidden elements
+   */
+  hideElementsBySelectors(selectors, method = HIDING_METHODS.DISPLAY) {
+    if (!Array.isArray(selectors)) {
+      return 0;
+    }
+
+    let elementsToHide = [];
+
+    selectors.forEach(selector => {
+      const matchedElements = document.querySelectorAll(selector);
+      matchedElements.forEach(element => {
+        // Generate a unique ID if not already present
+        let id = element.getAttribute('data-topaz-id');
+        if (!id) {
+          id = 'topaz-' + Math.random().toString(36).substr(2, 9);
+          element.setAttribute('data-topaz-id', id);
+        }
+        elementsToHide.push({ id, element });
+      });
+    });
+
+    return this.hideElements(elementsToHide, method);
+  }
+
+  /**
    * Unhide elements by ID
    * @param {Array<{id: string, element?: HTMLElement}>} elements - Elements to unhide (element is optional)
    * @returns {number} Number of successfully unhidden elements
