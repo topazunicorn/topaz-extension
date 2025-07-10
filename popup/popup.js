@@ -8,8 +8,9 @@ class PopupState {
     // Configuration
     this.stagingWebsite = "preview.topazblock.com";
     
-    // State variables
+    // State variablesww
     this.isExtensionEnabled = true;
+    this.isDisabledDueToAuth = false;
     this.siteStats = {
       siteName: "",
       totalBlocked: 0,
@@ -38,8 +39,21 @@ class PopupState {
   // Main initialization - calls the 3 core initialization functions
   async initialize() {
     await this.initializeUI();
-    await this.initializeState();
     await this.initializeListeners();
+    
+    // Load critical state (extension enabled/disabled) first
+    await this.loadExtensionState();
+    
+    // Check auth state and disable extension if not authenticated
+    const isAuthenticated = await this.checkAuthState();
+    if (!isAuthenticated) {
+      await this.disableExtensionDueToAuth();
+    }
+    
+    this.updateToggleUI();
+    
+    // Load other state asynchronously without blocking UI
+    this.initializeStateAsync();
     
     // Load data with delays for content script readiness
     setTimeout(() => this.refreshStats(), 100);
@@ -52,6 +66,8 @@ class PopupState {
     this.elements = {
       enableToggle: document.getElementById("enableToggle"),
       toggleStatus: document.getElementById("toggleStatus"),
+      loginTip: document.getElementById("loginTip"),
+      tipLoginButton: document.getElementById("tipLoginButton"),
       blockedCountEl: document.getElementById("blockedCount"),
       totalBlockedEl: document.getElementById("totalBlocked"),
       blockedItemsList: document.getElementById("blockedItemsList"),
@@ -106,6 +122,32 @@ class PopupState {
     }
   }
 
+  // Initialize state asynchronously without blocking UI
+  async initializeStateAsync() {
+    try {
+      // Load stats and auth state in parallel without blocking
+      Promise.all([
+        this.loadStatsFromStorage(),
+        this.getCurrentSiteStats(),
+        this.checkAuthState()
+      ]).then(() => {
+        // Update UI with loaded state
+        this.updateStatsUI();
+        this.updateBlockedItemsUI();
+      }).catch(error => {
+        console.error('Error loading popup state:', error);
+        // Set default values if loading fails
+        this.updateStatsUI();
+        this.updateBlockedItemsUI();
+      });
+    } catch (error) {
+      console.error('Error initializing popup state:', error);
+      // Set default values if initialization fails
+      this.updateStatsUI();
+      this.updateBlockedItemsUI();
+    }
+  }
+
   // Initialize all event listeners
   async initializeListeners() {
     // Toggle button
@@ -117,6 +159,9 @@ class PopupState {
 
     // Main login button (profile page)
     this.elements.mainLoginButton?.addEventListener("click", () => this.handleLoginClick());
+
+    // Tip login button (in login tip)
+    this.elements.tipLoginButton?.addEventListener("click", () => this.handleLoginClick());
 
     // Main logout button (profile page)
     this.elements.mainLogoutButton?.addEventListener("click", () => this.handleLogout());
@@ -142,48 +187,116 @@ class PopupState {
     }
   }
 
+  // Disable extension due to authentication requirement
+  async disableExtensionDueToAuth() {
+    try {
+      this.isDisabledDueToAuth = true;
+      
+      // Send disable message to background
+      const response = await this.sendMessageToBackground({
+        type: "EXTENSION_TOGGLED",
+        enabled: false,
+      });
+
+      if (response?.success) {
+        this.isExtensionEnabled = false;
+      }
+    } catch (error) {
+      console.error('Failed to disable extension due to auth:', error);
+    }
+  }
+
+  // Enable extension after successful authentication
+  async enableExtensionAfterAuth() {
+    try {
+      this.isDisabledDueToAuth = false;
+      
+      // Send enable message to background
+      const response = await this.sendMessageToBackground({
+        type: "EXTENSION_TOGGLED",
+        enabled: true,
+      });
+
+      if (response?.success) {
+        this.isExtensionEnabled = true;
+        this.updateToggleUI();
+      }
+    } catch (error) {
+      console.error('Failed to enable extension after auth:', error);
+    }
+  }
+
   // Load stats from storage
   async loadStatsFromStorage() {
     try {
-      const result = await chrome.storage.local.get([
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Storage timeout')), 2000)
+      );
+      
+      const storagePromise = chrome.storage.local.get([
         "topazSiteStats",
         "topazGlobalStats",
       ]);
+      
+      const result = await Promise.race([storagePromise, timeoutPromise]);
 
       if (result.topazGlobalStats) {
         this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
       }
     } catch (error) {
-      // ... existing code ...
+      console.warn('Failed to load stats from storage:', error);
+      // Use default values on error
     }
   }
 
   // Get current site stats
   async getCurrentSiteStats() {
     try {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Tabs query timeout')), 2000)
+      );
+      
+      const tabsPromise = chrome.tabs.query({ active: true, currentWindow: true });
+      const tabs = await Promise.race([tabsPromise, timeoutPromise]);
+      
       if (tabs[0]?.url) {
         const url = new URL(tabs[0].url);
         this.currentHostname = url.hostname.replace(/^www\./, "");
 
         const storageKey = `topaz_stats_${this.currentHostname}`;
-        const result = await chrome.storage.local.get([storageKey]);
+        
+        const storageTimeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Storage timeout')), 1000)
+        );
+        
+        const storagePromise = chrome.storage.local.get([storageKey]);
+        const result = await Promise.race([storagePromise, storageTimeoutPromise]);
 
         if (result[storageKey]) {
           this.siteStats.totalBlocked = result[storageKey].blockedToday || 0;
         }
       }
     } catch (error) {
-      // ... existing code ...
+      console.warn('Failed to load current site stats:', error);
+      // Use default values on error
     }
   }
 
   // Check current auth state - returns true/false based on background auth state
   async checkAuthState() {
     try {
-      const response = await this.sendMessageToBackground({
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Auth state timeout')), 2000)
+      );
+      
+      const authPromise = this.sendMessageToBackground({
         type: "GET_AUTH_STATE",
       });
+      
+      const response = await Promise.race([authPromise, timeoutPromise]);
 
       if (response?.success && response.authState) {
         this.authState = response.authState;
@@ -200,6 +313,9 @@ class PopupState {
       
       return false;
     } catch (error) {
+      console.warn('Failed to check auth state:', error);
+      this.authState = { isAuthenticated: false, user: null };
+      this.updateAuthUI();
       return false;
     }
   }
@@ -230,16 +346,26 @@ class PopupState {
   // Refresh stats from background
   async refreshStats() {
     try {
-      await this.getCurrentSiteStats();
+      // Load stats with timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Refresh stats timeout')), 3000)
+      );
       
-      const result = await chrome.storage.local.get(["topazGlobalStats"]);
-      if (result.topazGlobalStats) {
-        this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
-      }
-
+      const refreshPromise = (async () => {
+        await this.getCurrentSiteStats();
+        
+        const result = await chrome.storage.local.get(["topazGlobalStats"]);
+        if (result.topazGlobalStats) {
+          this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
+        }
+      })();
+      
+      await Promise.race([refreshPromise, timeoutPromise]);
       this.updateStatsUI();
     } catch (error) {
-      // ... existing code ...
+      console.warn('Failed to refresh stats:', error);
+      // Update UI with current values even if refresh failed
+      this.updateStatsUI();
     }
   }
 
@@ -272,6 +398,12 @@ class PopupState {
           isAuthenticated: message.isAuthenticated,
           user: message.user
         };
+        
+        // If user logged in and extension was disabled due to auth, re-enable it
+        if (message.isAuthenticated && this.isDisabledDueToAuth) {
+          this.enableExtensionAfterAuth();
+        }
+        
         this.updateAuthUI();
         this.updateStatsUI();
         break;
@@ -383,12 +515,26 @@ class PopupState {
   updateToggleUI() {
     if (!this.elements.enableToggle || !this.elements.toggleStatus) return;
 
-    if (this.isExtensionEnabled) {
-      this.elements.enableToggle.className = "toggle-button enabled";
-      this.elements.toggleStatus.textContent = "enabled";
+    if (this.isDisabledDueToAuth) {
+      // Hide toggle button and show login tip
+      this.elements.enableToggle.style.display = "none";
+      if (this.elements.loginTip) {
+        this.elements.loginTip.classList.remove("hidden");
+      }
     } else {
-      this.elements.enableToggle.className = "toggle-button disabled";
-      this.elements.toggleStatus.textContent = "disabled";
+      // Show toggle button and hide login tip
+      this.elements.enableToggle.style.display = "block";
+      if (this.elements.loginTip) {
+        this.elements.loginTip.classList.add("hidden");
+      }
+      
+      if (this.isExtensionEnabled) {
+        this.elements.enableToggle.className = "toggle-button enabled";
+        this.elements.toggleStatus.textContent = "enabled";
+      } else {
+        this.elements.enableToggle.className = "toggle-button disabled";
+        this.elements.toggleStatus.textContent = "disabled";
+      }
     }
   }
 
