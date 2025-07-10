@@ -253,7 +253,7 @@ class ElementEffects {
   getHiddenElements() {
     const hiddenElements = [];
     const elements = document.querySelectorAll(
-      `[${DATA_ATTRIBUTES.STATE}="${ELEMENT_STATES.HIDDEN}"]`,
+      `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.HIDDEN}"]`,
     );
 
     elements.forEach((element) => {
@@ -266,7 +266,6 @@ class ElementEffects {
         });
       }
     });
-
     return hiddenElements;
   }
 
@@ -281,13 +280,11 @@ class ElementEffects {
     if (elements && Array.isArray(elements)) {
       elementsToRestore = elements;
     } else {
-      // Find all elements that were hidden by hideElements method
-      // These are elements with state attributes indicating they were hidden or flagged
       const hiddenElements = document.querySelectorAll(
-        `[${DATA_ATTRIBUTES.STATE}="${ELEMENT_STATES.HIDDEN}"]`,
+        `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.HIDDEN}"]`,
       );
       const flaggedElements = document.querySelectorAll(
-        `[${DATA_ATTRIBUTES.STATE}="${ELEMENT_STATES.FLAGGED}"]`,
+        `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.FLAGGED}"]`,
       );
       
       elementsToRestore = [...hiddenElements, ...flaggedElements];

@@ -8,12 +8,15 @@ import AuthHandler from '../handlers/AuthHandler.js';
 import AnalysisHandler from '../handlers/AnalysisHandler.js';
 import { EVENTS } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
-import Auth from '../auth.js';
+import API from '../api.js';
 
 class BackgroundController {
   constructor() {
     this.logger = createLogger('BackgroundController');
     this.eventBus = new EventBus();
+    
+    // Initialize API instance
+    this.api = new API();
     
     this.stateManager = new StateManager(this.eventBus);
     this.statsManager = new StatsManager(this.eventBus);
@@ -31,11 +34,13 @@ class BackgroundController {
     );
     this.authHandler = new AuthHandler(
       this.eventBus,
-      this.stateManager
+      this.stateManager,
+      this.api
     );
     this.analysisHandler = new AnalysisHandler(
       this.eventBus,
-      this.tabManager
+      this.tabManager,
+      this.api
     );
     
     this.setupEventListeners();
@@ -50,8 +55,8 @@ class BackgroundController {
       // Initialize managers in order
       await this.stateManager.initialize();
       
-      // Initialize Auth module
-      await Auth.init();
+      // Initialize API module
+      await this.api.init();
       
       // Debug storage state
       await this.debugStorageState();

@@ -72,16 +72,11 @@ class DOMObserver {
       oldValue: mutation.oldValue
     }));
   }
-
-  /**
-   * Processes all buffered mutations during an idle period.
-   */
   processMutations() {
     if (!this.isObserving || this.mutationsBuffer.length === 0) {
       this.idleCallbackId = null;
       return;
     }
-    
     const clonedMutations = this.cloneMutationData(this.mutationsBuffer);
     this.mutationsBuffer = [];
 

@@ -1,14 +1,14 @@
 import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
-import API from '../api.js';
 
 /**
  * AnalysisHandler - Handles grid analysis messages
  */
 class AnalysisHandler {
-  constructor(eventBus, tabManager) {
+  constructor(eventBus, tabManager, api) {
     this.eventBus = eventBus;
     this.tabManager = tabManager;
+    this.api = api;
     this.logger = createLogger('AnalysisHandler');
   }
 
@@ -67,8 +67,23 @@ class AnalysisHandler {
         gridCount: Array.isArray(gridStructure) ? gridStructure.length : 1
       });
 
+      // Check authentication before making API call
+      const authState = this.api.getAuthState();
+      if (!authState.isAuthenticated) {
+        this.logger.warn('User not authenticated, skipping grid analysis', { tabId });
+        
+        // Emit analysis complete event with auth error
+        this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
+          tabId,
+          url,
+          success: false,
+          error: 'User not authenticated'
+        });
+        return;
+      }
+
       // Call API to analyze grid structure
-      const result = await API.fetchDistractingChunks(gridStructure, url);
+      const result = await this.api.fetchDistractingChunks(gridStructure, url);
       
       if (result.success && result.data && Array.isArray(result.data)) {
         this.logger.info('Grid analysis complete', {
