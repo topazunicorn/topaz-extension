@@ -1,0 +1,90 @@
+/**
+ * Constants for background script modules
+ */
+
+// Chrome runtime message types
+export const MESSAGE_TYPES = {
+  // Grid analysis
+  ANALYZE_GRID_STRUCTURE: 'ANALYZE_GRID_STRUCTURE',
+  HIDE_GRID_CHILDREN: 'HIDE_GRID_CHILDREN',
+  
+  // Content blocking
+  CONTENT_BLOCKED: 'CONTENT_BLOCKED',
+  UNDO_BLOCK: 'UNDO_BLOCK',
+  UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
+  RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
+  
+  // Extension state
+  EXTENSION_TOGGLED: 'EXTENSION_TOGGLED',
+  ENABLE: 'ENABLE',
+  DISABLE: 'DISABLE',
+  URL_CHANGED: 'URL_CHANGED',
+  
+  // Authentication
+  GET_AUTH_STATE: 'GET_AUTH_STATE',
+  LOGIN: 'LOGIN',
+  LOGOUT: 'LOGOUT',
+  AUTH_STATE_CHANGE: 'AUTH_STATE_CHANGE',
+  MAKE_AUTHENTICATED_REQUEST: 'MAKE_AUTHENTICATED_REQUEST'
+};
+
+// Internal EventBus events
+export const EVENTS = {
+  // State events
+  STATE_CHANGED: 'state:changed',
+  EXTENSION_ENABLED: 'extension:enabled',
+  EXTENSION_DISABLED: 'extension:disabled',
+  
+  // Tab events
+  TAB_UPDATED: 'tab:updated',
+  TAB_REMOVED: 'tab:removed',
+  TAB_ACTIVATED: 'tab:activated',
+  TAB_READY: 'tab:ready',
+  TAB_URL_CHANGED: 'tab:urlChanged',
+  
+  // Config events
+  CONFIG_LOADED: 'config:loaded',
+  CONFIG_UPDATED: 'config:updated',
+  
+  // Storage events
+  STORAGE_CHANGED: 'storage:changed',
+  STATS_UPDATED: 'stats:updated',
+  
+  // Auth events
+  AUTH_STATE_CHANGED: 'auth:stateChanged',
+  AUTH_LOGIN_SUCCESS: 'auth:loginSuccess',
+  AUTH_LOGOUT_SUCCESS: 'auth:logoutSuccess',
+  
+  // Analysis events
+  GRID_ANALYSIS_REQUEST: 'analysis:gridRequest',
+  GRID_ANALYSIS_COMPLETE: 'analysis:gridComplete',
+  
+  // Message events
+  MESSAGE_RECEIVED: 'message:received',
+  MESSAGE_SEND: 'message:send'
+};
+
+// Storage keys
+export const STORAGE_KEYS = {
+  EXTENSION_ENABLED: 'extensionEnabled',
+  IS_AUTHENTICATED: 'isAuthenticated',
+  SITE_STATS_PREFIX: 'topaz_stats_',
+  GLOBAL_STATS: 'topazGlobalStats',
+  AUTH_STATE: 'topaz_auth_state',
+  USER_DATA: 'topaz_user_data'
+};
+
+// Configuration
+export const CONFIG = {
+  STAGING_WEBSITE: 'preview.topazblock.com',
+  ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com'],
+  TAB_ENABLE_MAX_RETRIES: 10,
+  TAB_ENABLE_RETRY_DELAY: 500
+};
+
+// API endpoints
+export const API_ENDPOINTS = {
+  BASE_URL: 'https://topaz-backend-611481283314.us-west1.run.app',
+  FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
+  FETCH_SEARCH_RESULTS: '/fetch_search_results'
+}; 
