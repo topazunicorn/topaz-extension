@@ -266,9 +266,7 @@ class ExtensionController {
       console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extraction should be skipped (likely due to URL filtering or configuration)`);
       return;
     }
-
     console.log(`[Topaz mutation] ✅ Processing DOM mutation - URL: ${window.location.href}`);
-    
     const previousGrids = this.gridManager.getAllGrids().map((grid) => ({
       id: grid.id,
       element: grid.element,

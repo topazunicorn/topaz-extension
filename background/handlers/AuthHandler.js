@@ -22,9 +22,7 @@ class AuthHandler {
     };
   }
 
-  /**
-   * Handle get auth state message
-   */
+
   async handleGetAuthState(message, sender) {
     this.logger.debug('Get auth state requested');
 
@@ -34,6 +32,10 @@ class AuthHandler {
       this.logger.info('Auth state retrieved', {
         isAuthenticated: this.api.authState.isAuthenticated
       });
+
+      if (!this.api.authState.isAuthenticated) {
+        this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
+      }
 
       return {
         authState: {
