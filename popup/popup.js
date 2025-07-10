@@ -8,8 +8,9 @@ class PopupState {
     // Configuration
     this.stagingWebsite = "preview.topazblock.com";
     
-    // State variables
+    // State variablesww
     this.isExtensionEnabled = true;
+    this.isDisabledDueToAuth = false;
     this.siteStats = {
       siteName: "",
       totalBlocked: 0,
@@ -42,6 +43,13 @@ class PopupState {
     
     // Load critical state (extension enabled/disabled) first
     await this.loadExtensionState();
+    
+    // Check auth state and disable extension if not authenticated
+    const isAuthenticated = await this.checkAuthState();
+    if (!isAuthenticated) {
+      await this.disableExtensionDueToAuth();
+    }
+    
     this.updateToggleUI();
     
     // Load other state asynchronously without blocking UI
@@ -58,6 +66,8 @@ class PopupState {
     this.elements = {
       enableToggle: document.getElementById("enableToggle"),
       toggleStatus: document.getElementById("toggleStatus"),
+      loginTip: document.getElementById("loginTip"),
+      tipLoginButton: document.getElementById("tipLoginButton"),
       blockedCountEl: document.getElementById("blockedCount"),
       totalBlockedEl: document.getElementById("totalBlocked"),
       blockedItemsList: document.getElementById("blockedItemsList"),
@@ -150,6 +160,9 @@ class PopupState {
     // Main login button (profile page)
     this.elements.mainLoginButton?.addEventListener("click", () => this.handleLoginClick());
 
+    // Tip login button (in login tip)
+    this.elements.tipLoginButton?.addEventListener("click", () => this.handleLoginClick());
+
     // Main logout button (profile page)
     this.elements.mainLogoutButton?.addEventListener("click", () => this.handleLogout());
 
@@ -171,6 +184,45 @@ class PopupState {
       this.isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
     } catch (error) {
       this.isExtensionEnabled = true;
+    }
+  }
+
+  // Disable extension due to authentication requirement
+  async disableExtensionDueToAuth() {
+    try {
+      this.isDisabledDueToAuth = true;
+      
+      // Send disable message to background
+      const response = await this.sendMessageToBackground({
+        type: "EXTENSION_TOGGLED",
+        enabled: false,
+      });
+
+      if (response?.success) {
+        this.isExtensionEnabled = false;
+      }
+    } catch (error) {
+      console.error('Failed to disable extension due to auth:', error);
+    }
+  }
+
+  // Enable extension after successful authentication
+  async enableExtensionAfterAuth() {
+    try {
+      this.isDisabledDueToAuth = false;
+      
+      // Send enable message to background
+      const response = await this.sendMessageToBackground({
+        type: "EXTENSION_TOGGLED",
+        enabled: true,
+      });
+
+      if (response?.success) {
+        this.isExtensionEnabled = true;
+        this.updateToggleUI();
+      }
+    } catch (error) {
+      console.error('Failed to enable extension after auth:', error);
     }
   }
 
@@ -262,6 +314,8 @@ class PopupState {
       return false;
     } catch (error) {
       console.warn('Failed to check auth state:', error);
+      this.authState = { isAuthenticated: false, user: null };
+      this.updateAuthUI();
       return false;
     }
   }
@@ -344,6 +398,12 @@ class PopupState {
           isAuthenticated: message.isAuthenticated,
           user: message.user
         };
+        
+        // If user logged in and extension was disabled due to auth, re-enable it
+        if (message.isAuthenticated && this.isDisabledDueToAuth) {
+          this.enableExtensionAfterAuth();
+        }
+        
         this.updateAuthUI();
         this.updateStatsUI();
         break;
@@ -455,12 +515,26 @@ class PopupState {
   updateToggleUI() {
     if (!this.elements.enableToggle || !this.elements.toggleStatus) return;
 
-    if (this.isExtensionEnabled) {
-      this.elements.enableToggle.className = "toggle-button enabled";
-      this.elements.toggleStatus.textContent = "enabled";
+    if (this.isDisabledDueToAuth) {
+      // Hide toggle button and show login tip
+      this.elements.enableToggle.style.display = "none";
+      if (this.elements.loginTip) {
+        this.elements.loginTip.classList.remove("hidden");
+      }
     } else {
-      this.elements.enableToggle.className = "toggle-button disabled";
-      this.elements.toggleStatus.textContent = "disabled";
+      // Show toggle button and hide login tip
+      this.elements.enableToggle.style.display = "block";
+      if (this.elements.loginTip) {
+        this.elements.loginTip.classList.add("hidden");
+      }
+      
+      if (this.isExtensionEnabled) {
+        this.elements.enableToggle.className = "toggle-button enabled";
+        this.elements.toggleStatus.textContent = "enabled";
+      } else {
+        this.elements.enableToggle.className = "toggle-button disabled";
+        this.elements.toggleStatus.textContent = "disabled";
+      }
     }
   }
 

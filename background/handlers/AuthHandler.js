@@ -1,14 +1,14 @@
 import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
-import Auth from '../auth.js';
 
 /**
  * AuthHandler - Handles authentication-related messages
  */
 class AuthHandler {
-  constructor(eventBus, stateManager) {
+  constructor(eventBus, stateManager, api) {
     this.eventBus = eventBus;
     this.stateManager = stateManager;
+    this.api = api;
     this.logger = createLogger('AuthHandler');
   }
 
@@ -29,16 +29,16 @@ class AuthHandler {
     this.logger.debug('Get auth state requested');
 
     try {
-      const authStatus = await Auth.checkAuthStatus();
+      const authStatus = await this.api.checkAuthStatus();
       
       this.logger.info('Auth state retrieved', {
-        isAuthenticated: Auth.state.isAuthenticated
+        isAuthenticated: this.api.authState.isAuthenticated
       });
 
       return {
         authState: {
-          isAuthenticated: Auth.state.isAuthenticated,
-          user: Auth.state.user
+          isAuthenticated: this.api.authState.isAuthenticated,
+          user: this.api.authState.user
         }
       };
     } catch (error) {
@@ -54,11 +54,11 @@ class AuthHandler {
     this.logger.debug('Login requested');
 
     try {
-      const result = await Auth.login();
+      const result = await this.api.login();
       
       if (result.success) {
         this.eventBus.emit(EVENTS.AUTH_LOGIN_SUCCESS, {
-          user: Auth.state.user
+          user: this.api.authState.user
         });
         this.logger.info('Login initiated successfully');
       } else {
@@ -82,7 +82,7 @@ class AuthHandler {
     this.logger.debug('Logout requested');
 
     try {
-      const result = await Auth.logout();
+      const result = await this.api.logout();
       
       if (result.success) {
         // Update state manager
@@ -149,7 +149,7 @@ class AuthHandler {
     }
 
     try {
-      const response = await Auth.makeAuthenticatedRequest(
+      const response = await this.api.makeAuthenticatedRequest(
         message.endpoint,
         message.options || {}
       );

@@ -72,6 +72,25 @@ class ExtensionController {
 
   async enable() {
     console.time("🧠 TOPAZ INITIAL: Config Loading");
+    
+    // Check if extension is disabled in storage
+    try {
+      const result = await chrome.storage.local.get(['extensionEnabled']);
+      const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
+      
+      if (!isExtensionEnabled) {
+        console.log(
+          "🧠 TOPAZ INITIAL: Extension disabled in storage, skipping initial extraction",
+          { extensionEnabled: isExtensionEnabled }
+        );
+        this.isDisabled = true;
+        console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
+        return;
+      }
+    } catch (error) {
+      console.warn("🧠 TOPAZ INITIAL: Could not check extension enabled state, proceeding with initialization", error);
+    }
+    
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
     console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
@@ -237,13 +256,8 @@ class ExtensionController {
       "%c🚀 NAVIGATION DETECTED - NEW PAGE LOAD 🚀",
       "color: white; background: #ff6b6b; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
     );
-
-    console.time("🧠 TOPAZ NAVIGATION: Total Navigation Time");
-    console.log("🧠 TOPAZ NAVIGATION: URL changed to:", url);
-
     this.clearAnalysisTimeout();
     this.gridManager.reset();
-    
     // Clear fingerprints for new page
     this.contentFingerprint.clear();
     console.log("🧠 TOPAZ NAVIGATION: Cleared content fingerprints");
@@ -545,7 +559,6 @@ class ExtensionController {
       "%c📡 API REQUEST SENT - Grid Analysis",
       "color: white; background: #2563eb; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
     );
-    console.time("🧠 TOPAZ API: Analysis Response Time");
 
     // Show actual DOM elements being sent for analysis
     if (gridStructure && gridStructure.grids) {
@@ -622,7 +635,6 @@ class ExtensionController {
       return;
     }
     this.clearAnalysisTimeout();
-    console.timeEnd("🧠 TOPAZ API: Analysis Response Time");
     console.groupCollapsed(
       "%c✅ API RESPONSE RECEIVED - Grid Analysis Complete",
       "color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
@@ -665,13 +677,7 @@ class ExtensionController {
     }
     const clearedCount = this.elementEffects.clearAllBlurs();
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
-    const hidingMethod = this.configManager.getHidingMethod();
-    const markedCount = this.elementEffects.hideElements(
-      elementsToHide,
-      hidingMethod,
-    );
-    
-    // Mark fingerprints of hidden elements as deleted for future auto-deletion
+        // Mark fingerprints of hidden elements as deleted for future auto-deletion
     if (elementsToHide.length > 0) {
       console.time("🧠 TOPAZ: Marking fingerprints as deleted");
       const deletionResults = this.contentFingerprint.markFingerprintsAsDeleted(
@@ -681,6 +687,13 @@ class ExtensionController {
       
       console.log(`🗑️ DELETION TRACKING: Marked ${deletionResults.marked} new fingerprints as deleted (${deletionResults.alreadyDeleted} were already deleted)`);
     }
+    const hidingMethod = this.configManager.getHidingMethod();
+    const markedCount = this.elementEffects.hideElements(
+      elementsToHide,
+      hidingMethod,
+    );
+    
+
     
     if (markedCount > 0) {
       this.notificationManager.incrementBlockedCount(markedCount);

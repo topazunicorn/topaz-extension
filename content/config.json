@@ -7,7 +7,8 @@
       "video",
       "html5-video-container",
       "video-stream",
-      "ytd-app"
+      "ytd-app",
+      ".ytSuggestionComponentSuggestion"
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "brainrot",
@@ -21,7 +22,8 @@
       "body",
       "video",
       "html5-video-container",
-      "video-stream"
+      "video-stream",
+      ".ytSuggestionComponentSuggestion"
     ],
     "tagsToCollapse": ["ytd-rich-section-renderer"],
     "command": "search",
@@ -31,7 +33,8 @@
   "youtubeChannel": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
     "tagsToIgnore": [
-      "ytd-two-column-browse-results-renderer[page-subtype=\"channels\"] *"
+        "ytd-two-column-browse-results-renderer[page-subtype=\"channels\"] *",
+      ".ytSuggestionComponentSuggestion"
     ],
     "tagsToCollapse": [],
     "command": "channel",
@@ -40,7 +43,7 @@
   },
   "youtubeSubscriptions": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
-    "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *"],
+    "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *", ".ytSuggestionComponentSuggestion"],
     "tagsToCollapse": [],
     "command": "subscriptions",
     "skipExtraction": true,

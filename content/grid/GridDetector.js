@@ -16,15 +16,18 @@ class GridDetector {
     const foundGrids = new Set();
     const allElements = Array.from(document.querySelectorAll("body *"));
 
-    const allTagsToIgnore = new Set([
+    // Merge hardcoded tags with user-defined selectors
+    const allSelectorsToIgnore = [
       ...HARDCODED_TAGS_TO_IGNORE,
-      ...this.tagsToIgnore.map((tag) => tag.toUpperCase()),
-    ]);
+      ...this.tagsToIgnore
+    ];
 
     for (const element of allElements) {
       // Skip invisible or already processed elements
       if (element.offsetWidth === 0 || element.offsetHeight === 0) continue;
-      if (allTagsToIgnore.has(element.tagName)) {
+      
+      // Check if element matches any CSS selector to ignore
+      if (this.matchesAnySelector(element, allSelectorsToIgnore)) {
         continue;
       }
 
@@ -44,9 +47,11 @@ class GridDetector {
         !foundGrids.has(gridContainer) &&
         this.isGridValid(gridContainer)
       ) {
-        if (allTagsToIgnore.has(gridContainer.tagName)) {
+        // Check if grid container matches any CSS selector to ignore
+        if (this.matchesAnySelector(gridContainer, allSelectorsToIgnore)) {
           continue;
         }
+        
         foundGrids.add(gridContainer);
       }
     }
@@ -150,11 +155,14 @@ class GridDetector {
   isGridValid(gridElement) {
     if (!gridElement || gridElement.children.length < 2) return false;
 
-    const allTagsToIgnore = new Set([
+    // Merge hardcoded tags with user-defined selectors
+    const allSelectorsToIgnore = [
       ...HARDCODED_TAGS_TO_IGNORE,
-      ...this.tagsToIgnore.map((tag) => tag.toUpperCase()),
-    ]);
-    if (allTagsToIgnore.has(gridElement.tagName)) {
+      ...this.tagsToIgnore
+    ];
+
+    // Check if grid element matches any CSS selector to ignore
+    if (this.matchesAnySelector(gridElement, allSelectorsToIgnore)) {
       return false;
     }
 
@@ -170,17 +178,20 @@ class GridDetector {
       return [];
     }
     const children = Array.from(gridElement.children);
-    const allTagsToIgnore = new Set([
+    
+    // Merge hardcoded tags with user-defined selectors
+    const allSelectorsToIgnore = [
       ...HARDCODED_TAGS_TO_IGNORE,
-      ...this.tagsToIgnore.map((tag) => tag.toUpperCase()),
-    ]);
+      ...this.tagsToIgnore
+    ];
 
     const validChildren = [];
     
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
       
-      if (allTagsToIgnore.has(child.tagName)) {
+      // Check if child matches any CSS selector to ignore
+      if (this.matchesAnySelector(child, allSelectorsToIgnore)) {
         continue;
       }
       
@@ -192,5 +203,30 @@ class GridDetector {
     }
     
     return validChildren;
+  }
+
+  /**
+   * Check if an element matches any of the provided CSS selectors
+   * @param {Element} element - The element to check
+   * @param {Array} selectors - Array of CSS selectors to test against
+   * @returns {boolean} - True if element matches any selector
+   */
+  matchesAnySelector(element, selectors) {
+    if (!element || !selectors || selectors.length === 0) {
+      return false;
+    }
+
+    for (const selector of selectors) {
+      try {
+        if (element.matches(selector)) {
+          return true;
+        }
+      } catch (e) {
+        // Invalid selector, skip it
+        console.warn(`Invalid CSS selector: ${selector}`, e);
+      }
+    }
+    
+    return false;
   }
 }
