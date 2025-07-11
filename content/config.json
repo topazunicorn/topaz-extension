@@ -83,5 +83,13 @@
     "command": "brainrot",
     "skipExtraction": true,
     "hidingMethod": "height"
+  },
+  "linkedin": {
+    "urlPattern": "^(https?://)?(www\\.)?(linkedin\\.com)/feed(/.*)?$",
+    "tagsToIgnore": [],
+    "tagsToCollapse": [],
+    "command": "brainrot",
+    "skipExtraction": false,
+    "hidingMethod": "highlighting"
   }
 }
