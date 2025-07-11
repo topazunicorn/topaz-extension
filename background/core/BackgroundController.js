@@ -14,10 +14,7 @@ class BackgroundController {
   constructor() {
     this.logger = createLogger('BackgroundController');
     this.eventBus = new EventBus();
-    
-    // Initialize API instance
     this.api = new API();
-    
     this.stateManager = new StateManager(this.eventBus);
     this.statsManager = new StatsManager(this.eventBus);
     this.tabManager = new TabManager(
@@ -42,7 +39,6 @@ class BackgroundController {
       this.tabManager,
       this.api
     );
-    
     this.setupEventListeners();
     this.registerMessageHandlers();
   }
@@ -52,13 +48,10 @@ class BackgroundController {
     try {
       this.logger.info('Initializing BackgroundController');
       
-      // Initialize managers in order
       await this.stateManager.initialize();
       
-      // Initialize API module
       await this.api.init();
       
-      // Debug storage state
       await this.debugStorageState();
       
       this.logger.info('BackgroundController initialized successfully');
@@ -71,9 +64,7 @@ class BackgroundController {
    * Setup internal event listeners
    */
   setupEventListeners() {
-    // Listen for extension state changes
     this.eventBus.on(EVENTS.EXTENSION_ENABLED, async () => {
-      // Enable all tabs when extension is enabled
       const tabs = await this.tabManager.getAllTabs();
       for (const tab of tabs) {
         if (tab.url && this.stateManager.isAllowedWebsite(tab.url)) {
@@ -83,26 +74,21 @@ class BackgroundController {
     });
     
     this.eventBus.on(EVENTS.EXTENSION_DISABLED, async () => {
-      // Disable all tabs when extension is disabled
       await this.tabManager.sendMessageToAllTabs({ type: 'DISABLE' });
     });
-
-    // Listen for auth state changes
+  
     this.eventBus.on(EVENTS.AUTH_STATE_CHANGED, (data) => {
       this.logger.info('Auth state changed', data);
     });
 
-    // Listen for stats updates
     this.eventBus.on(EVENTS.STATS_UPDATED, (data) => {
       this.logger.debug('Stats updated', data);
     });
 
-    // Listen for tab events
     this.eventBus.on(EVENTS.TAB_READY, (data) => {
       this.logger.debug('Tab ready', data);
     });
 
-    // Listen for analysis events
     this.eventBus.on(EVENTS.GRID_ANALYSIS_COMPLETE, (data) => {
       if (data.success) {
         this.logger.info('Grid analysis completed successfully', {
@@ -122,14 +108,12 @@ class BackgroundController {
    * Register all message handlers
    */
   registerMessageHandlers() {
-    // Get all handlers
     const handlers = {
       ...this.contentHandler.getHandlers(),
       ...this.authHandler.getHandlers(),
       ...this.analysisHandler.getHandlers()
     };
-    
-    // Register with message router
+
     this.messageRouter.registerDefaultHandlers(handlers);
     
     this.logger.info('Message handlers registered', {
@@ -145,15 +129,13 @@ class BackgroundController {
     try {
       const allData = await chrome.storage.local.get();
       const bytesInUse = await chrome.storage.local.getBytesInUse();
-      
       this.logger.debug('Storage state', {
         bytesInUse,
         keys: Object.keys(allData).length,
         extensionEnabled: allData.extensionEnabled,
         isAuthenticated: allData.isAuthenticated
       });
-      
-      // Test storage write/read
+
       const testKey = 'topaz_storage_test';
       const testValue = { test: true, timestamp: Date.now() };
       

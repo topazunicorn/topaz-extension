@@ -18,19 +18,11 @@ class ConfigManager {
     };
   }
 
-  /**
-   * Set configuration from URL - loads the correct config from config.json based on URL patterns
-   * @param {string} url - URL to match against patterns and apply config for
-   * @returns {Promise<boolean>} Success status
-   */
   async setConfigFromUrl(url) {
     try {
       await this.loadConfig();
-      
-      // Try to match URL against each site config's regex pattern
       let matchedConfig = null;
       let matchedSiteName = null;
-      
       for (const [siteName, siteConfig] of Object.entries(this.siteConfigs)) {
         if (siteConfig.urlPattern) {
           try {
@@ -83,10 +75,6 @@ class ConfigManager {
     }
   }
 
-  /**
-   * Get current configuration
-   * @returns {Object} Current config
-   */
   getConfig() {
     return { ...this.config };
   }

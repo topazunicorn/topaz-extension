@@ -13,9 +13,6 @@ class ContentHandler {
     this.logger = createLogger('ContentHandler');
   }
 
-  /**
-   * Get all message handlers
-   */
   getHandlers() {
     return {
       [MESSAGE_TYPES.CONTENT_BLOCKED]: this.handleContentBlocked.bind(this),
@@ -24,9 +21,6 @@ class ContentHandler {
     };
   }
 
-  /**
-   * Handle content blocked message
-   */
   async handleContentBlocked(message, sender) {
     this.logger.debug('Content blocked', {
       count: message.blockedCount,
