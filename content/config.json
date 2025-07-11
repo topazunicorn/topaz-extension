@@ -11,7 +11,7 @@
       ".ytSuggestionComponentSuggestion",
       "ytd-popup-container"
     ],
-    "tagsToCollapse": ["ytd-rich-section-renderer"],
+    "tagsToCollapse": ["ytd-rich-section-renderer", "grid-shelf-view-model:has(ytm-shorts-lockup-view-model)"],
     "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "display"
@@ -27,7 +27,7 @@
       ".ytSuggestionComponentSuggestion",
       "ytd-popup-container"
     ],
-    "tagsToCollapse": ["ytd-rich-section-renderer"],
+    "tagsToCollapse": ["ytd-rich-section-renderer", "grid-shelf-view-model:has(ytm-shorts-lockup-view-model)"],
     "command": "search",
     "skipExtraction": false,
     "hidingMethod": "display"
