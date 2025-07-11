@@ -1,5 +1,4 @@
-import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
+// Constants and logger are now globally available from previous scripts
 
 /**
  * ContentHandler - Handles content-related messages
@@ -114,4 +113,5 @@ class ContentHandler {
   }
 }
 
-export default ContentHandler; 
+// Make ContentHandler globally available for Firefox compatibility
+window.ContentHandler = ContentHandler;

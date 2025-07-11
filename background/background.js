@@ -1,6 +1,5 @@
-import BackgroundController from './core/BackgroundController.js';
-
 // Create and initialize the background controller
+// BackgroundController is loaded globally via manifest scripts
 const controller = new BackgroundController();
 
 // Initialize the extension
@@ -9,4 +8,3 @@ controller.initialize().then(() => {
 }).catch(error => {
   // All console.log statements removed
 });
-

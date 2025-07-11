@@ -1,5 +1,4 @@
-import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
+// Constants and logger are now globally available from previous scripts
 
 class MessageRouter {
   constructor(eventBus) {
@@ -177,4 +176,5 @@ class MessageRouter {
   }
 }
 
-export default MessageRouter; 
+// Make MessageRouter globally available for Firefox compatibility
+window.MessageRouter = MessageRouter;

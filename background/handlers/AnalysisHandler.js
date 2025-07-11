@@ -1,5 +1,4 @@
-import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
+// Constants and logger are now globally available from previous scripts
 
 /**
  * AnalysisHandler - Handles grid analysis messages
@@ -136,4 +135,5 @@ class AnalysisHandler {
   }
 }
 
-export default AnalysisHandler; 
+// Make AnalysisHandler globally available for Firefox compatibility
+window.AnalysisHandler = AnalysisHandler;

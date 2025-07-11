@@ -1,5 +1,4 @@
-import { EVENTS, STORAGE_KEYS, CONFIG } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
+// Constants and logger are now globally available from previous scripts
 
 /**
  * StateManager - Manages the global extension state
@@ -183,4 +182,5 @@ class StateManager {
   }
 }
 
-export default StateManager; 
+// Make StateManager globally available for Firefox compatibility
+window.StateManager = StateManager;

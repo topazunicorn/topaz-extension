@@ -55,12 +55,12 @@ class Logger {
 }
 
 // Factory function to create loggers
-export function createLogger(module) {
+function createLogger(module) {
   return new Logger(module);
 }
 
 // Global logger configuration
-export const LoggerConfig = {
+const LoggerConfig = {
   setGlobalLogLevel(level) {
     // This would be used to set log level for all loggers
     // In a real implementation, we'd track all created loggers
@@ -72,4 +72,7 @@ export const LoggerConfig = {
   }
 };
 
-export default Logger; 
+// Make logger utilities globally available for Firefox compatibility
+window.Logger = Logger;
+window.createLogger = createLogger;
+window.LoggerConfig = LoggerConfig;

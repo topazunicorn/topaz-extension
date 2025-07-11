@@ -3,7 +3,7 @@
  */
 
 // Chrome runtime message types
-export const MESSAGE_TYPES = {
+const MESSAGE_TYPES = {
   // Grid analysis
   ANALYZE_GRID_STRUCTURE: 'ANALYZE_GRID_STRUCTURE',
   HIDE_GRID_CHILDREN: 'HIDE_GRID_CHILDREN',
@@ -29,7 +29,7 @@ export const MESSAGE_TYPES = {
 };
 
 // Internal EventBus events
-export const EVENTS = {
+const EVENTS = {
   // State events
   STATE_CHANGED: 'state:changed',
   EXTENSION_ENABLED: 'extension:enabled',
@@ -65,7 +65,7 @@ export const EVENTS = {
 };
 
 // Storage keys
-export const STORAGE_KEYS = {
+const STORAGE_KEYS = {
   EXTENSION_ENABLED: 'extensionEnabled',
   IS_AUTHENTICATED: 'isAuthenticated',
   SITE_STATS_PREFIX: 'topaz_stats_',
@@ -75,7 +75,7 @@ export const STORAGE_KEYS = {
 };
 
 // Configuration
-export const CONFIG = {
+const CONFIG = {
   STAGING_WEBSITE: 'preview.topazblock.com',
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com'],
   TAB_ENABLE_MAX_RETRIES: 10,
@@ -83,7 +83,7 @@ export const CONFIG = {
 };
 
 // API endpoints
-export const API_ENDPOINTS = {
+const API_ENDPOINTS = {
   BASE_URL: 'https://topaz-backend-611481283314.us-west1.run.app',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'

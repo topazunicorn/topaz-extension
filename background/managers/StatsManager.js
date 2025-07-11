@@ -1,5 +1,4 @@
-import { EVENTS, STORAGE_KEYS } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
+// Constants and logger are now globally available from previous scripts
 
 /**
  * StatsManager - Manages content blocking statistics
@@ -274,4 +273,5 @@ class StatsManager {
   }
 }
 
-export default StatsManager; 
+// Make StatsManager globally available for Firefox compatibility
+window.StatsManager = StatsManager;

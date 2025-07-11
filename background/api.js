@@ -255,4 +255,5 @@ class API {
   }
 }
 
-export default API;
+// Make API globally available for Firefox compatibility
+window.API = API;

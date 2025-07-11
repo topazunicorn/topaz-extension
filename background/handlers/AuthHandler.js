@@ -1,5 +1,4 @@
-import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
+// Constants and logger are now globally available from previous scripts
 
 /**
  * AuthHandler - Handles authentication-related messages
@@ -171,4 +170,5 @@ class AuthHandler {
   }
 }
 
-export default AuthHandler; 
+// Make AuthHandler globally available for Firefox compatibility
+window.AuthHandler = AuthHandler;

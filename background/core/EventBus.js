@@ -98,5 +98,5 @@ class EventBus {
   }
 }
 
-// Export as ES module
-export default EventBus; 
+// Make EventBus globally available for Firefox compatibility
+window.EventBus = EventBus;

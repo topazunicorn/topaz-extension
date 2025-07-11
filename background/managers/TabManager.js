@@ -1,5 +1,4 @@
-import { EVENTS, MESSAGE_TYPES, CONFIG } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
+// Constants and logger are now globally available from previous scripts
 
 /**
  * TabManager - Manages tab operations and content script communication
@@ -198,4 +197,5 @@ class TabManager {
   }
 }
 
-export default TabManager; 
+// Make TabManager globally available for Firefox compatibility
+window.TabManager = TabManager;

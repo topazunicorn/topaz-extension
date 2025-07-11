@@ -1,14 +1,4 @@
-import EventBus from './EventBus.js';
-import StateManager from '../managers/StateManager.js';
-import TabManager from '../managers/TabManager.js';
-import StatsManager from '../managers/StatsManager.js';
-import MessageRouter from '../managers/MessageRouter.js';
-import ContentHandler from '../handlers/ContentHandler.js';
-import AuthHandler from '../handlers/AuthHandler.js';
-import AnalysisHandler from '../handlers/AnalysisHandler.js';
-import { EVENTS } from '../utils/constants.js';
-import { createLogger } from '../utils/logger.js';
-import API from '../api.js';
+// All dependencies are now globally available from previous scripts loaded in manifest
 
 class BackgroundController {
   constructor() {
@@ -201,4 +191,5 @@ class BackgroundController {
   }
 }
 
-export default BackgroundController; 
+// Make BackgroundController globally available for Firefox compatibility
+window.BackgroundController = BackgroundController;

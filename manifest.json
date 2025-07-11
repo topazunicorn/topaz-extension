@@ -3,9 +3,27 @@
   "description": "AI to crush brainrot",
   "version": "0.0.3",
   "manifest_version": 3,
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "topazblock@example.com"
+    }
+  },
   "background": {
-    "service_worker": "background/background.js",
-    "type": "module"
+    "scripts": [
+      "background/utils/constants.js",
+      "background/utils/logger.js",
+      "background/core/EventBus.js",
+      "background/api.js",
+      "background/managers/StateManager.js",
+      "background/managers/StatsManager.js",
+      "background/managers/TabManager.js",
+      "background/managers/MessageRouter.js",
+      "background/handlers/ContentHandler.js",
+      "background/handlers/AuthHandler.js",
+      "background/handlers/AnalysisHandler.js",
+      "background/core/BackgroundController.js",
+      "background/background.js"
+    ]
   },
   "content_scripts": [
     {
