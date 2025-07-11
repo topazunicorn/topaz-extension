@@ -180,9 +180,7 @@ class ElementEffects {
     if (!Array.isArray(selectors)) {
       return 0;
     }
-
     let elementsToHide = [];
-
     selectors.forEach(selector => {
       const matchedElements = document.querySelectorAll(selector);
       matchedElements.forEach(element => {

@@ -14,14 +14,12 @@ const MESSAGE_TYPES = {
   GET_AUTH_STATE: "GET_AUTH_STATE"
 };
 
-// Hiding methods for content blocking
 const HIDING_METHODS = {
   DISPLAY: "display",
   HEIGHT: "height",
   HIGHLIGHTING: "highlighting"
 };
 
-// CSS classes used by the extension
 const CSS_CLASSES = {
   BLURRED: "topaz-element-blurred",
   COLLAPSED: "topaz-collapsed-element",
@@ -34,19 +32,16 @@ const CSS_CLASSES = {
   NOTIFICATION_COUNTER_POP: "topaz-notification-counter-pop"
 };
 
-// Data attributes used by the extension
 const DATA_ATTRIBUTES = {
   BLUR_ID: "data-topaz-blur-id",
   STATE: "data-topaz-state"
 };
 
-// Element states
 const ELEMENT_STATES = {
   HIDDEN: "hidden",
   FLAGGED: "flagged"
 };
 
-// Tags to always ignore
 const HARDCODED_TAGS_TO_IGNORE = new Set([
   "SCRIPT",
   "STYLE",
@@ -54,7 +49,6 @@ const HARDCODED_TAGS_TO_IGNORE = new Set([
   "NOSCRIPT"
 ]);
 
-// Simple content tags for grid detection
 const SIMPLE_CONTENT_TAGS = new Set([
   "P", "SPAN", "A", "LI",
   "H1", "H2", "H3", "H4", "H5", "H6",
@@ -62,7 +56,6 @@ const SIMPLE_CONTENT_TAGS = new Set([
   "SUB", "SUP", "CODE", "IMG"
 ]);
 
-// Timing constants
 const TIMINGS = {
   MUTATION_DEBOUNCE: 500,
   ANALYSIS_TIMEOUT: 3000,
@@ -72,7 +65,6 @@ const TIMINGS = {
   COUNTER_ANIMATION_LONG: 800
 };
 
-// Grid validation constants
 const GRID_VALIDATION = {
   MIN_CHILDREN: 2,
   MIN_TEXT_LENGTH: 10,

@@ -77,7 +77,7 @@ export const STORAGE_KEYS = {
 // Configuration
 export const CONFIG = {
   STAGING_WEBSITE: 'preview.topazblock.com',
-  ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com'],
+  ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com"],
   TAB_ENABLE_MAX_RETRIES: 10,
   TAB_ENABLE_RETRY_DELAY: 500
 };

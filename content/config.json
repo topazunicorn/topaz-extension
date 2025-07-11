@@ -52,6 +52,22 @@
     "skipExtraction": true,
     "hidingMethod": "display"
   },
+  "twitter-home-explore": {
+    "urlPattern": "^(https?://)?(www\\.)?(twitter\\.com|x\\.com)/(home|explore)(/.*)?$",
+    "tagsToIgnore": [
+      "script",
+      "style",
+      "link",
+      "noscript",
+      "body",
+      "r-1wbh5a2",
+      "tablist"
+    ],
+    "tagsToCollapse": [],
+    "command": "brainrot",
+    "skipExtraction": false,
+    "hidingMethod": "height"
+  },
   "twitter": {
     "urlPattern": "^(https?://)?(www\\.)?(twitter\\.com|x\\.com).*$",
     "tagsToIgnore": [
@@ -65,7 +81,7 @@
     ],
     "tagsToCollapse": [],
     "command": "brainrot",
-    "skipExtraction": false,
+    "skipExtraction": true,
     "hidingMethod": "height"
   }
 }

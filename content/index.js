@@ -13,22 +13,22 @@ function initialize() {
     document.readyState,
   );
 
-  // Array of allowed websites
   const allowedWebsites = [
     'youtube.com',
     'www.youtube.com',
-    'm.youtube.com'
+    'm.youtube.com',
+    "x.com",
+    "twitter.com",
+    "linkedin.com"
   ];
 
-  // Check if current URL matches any allowed website
   function isAllowedWebsite() {
     const currentHostname = window.location.hostname.toLowerCase();
     return allowedWebsites.some(allowedSite => 
       currentHostname === allowedSite || currentHostname.endsWith('.' + allowedSite)
     );
   }
-
-  // If not on an allowed website, exit early
+  
   if (!isAllowedWebsite()) {
     console.log(
       "🧠 TOPAZ INITIAL: Not on allowed website, extension disabled",
