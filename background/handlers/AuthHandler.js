@@ -1,4 +1,4 @@
-import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
+import { MESSAGE_TYPES, EVENTS, CONFIG } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
 
 /**
@@ -28,7 +28,7 @@ class AuthHandler {
 
     try {
       const authStatus = await this.api.checkAuthStatus();
-      
+
       this.logger.info('Auth state retrieved', {
         isAuthenticated: this.api.authState.isAuthenticated
       });
@@ -57,7 +57,7 @@ class AuthHandler {
 
     try {
       const result = await this.api.login();
-      
+
       if (result.success) {
         this.eventBus.emit(EVENTS.AUTH_LOGIN_SUCCESS, {
           user: this.api.authState.user
@@ -85,11 +85,11 @@ class AuthHandler {
 
     try {
       const result = await this.api.logout();
-      
+
       if (result.success) {
         // Update state manager
         await this.stateManager.setAuthenticated(false);
-        
+
         this.eventBus.emit(EVENTS.AUTH_LOGOUT_SUCCESS, {});
         this.logger.info('Logout successful');
       } else {
@@ -153,11 +153,12 @@ class AuthHandler {
     try {
       const response = await this.api.makeAuthenticatedRequest(
         message.endpoint,
-        message.options || {}
+        message.options || {},
+        CONFIG.STAGING_WEBSITE
       );
-      
+
       const data = await response.json();
-      
+
       this.logger.info('Authenticated request successful', {
         endpoint: message.endpoint,
         status: response.status
@@ -171,4 +172,4 @@ class AuthHandler {
   }
 }
 
-export default AuthHandler; 
+export default AuthHandler;
