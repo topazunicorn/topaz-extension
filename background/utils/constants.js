@@ -20,12 +20,13 @@ export const MESSAGE_TYPES = {
   DISABLE: 'DISABLE',
   URL_CHANGED: 'URL_CHANGED',
   
+  // COMMENTED OUT: Auth functionality disabled
   // Authentication
-  GET_AUTH_STATE: 'GET_AUTH_STATE',
-  LOGIN: 'LOGIN',
-  LOGOUT: 'LOGOUT',
-  AUTH_STATE_CHANGE: 'AUTH_STATE_CHANGE',
-  MAKE_AUTHENTICATED_REQUEST: 'MAKE_AUTHENTICATED_REQUEST'
+  // GET_AUTH_STATE: 'GET_AUTH_STATE',
+  // LOGIN: 'LOGIN',
+  // LOGOUT: 'LOGOUT',
+  // AUTH_STATE_CHANGE: 'AUTH_STATE_CHANGE',
+  // MAKE_AUTHENTICATED_REQUEST: 'MAKE_AUTHENTICATED_REQUEST'
 };
 
 // Internal EventBus events
@@ -50,10 +51,11 @@ export const EVENTS = {
   STORAGE_CHANGED: 'storage:changed',
   STATS_UPDATED: 'stats:updated',
   
+  // COMMENTED OUT: Auth functionality disabled
   // Auth events
-  AUTH_STATE_CHANGED: 'auth:stateChanged',
-  AUTH_LOGIN_SUCCESS: 'auth:loginSuccess',
-  AUTH_LOGOUT_SUCCESS: 'auth:logoutSuccess',
+  // AUTH_STATE_CHANGED: 'auth:stateChanged',
+  // AUTH_LOGIN_SUCCESS: 'auth:loginSuccess',
+  // AUTH_LOGOUT_SUCCESS: 'auth:logoutSuccess',
   
   // Analysis events
   GRID_ANALYSIS_REQUEST: 'analysis:gridRequest',
@@ -67,11 +69,13 @@ export const EVENTS = {
 // Storage keys
 export const STORAGE_KEYS = {
   EXTENSION_ENABLED: 'extensionEnabled',
-  IS_AUTHENTICATED: 'isAuthenticated',
+  // COMMENTED OUT: Auth functionality disabled
+  // IS_AUTHENTICATED: 'isAuthenticated',
   SITE_STATS_PREFIX: 'topaz_stats_',
   GLOBAL_STATS: 'topazGlobalStats',
-  AUTH_STATE: 'topaz_auth_state',
-  USER_DATA: 'topaz_user_data'
+  // COMMENTED OUT: Auth functionality disabled
+  // AUTH_STATE: 'topaz_auth_state',
+  // USER_DATA: 'topaz_user_data'
 };
 
 // Configuration
@@ -87,4 +91,4 @@ export const API_ENDPOINTS = {
   BASE_URL: 'https://topaz-backend-611481283314.us-west1.run.app',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
-}; 
+};

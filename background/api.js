@@ -3,98 +3,102 @@ class API {
     // API Configuration - Use only preview.topazblock.com
     this.stagingWebsite = "topaz-backend-611481283314.us-west1.run.app";
     
+    // COMMENTED OUT: Auth functionality disabled
     // Storage keys
-    this.STORAGE_KEYS = {
-      AUTH_STATE: "topaz_auth_state",
-      USER_DATA: "topaz_user_data",
-    };
+    // this.STORAGE_KEYS = {
+    //   AUTH_STATE: "topaz_auth_state",
+    //   USER_DATA: "topaz_user_data",
+    // };
 
     // Current auth state
-    this.authState = {
-      isAuthenticated: false,
-      user: null,
-    };
+    // this.authState = {
+    //   isAuthenticated: false,
+    //   user: null,
+    // };
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Initialize API and auth system
-  async init() {
-    await this.loadAuthFromStorage();
-  }
+  // async init() {
+  //   await this.loadAuthFromStorage();
+  // }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Load auth state from Chrome storage
-  async loadAuthFromStorage() {
-    try {
-      const keys = Object.values(this.STORAGE_KEYS);
-      const result = await chrome.storage.local.get(keys);
+  // async loadAuthFromStorage() {
+  //   try {
+  //     const keys = Object.values(this.STORAGE_KEYS);
+  //     const result = await chrome.storage.local.get(keys);
 
-      this.authState = {
-        isAuthenticated: result[this.STORAGE_KEYS.AUTH_STATE] || false,
-        user: result[this.STORAGE_KEYS.USER_DATA] || null,
-      };
-    } catch (error) {
-      console.error("❌ API: Failed to load auth from storage:", error);
-    }
-  }
+  //     this.authState = {
+  //       isAuthenticated: result[this.STORAGE_KEYS.AUTH_STATE] || false,
+  //       user: result[this.STORAGE_KEYS.USER_DATA] || null,
+  //     };
+  //   } catch (error) {
+  //     console.error("❌ API: Failed to load auth from storage:", error);
+  //   }
+  // }
 
   // Save auth state to Chrome storage
-  async saveAuthToStorage() {
-    try {
-      const dataToSave = {
-        [this.STORAGE_KEYS.AUTH_STATE]: this.authState.isAuthenticated,
-        [this.STORAGE_KEYS.USER_DATA]: this.authState.user,
-      };
+  // async saveAuthToStorage() {
+  //   try {
+  //     const dataToSave = {
+  //       [this.STORAGE_KEYS.AUTH_STATE]: this.authState.isAuthenticated,
+  //       [this.STORAGE_KEYS.USER_DATA]: this.authState.user,
+  //     };
 
-      await chrome.storage.local.set(dataToSave);
-    } catch (error) {
-      console.error("❌ API: Failed to save auth to storage:", error);
-    }
-  }
+  //     await chrome.storage.local.set(dataToSave);
+  //   } catch (error) {
+  //     console.error("❌ API: Failed to save auth to storage:", error);
+  //   }
+  // }
 
-  async notifyAuthStateChange() {
-    try {
-      chrome.runtime.sendMessage({
-        type: "AUTH_STATE_CHANGE",
-        isAuthenticated: this.authState.isAuthenticated,
-        user: this.authState.user,
-      });
-    } catch (error) {
-      console.error("❌ API: Failed to send auth state change notification:", error);
-    }
-  }
+  // COMMENTED OUT: Auth functionality disabled
+  // async notifyAuthStateChange() {
+  //   try {
+  //     chrome.runtime.sendMessage({
+  //       type: "AUTH_STATE_CHANGE",
+  //       isAuthenticated: this.authState.isAuthenticated,
+  //       user: this.authState.user,
+  //     });
+  //   } catch (error) {
+  //     console.error("❌ API: Failed to send auth state change notification:", error);
+  //   }
+  // }
 
   // Clear all auth data
-  async clearAuthState() {
-    try {
-      const keys = Object.values(this.STORAGE_KEYS);
-      await chrome.storage.local.remove(keys);
+  // async clearAuthState() {
+  //   try {
+  //     const keys = Object.values(this.STORAGE_KEYS);
+  //     await chrome.storage.local.remove(keys);
 
-      this.authState = {
-        isAuthenticated: false,
-        user: null
-      };
+  //     this.authState = {
+  //       isAuthenticated: false,
+  //       user: null
+  //     };
       
-      await this.notifyAuthStateChange();
-    } catch (error) {
-      console.error("❌ API: Failed to clear auth state:", error);
-    }
-  }
+  //     await this.notifyAuthStateChange();
+  //   } catch (error) {
+  //     console.error("❌ API: Failed to clear auth state:", error);
+  //   }
+  // }
 
   // Set auth data after successful login
-  async setAuthData(authData) {
-    try {
-      const previousState = { ...this.authState };
+  // async setAuthData(authData) {
+  //   try {
+  //     const previousState = { ...this.authState };
       
-      this.authState = {
-        isAuthenticated: true,
-        user: authData.user || this.authState.user
-      };
+  //     this.authState = {
+  //       isAuthenticated: true,
+  //       user: authData.user || this.authState.user
+  //     };
 
-      await this.saveAuthToStorage();
-      await this.notifyAuthStateChange();
-    } catch (error) {
-      console.error("❌ API: Failed to set auth data:", error);
-    }
-  }
+  //     await this.saveAuthToStorage();
+  //     await this.notifyAuthStateChange();
+  //   } catch (error) {
+  //     console.error("❌ API: Failed to set auth data:", error);
+  //   }
+  // }
 
   getAuthHeaders() {
     const headers = {
@@ -104,66 +108,68 @@ class API {
     return headers;
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Check authentication status and fetch profile data from server
-  async checkAuthStatus() {
-    try {
-      const response = await fetch(`https://${this.stagingWebsite}/api/auth-status`, {
-        method: "GET",
-        headers: this.getAuthHeaders(),
-        credentials: "include",
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      const data = await response.json();
-      if (data.isAuthenticated) {
-        if (!this.authState.isAuthenticated) {
-          await this.setAuthData({
-            user: data.user,
-          });
-        } else {
-          if (data.user) {
-            if (JSON.stringify(data.user) !== JSON.stringify(this.authState.user)) {
-              await this.setAuthData({
-                user: data.user,
-              });
-            }
-          }
-        }
-      } else {
-        if (this.authState.isAuthenticated) {
-          await this.clearAuthState();
-        }
-      }
+  // async checkAuthStatus() {
+  //   try {
+  //     const response = await fetch(`https://${this.stagingWebsite}/api/auth-status`, {
+  //       method: "GET",
+  //       headers: this.getAuthHeaders(),
+  //       credentials: "include",
+  //     });
+  //     if (!response.ok) {
+  //       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  //     }
+  //     const data = await response.json();
+  //     if (data.isAuthenticated) {
+  //       if (!this.authState.isAuthenticated) {
+  //         await this.setAuthData({
+  //           user: data.user,
+  //         });
+  //       } else {
+  //         if (data.user) {
+  //           if (JSON.stringify(data.user) !== JSON.stringify(this.authState.user)) {
+  //             await this.setAuthData({
+  //               user: data.user,
+  //             });
+  //           }
+  //         }
+  //       }
+  //     } else {
+  //       if (this.authState.isAuthenticated) {
+  //         await this.clearAuthState();
+  //       }
+  //     }
       
-      return data;
-    } catch (error) {
-      return {
-        isAuthenticated: this.authState.isAuthenticated,
-        error: error.message,
-      };
-    }
-  }
+  //     return data;
+  //   } catch (error) {
+  //     return {
+  //       isAuthenticated: this.authState.isAuthenticated,
+  //       error: error.message,
+  //     };
+  //   }
+  // }
 
   // Open login page in new tab
-  async login() {
-    try {
-      const loginUrl = `https://${this.stagingWebsite}/login`;
+  // async login() {
+  //   try {
+  //     const loginUrl = `https://${this.stagingWebsite}/login`;
       
-      chrome.tabs.create({ url: loginUrl });
+  //     chrome.tabs.create({ url: loginUrl });
       
-      return { success: true };
-    } catch (error) {
-      return { success: false, error: error.message };
-    }
-  }
+  //     return { success: true };
+  //   } catch (error) {
+  //     return { success: false, error: error.message };
+  //   }
+  // }
 
   // Make authenticated API request
   async makeAuthenticatedRequest(endpoint, options = {}) {
-    if (!this.authState.isAuthenticated) {
-      await this.clearAuthState();
-      throw new Error("User not authenticated");
-    }
+    // COMMENTED OUT: Login functionality disabled
+    // if (!this.authState.isAuthenticated) {
+    //   await this.clearAuthState();
+    //   throw new Error("User not authenticated");
+    // }
 
     const url = `https://${this.stagingWebsite}${endpoint}`;
     const defaultOptions = {
@@ -194,18 +200,19 @@ class API {
     }
   }
 
-  async logout() {
-    try {
-      const logoutUrl = `https://${this.stagingWebsite}/logout`;
-      chrome.tabs.create({ url: logoutUrl });
-    } catch (error) {
-      console.log("⚠️ API: Failed to open logout tab:", error.message);
-    }
+  // COMMENTED OUT: Auth functionality disabled
+  // async logout() {
+  //   try {
+  //     const logoutUrl = `https://${this.stagingWebsite}/logout`;
+  //     chrome.tabs.create({ url: logoutUrl });
+  //   } catch (error) {
+  //     console.log("⚠️ API: Failed to open logout tab:", error.message);
+  //   }
     
-    await this.clearAuthState();
+  //   await this.clearAuthState();
     
-    return { success: true };
-  }
+  //   return { success: true };
+  // }
 
   // =============================================================================
   // API METHODS
@@ -246,13 +253,14 @@ class API {
     }
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Get current auth state
-  getAuthState() {
-    return {
-      isAuthenticated: this.authState.isAuthenticated,
-      user: this.authState.user,
-    };
-  }
+  // getAuthState() {
+  //   return {
+  //     isAuthenticated: this.authState.isAuthenticated,
+  //     user: this.authState.user,
+  //   };
+  // }
 }
 
 export default API;
