@@ -12,6 +12,7 @@ class ConfigManager {
     return {
       tagsToIgnore: [],
       tagsToCollapse: [],
+      wordsToIgnore: [],
       command: null,
       skipExtraction: false,
       hidingMethod: HIDING_METHODS.DISPLAY
@@ -85,6 +86,14 @@ class ConfigManager {
    */
   getTagsToIgnore() {
     return [...this.config.tagsToIgnore];
+  }
+
+  /**
+   * Get words to ignore
+   * @returns {Array<string>} Words to ignore
+   */
+  getWordsToIgnore() {
+    return [...this.config.wordsToIgnore];
   }
 
   /**
