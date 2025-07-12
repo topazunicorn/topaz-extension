@@ -139,14 +139,6 @@ class ElementEffects {
           break;
 
         case HIDING_METHODS.HIGHLIGHTING:
-          const gridContainer = element.parentElement;
-          if (gridContainer) {
-            gridContainer.style.border = "3px dotted #ff6b6b";
-            gridContainer.style.borderRadius = "8px";
-            gridContainer.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
-            gridContainer.setAttribute("data-topaz-grid-highlighted", "true");
-          }
-          // Also highlight the individual element
           element.style.border = "3px solid #ff6b6b";
           element.style.borderRadius = "8px";
           element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
@@ -244,14 +236,6 @@ class ElementEffects {
       }
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
-        // Remove highlighting from grid container
-        const gridContainer = element.parentElement;
-        if (gridContainer && document.contains(gridContainer)) {
-          gridContainer.style.removeProperty("border");
-          gridContainer.style.removeProperty("border-radius");
-          gridContainer.style.removeProperty("box-shadow");
-          gridContainer.removeAttribute("data-topaz-grid-highlighted");
-        }
         // Remove highlighting from individual element
         element.style.removeProperty("border");
         element.style.removeProperty("border-radius");
@@ -350,14 +334,6 @@ class ElementEffects {
       }
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
-        // Remove highlighting from grid container
-        const gridContainer = element.parentElement;
-        if (gridContainer && document.contains(gridContainer)) {
-          gridContainer.style.removeProperty("border");
-          gridContainer.style.removeProperty("border-radius");
-          gridContainer.style.removeProperty("box-shadow");
-          gridContainer.removeAttribute("data-topaz-grid-highlighted");
-        }
         // Remove highlighting from individual element
         element.style.removeProperty("border");
         element.style.removeProperty("border-radius");
@@ -385,19 +361,6 @@ class ElementEffects {
         restoredCount++;
       }
     });
-
-    // Clear all grid highlights if restoring all elements
-    if (!elements) {
-      const highlightedGrids = document.querySelectorAll(
-        "[data-topaz-grid-highlighted]",
-      );
-      highlightedGrids.forEach((grid) => {
-        grid.style.removeProperty("border");
-        grid.style.removeProperty("border-radius");
-        grid.style.removeProperty("box-shadow");
-        grid.removeAttribute("data-topaz-grid-highlighted");
-      });
-    }
 
     return restoredCount;
   }

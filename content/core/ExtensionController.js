@@ -69,6 +69,7 @@ class ExtensionController {
     }
     if (config.tagsToIgnore) {
       this.gridManager.setTagsToIgnore(config.tagsToIgnore);
+      this.domObserver.setTagsToIgnore(config.tagsToIgnore);
     }
     if (config.wordsToIgnore) {
       this.gridManager.setWordsToIgnore(config.wordsToIgnore);

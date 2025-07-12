@@ -64,13 +64,7 @@
       "link",
       "noscript",
       "body",
-      "r-1wbh5a2",
-      "tablist",
-      ".r-1mnxbyr",
-      ".r-eqz5dr",
-      ".r-1udh08x",
-      ".r-1ifxtd0",
-      ".r-u8s1d"
+      "tablist"
     ],
     "tagsToCollapse": [],
     "wordsToIgnore": [],
@@ -86,12 +80,7 @@
       "link",
       "noscript",
       "body",
-      "r-1wbh5a2",
-      "tablist",
-      ".r-1mnxbyr",
-      ".r-eqz5dr",
-      ".r-1udh08x",
-      ".r-u8s1d"
+      "tablist"
     ],
     "tagsToCollapse": [],
     "wordsToIgnore": [],
@@ -99,8 +88,8 @@
     "skipExtraction": true,
     "hidingMethod": "height"
   },
-  "linkedin": {
-    "urlPattern": "^(https?://)?(www\\.)?(linkedin\\.com)/feed(/.*)?$",
+  "linkedin-feed-notifications": {
+    "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
     "tagsToIgnore": [
       "[id^=\"vjs-\"], [class*=\"vjs-\"]",
       "aside:has([aria-label=\"Side Bar\"])",
@@ -113,6 +102,22 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": false,
-    "hidingMethod": "display"
+    "hidingMethod": "highlighting"
+  },
+  "linkedin-other": {
+    "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com(?!/feed|/notifications).*$",
+    "tagsToIgnore": [
+      "[id^=\"vjs-\"], [class*=\"vjs-\"]",
+      "aside:has([aria-label=\"Side Bar\"])",
+      "header",
+      "footer",
+      "div.msg-overlay-list-bubble",
+      "div.msg-convo-wrapper"
+    ],
+    "tagsToCollapse": [],
+    "wordsToIgnore": [],
+    "command": "brainrot",
+    "skipExtraction": true,
+    "hidingMethod": "highlighting"
   }
 }
