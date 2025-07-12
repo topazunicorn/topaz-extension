@@ -104,7 +104,7 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "linkedin-other": {
     "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com(?!/feed|/notifications).*$",
@@ -122,6 +122,6 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": true,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   }
 }
