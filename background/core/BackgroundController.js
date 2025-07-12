@@ -4,7 +4,8 @@ import TabManager from '../managers/TabManager.js';
 import StatsManager from '../managers/StatsManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import ContentHandler from '../handlers/ContentHandler.js';
-import AuthHandler from '../handlers/AuthHandler.js';
+// COMMENTED OUT: Auth functionality disabled
+// import AuthHandler from '../handlers/AuthHandler.js';
 import AnalysisHandler from '../handlers/AnalysisHandler.js';
 import { EVENTS } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
@@ -29,11 +30,12 @@ class BackgroundController {
       this.tabManager,
       this.statsManager
     );
-    this.authHandler = new AuthHandler(
-      this.eventBus,
-      this.stateManager,
-      this.api
-    );
+    // COMMENTED OUT: Auth functionality disabled
+    // this.authHandler = new AuthHandler(
+    //   this.eventBus,
+    //   this.stateManager,
+    //   this.api
+    // );
     this.analysisHandler = new AnalysisHandler(
       this.eventBus,
       this.tabManager,
@@ -50,7 +52,8 @@ class BackgroundController {
       
       await this.stateManager.initialize();
       
-      await this.api.init();
+      // COMMENTED OUT: Auth functionality disabled
+      // await this.api.init();
       
       await this.debugStorageState();
       
@@ -77,9 +80,10 @@ class BackgroundController {
       await this.tabManager.sendMessageToAllTabs({ type: 'DISABLE' });
     });
   
-    this.eventBus.on(EVENTS.AUTH_STATE_CHANGED, (data) => {
-      this.logger.info('Auth state changed', data);
-    });
+    // COMMENTED OUT: Auth functionality disabled
+    // this.eventBus.on(EVENTS.AUTH_STATE_CHANGED, (data) => {
+    //   this.logger.info('Auth state changed', data);
+    // });
 
     this.eventBus.on(EVENTS.STATS_UPDATED, (data) => {
       this.logger.debug('Stats updated', data);
@@ -110,7 +114,8 @@ class BackgroundController {
   registerMessageHandlers() {
     const handlers = {
       ...this.contentHandler.getHandlers(),
-      ...this.authHandler.getHandlers(),
+      // COMMENTED OUT: Auth functionality disabled
+      // ...this.authHandler.getHandlers(),
       ...this.analysisHandler.getHandlers()
     };
 

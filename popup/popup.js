@@ -5,12 +5,13 @@
 
 class PopupState {
   constructor() {
-    // Configuration
-    this.stagingWebsite = "preview.topazblock.com";
+    // COMMENTED OUT: Auth functionality disabled
+    // this.stagingWebsite = "preview.topazblock.com";
     
     // State variablesww
     this.isExtensionEnabled = true;
-    this.isDisabledDueToAuth = false;
+    // COMMENTED OUT: Auth functionality disabled
+    // this.isDisabledDueToAuth = false;
     this.siteStats = {
       siteName: "",
       totalBlocked: 0,
@@ -20,10 +21,11 @@ class PopupState {
     };
     this.currentHostname = "";
     this.blockedItems = [];
-    this.authState = {
-      isAuthenticated: false,
-      user: null
-    };
+    // COMMENTED OUT: Auth functionality disabled
+    // this.authState = {
+    //   isAuthenticated: false,
+    //   user: null
+    // };
     
     // DOM elements
     this.elements = {};
@@ -44,11 +46,11 @@ class PopupState {
     // Load critical state (extension enabled/disabled) first
     await this.loadExtensionState();
     
-    // Check auth state and disable extension if not authenticated
-    const isAuthenticated = await this.checkAuthState();
-    if (!isAuthenticated) {
-      await this.disableExtensionDueToAuth();
-    }
+    // COMMENTED OUT: Auth functionality disabled - extension works without authentication
+    // const isAuthenticated = await this.checkAuthState();
+    // if (!isAuthenticated) {
+    //   await this.disableExtensionDueToAuth();
+    // }
     
     this.updateToggleUI();
     
@@ -66,25 +68,28 @@ class PopupState {
     this.elements = {
       enableToggle: document.getElementById("enableToggle"),
       toggleStatus: document.getElementById("toggleStatus"),
-      loginTip: document.getElementById("loginTip"),
-      tipLoginButton: document.getElementById("tipLoginButton"),
+      // COMMENTED OUT: Auth functionality disabled
+      // loginTip: document.getElementById("loginTip"),
+      // tipLoginButton: document.getElementById("tipLoginButton"),
       blockedCountEl: document.getElementById("blockedCount"),
       totalBlockedEl: document.getElementById("totalBlocked"),
       blockedItemsList: document.getElementById("blockedItemsList"),
-      settingsIcon: document.getElementById("settingsIcon"),
-      profileOverlay: document.getElementById("profileOverlay"),
-      backButton: document.getElementById("backButton"),
+      // COMMENTED OUT: Auth functionality disabled
+      // settingsIcon: document.getElementById("settingsIcon"),
+      // profileOverlay: document.getElementById("profileOverlay"),
+      // backButton: document.getElementById("backButton"),
       refreshButton: document.getElementById("refreshBlockedItems"),
       versionNumber: document.getElementById("versionNumber"),
       logo: document.querySelector(".logo"),
+      // COMMENTED OUT: Auth functionality disabled
       // Profile elements
-      profileLoadingView: document.getElementById("profileLoadingView"),
-      loggedOutView: document.getElementById("loggedOutView"),
-      loggedInView: document.getElementById("loggedInView"),
-      mainLoginButton: document.getElementById("mainLoginButton"),
-      mainLogoutButton: document.getElementById("mainLogoutButton"),
-      userName: document.getElementById("userName"),
-      userEmail: document.getElementById("userEmail")
+      // profileLoadingView: document.getElementById("profileLoadingView"),
+      // loggedOutView: document.getElementById("loggedOutView"),
+      // loggedInView: document.getElementById("loggedInView"),
+      // mainLoginButton: document.getElementById("mainLoginButton"),
+      // mainLogoutButton: document.getElementById("mainLogoutButton"),
+      // userName: document.getElementById("userName"),
+      // userEmail: document.getElementById("userEmail")
     };
 
     // Set version number from manifest
@@ -109,8 +114,9 @@ class PopupState {
       await Promise.all([
         this.loadExtensionState(),
         this.loadStatsFromStorage(),
-        this.getCurrentSiteStats(),
-        this.checkAuthState()
+        this.getCurrentSiteStats()
+        // COMMENTED OUT: Auth functionality disabled
+        // this.checkAuthState()
       ]);
       
       // Update UI with loaded state
@@ -128,8 +134,9 @@ class PopupState {
       // Load stats and auth state in parallel without blocking
       Promise.all([
         this.loadStatsFromStorage(),
-        this.getCurrentSiteStats(),
-        this.checkAuthState()
+        this.getCurrentSiteStats()
+        // COMMENTED OUT: Auth functionality disabled
+        // this.checkAuthState()
       ]).then(() => {
         // Update UI with loaded state
         this.updateStatsUI();
@@ -153,18 +160,19 @@ class PopupState {
     // Toggle button
     this.elements.enableToggle?.addEventListener("click", (e) => this.handleToggleClick(e));
 
+    // COMMENTED OUT: Auth functionality disabled
     // Profile overlay
-    this.elements.settingsIcon?.addEventListener("click", () => this.showProfileOverlay());
-    this.elements.backButton?.addEventListener("click", () => this.hideProfileOverlay());
+    // this.elements.settingsIcon?.addEventListener("click", () => this.showProfileOverlay());
+    // this.elements.backButton?.addEventListener("click", () => this.hideProfileOverlay());
 
     // Main login button (profile page)
-    this.elements.mainLoginButton?.addEventListener("click", () => this.handleLoginClick());
+    // this.elements.mainLoginButton?.addEventListener("click", () => this.handleLoginClick());
 
     // Tip login button (in login tip)
-    this.elements.tipLoginButton?.addEventListener("click", () => this.handleLoginClick());
+    // this.elements.tipLoginButton?.addEventListener("click", () => this.handleLoginClick());
 
     // Main logout button (profile page)
-    this.elements.mainLogoutButton?.addEventListener("click", () => this.handleLogout());
+    // this.elements.mainLogoutButton?.addEventListener("click", () => this.handleLogout());
 
     // Refresh button
     this.elements.refreshButton?.addEventListener("click", () => {
@@ -187,44 +195,45 @@ class PopupState {
     }
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Disable extension due to authentication requirement
-  async disableExtensionDueToAuth() {
-    try {
-      this.isDisabledDueToAuth = true;
-      
-      // Send disable message to background
-      const response = await this.sendMessageToBackground({
-        type: "EXTENSION_TOGGLED",
-        enabled: false,
-      });
+  // async disableExtensionDueToAuth() {
+  //   try {
+  //     this.isDisabledDueToAuth = true;
+  //     
+  //     // Send disable message to background
+  //     const response = await this.sendMessageToBackground({
+  //       type: "EXTENSION_TOGGLED",
+  //       enabled: false,
+  //     });
 
-      if (response?.success) {
-        this.isExtensionEnabled = false;
-      }
-    } catch (error) {
-      console.error('Failed to disable extension due to auth:', error);
-    }
-  }
+  //     if (response?.success) {
+  //       this.isExtensionEnabled = false;
+  //     }
+  //   } catch (error) {
+  //     console.error('Failed to disable extension due to auth:', error);
+  //   }
+  // }
 
   // Enable extension after successful authentication
-  async enableExtensionAfterAuth() {
-    try {
-      this.isDisabledDueToAuth = false;
-      
-      // Send enable message to background
-      const response = await this.sendMessageToBackground({
-        type: "EXTENSION_TOGGLED",
-        enabled: true,
-      });
+  // async enableExtensionAfterAuth() {
+  //   try {
+  //     this.isDisabledDueToAuth = false;
+  //     
+  //     // Send enable message to background
+  //     const response = await this.sendMessageToBackground({
+  //       type: "EXTENSION_TOGGLED",
+  //       enabled: true,
+  //     });
 
-      if (response?.success) {
-        this.isExtensionEnabled = true;
-        this.updateToggleUI();
-      }
-    } catch (error) {
-      console.error('Failed to enable extension after auth:', error);
-    }
-  }
+  //     if (response?.success) {
+  //       this.isExtensionEnabled = true;
+  //       this.updateToggleUI();
+  //     }
+  //   } catch (error) {
+  //     console.error('Failed to enable extension after auth:', error);
+  //   }
+  // }
 
   // Load stats from storage
   async loadStatsFromStorage() {
@@ -284,64 +293,65 @@ class PopupState {
     }
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Check current auth state - returns true/false based on background auth state
-  async checkAuthState() {
-    try {
-      // Add timeout to prevent hanging
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Auth state timeout')), 2000)
-      );
-      
-      const authPromise = this.sendMessageToBackground({
-        type: "GET_AUTH_STATE",
-      });
-      
-      const response = await Promise.race([authPromise, timeoutPromise]);
+  // async checkAuthState() {
+  //   try {
+  //     // Add timeout to prevent hanging
+  //     const timeoutPromise = new Promise((_, reject) => 
+  //       setTimeout(() => reject(new Error('Auth state timeout')), 2000)
+  //     );
+  //     
+  //     const authPromise = this.sendMessageToBackground({
+  //       type: "GET_AUTH_STATE",
+  //     });
+  //     
+  //     const response = await Promise.race([authPromise, timeoutPromise]);
 
-      if (response?.success && response.authState) {
-        this.authState = response.authState;
-        
-        if (this.authState.isAuthenticated) {
-          this.updateAuthUI();
-          this.verifyAuthWithServer();
-          return true;
-        } else {
-          this.updateAuthUI();
-          return false;
-        }
-      }
-      
-      return false;
-    } catch (error) {
-      console.warn('Failed to check auth state:', error);
-      this.authState = { isAuthenticated: false, user: null };
-      this.updateAuthUI();
-      return false;
-    }
-  }
+  //     if (response?.success && response.authState) {
+  //       this.authState = response.authState;
+  //       
+  //       if (this.authState.isAuthenticated) {
+  //         this.updateAuthUI();
+  //         this.verifyAuthWithServer();
+  //         return true;
+  //       } else {
+  //         this.updateAuthUI();
+  //         return false;
+  //       }
+  //     }
+  //     
+  //     return false;
+  //   } catch (error) {
+  //     console.warn('Failed to check auth state:', error);
+  //     this.authState = { isAuthenticated: false, user: null };
+  //     this.updateAuthUI();
+  //     return false;
+  //   }
+  // }
 
   // Verify authentication with server (runs in background)
-  async verifyAuthWithServer() {
-    try {
-      const response = await this.sendMessageToBackground({
-        type: "GET_AUTH_STATE",
-      });
+  // async verifyAuthWithServer() {
+  //   try {
+  //     const response = await this.sendMessageToBackground({
+  //       type: "GET_AUTH_STATE",
+  //     });
 
-      if (response?.success) {
-        if (response.authState) {
-          const stateChanged = this.authState.isAuthenticated !== response.authState.isAuthenticated ||
-                             JSON.stringify(this.authState.user) !== JSON.stringify(response.authState.user);
-          
-          if (stateChanged) {
-            this.authState = response.authState;
-            this.updateAuthUI();
-          }
-        }
-      }
-    } catch (error) {
-      // ... existing code ...
-    }
-  }
+  //     if (response?.success) {
+  //       if (response.authState) {
+  //         const stateChanged = this.authState.isAuthenticated !== response.authState.isAuthenticated ||
+  //                            JSON.stringify(this.authState.user) !== JSON.stringify(response.authState.user);
+  //         
+  //         if (stateChanged) {
+  //           this.authState = response.authState;
+  //           this.updateAuthUI();
+  //         }
+  //       }
+  //     }
+  //   } catch (error) {
+  //     // ... existing code ...
+  //   }
+  // }
 
   // Refresh stats from background
   async refreshStats() {
@@ -393,20 +403,21 @@ class PopupState {
         }
         this.updateStatsUI();
         break;
-      case "AUTH_STATE_CHANGE":
-        this.authState = {
-          isAuthenticated: message.isAuthenticated,
-          user: message.user
-        };
-        
-        // If user logged in and extension was disabled due to auth, re-enable it
-        if (message.isAuthenticated && this.isDisabledDueToAuth) {
-          this.enableExtensionAfterAuth();
-        }
-        
-        this.updateAuthUI();
-        this.updateStatsUI();
-        break;
+      // COMMENTED OUT: Auth functionality disabled
+      // case "AUTH_STATE_CHANGE":
+      //   this.authState = {
+      //     isAuthenticated: message.isAuthenticated,
+      //     user: message.user
+      //   };
+      //   
+      //   // If user logged in and extension was disabled due to auth, re-enable it
+      //   if (message.isAuthenticated && this.isDisabledDueToAuth) {
+      //     this.enableExtensionAfterAuth();
+      //   }
+      //   
+      //   this.updateAuthUI();
+      //   this.updateStatsUI();
+      //   break;
     }
   }
 
@@ -429,35 +440,36 @@ class PopupState {
     }
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Handle login button clicks
-  async handleLoginClick() {
-    try {
-      const isAuthenticated = await this.checkAuthState();
-      if (isAuthenticated) {
-        // ... existing code ...
-      } else {
-        const response = await this.sendMessageToBackground({ type: "LOGIN" });
-        
-        this.hideProfileOverlay();
-        setTimeout(() => window.close(), 300);
-      }
-    } catch (error) {
-      // ... existing code ...
-    }
-  }
+  // async handleLoginClick() {
+  //   try {
+  //     const isAuthenticated = await this.checkAuthState();
+  //     if (isAuthenticated) {
+  //       // ... existing code ...
+  //     } else {
+  //       const response = await this.sendMessageToBackground({ type: "LOGIN" });
+  //       
+  //       this.hideProfileOverlay();
+  //       setTimeout(() => window.close(), 300);
+  //     }
+  //   } catch (error) {
+  //     // ... existing code ...
+  //   }
+  // }
   
   // Handle logout button clicks
-  async handleLogout() {
-    try {
-      const response = await this.sendMessageToBackground({ type: "LOGOUT" });
-      if (response?.success) {
-        this.authState = { isAuthenticated: false, user: null };
-        this.updateAuthUI();
-      }
-    } catch (error) {
-      // ... existing code ...
-    }
-  }
+  // async handleLogout() {
+  //   try {
+  //     const response = await this.sendMessageToBackground({ type: "LOGOUT" });
+  //     if (response?.success) {
+  //       this.authState = { isAuthenticated: false, user: null };
+  //       this.updateAuthUI();
+  //     }
+  //   } catch (error) {
+  //     // ... existing code ...
+  //   }
+  // }
 
   // Load blocked items from content script with retry logic
   async loadBlockedItemsFromContentScript(retryCount = 0) {
@@ -508,25 +520,27 @@ class PopupState {
     this.updateToggleUI();
     this.updateStatsUI();
     this.updateBlockedItemsUI();
-    this.updateAuthUI();
+    // COMMENTED OUT: Auth functionality disabled
+    // this.updateAuthUI();
   }
 
   // Update toggle UI
   updateToggleUI() {
     if (!this.elements.enableToggle || !this.elements.toggleStatus) return;
 
-    if (this.isDisabledDueToAuth) {
-      // Hide toggle button and show login tip
-      this.elements.enableToggle.style.display = "none";
-      if (this.elements.loginTip) {
-        this.elements.loginTip.classList.remove("hidden");
-      }
-    } else {
+    // COMMENTED OUT: Auth functionality disabled
+    // if (this.isDisabledDueToAuth) {
+    //   // Hide toggle button and show login tip
+    //   this.elements.enableToggle.style.display = "none";
+    //   if (this.elements.loginTip) {
+    //     this.elements.loginTip.classList.remove("hidden");
+    //   }
+    // } else {
       // Show toggle button and hide login tip
       this.elements.enableToggle.style.display = "block";
-      if (this.elements.loginTip) {
-        this.elements.loginTip.classList.add("hidden");
-      }
+      // if (this.elements.loginTip) {
+      //   this.elements.loginTip.classList.add("hidden");
+      // }
       
       if (this.isExtensionEnabled) {
         this.elements.enableToggle.className = "toggle-button enabled";
@@ -535,7 +549,7 @@ class PopupState {
         this.elements.enableToggle.className = "toggle-button disabled";
         this.elements.toggleStatus.textContent = "disabled";
       }
-    }
+    // }
   }
 
   // Update stats UI
@@ -590,62 +604,63 @@ class PopupState {
     }, 50);
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Show only one profile view at a time
-  showProfileView(viewType) {
-    // Hide all views first
-    if (this.elements.profileLoadingView) {
-      this.elements.profileLoadingView.classList.add("hidden");
-    }
-    if (this.elements.loggedOutView) {
-      this.elements.loggedOutView.classList.add("hidden");
-    }
-    if (this.elements.loggedInView) {
-      this.elements.loggedInView.classList.add("hidden");
-    }
+  // showProfileView(viewType) {
+  //   // Hide all views first
+  //   if (this.elements.profileLoadingView) {
+  //     this.elements.profileLoadingView.classList.add("hidden");
+  //   }
+  //   if (this.elements.loggedOutView) {
+  //     this.elements.loggedOutView.classList.add("hidden");
+  //   }
+  //   if (this.elements.loggedInView) {
+  //     this.elements.loggedInView.classList.add("hidden");
+  //   }
 
-    // Show the requested view
-    switch (viewType) {
-      case 'loading':
-        if (this.elements.profileLoadingView) {
-          this.elements.profileLoadingView.classList.remove("hidden");
-        }
-        break;
-      case 'logged-out':
-        if (this.elements.loggedOutView) {
-          this.elements.loggedOutView.classList.remove("hidden");
-        }
-        break;
-      case 'logged-in':
-        if (this.elements.loggedInView) {
-          this.elements.loggedInView.classList.remove("hidden");
-        }
-        break;
-    }
-  }
+  //   // Show the requested view
+  //   switch (viewType) {
+  //     case 'loading':
+  //       if (this.elements.profileLoadingView) {
+  //         this.elements.profileLoadingView.classList.remove("hidden");
+  //       }
+  //       break;
+  //     case 'logged-out':
+  //       if (this.elements.loggedOutView) {
+  //         this.elements.loggedOutView.classList.remove("hidden");
+  //       }
+  //       break;
+  //     case 'logged-in':
+  //       if (this.elements.loggedInView) {
+  //         this.elements.loggedInView.classList.remove("hidden");
+  //       }
+  //       break;
+  //   }
+  // }
 
   // Update auth UI
-  updateAuthUI() {
-    // Update profile page view (only if overlay is visible)
-    if (this.elements.profileOverlay && this.elements.profileOverlay.classList.contains("visible")) {
-      if (this.authState.isAuthenticated) {
-        // Show logged in view
-        this.showProfileView('logged-in');
-        
-        // Update user info
-        if (this.authState.user) {
-          if (this.elements.userName) {
-            this.elements.userName.textContent = this.authState.user.name || this.authState.user.email || "User";
-          }
-          if (this.elements.userEmail) {
-            this.elements.userEmail.textContent = this.authState.user.email || "";
-          }
-        }
-      } else {
-        // Show logged out view
-        this.showProfileView('logged-out');
-      }
-    }
-  }
+  // updateAuthUI() {
+  //   // Update profile page view (only if overlay is visible)
+  //   if (this.elements.profileOverlay && this.elements.profileOverlay.classList.contains("visible")) {
+  //     if (this.authState.isAuthenticated) {
+  //       // Show logged in view
+  //       this.showProfileView('logged-in');
+  //       
+  //       // Update user info
+  //       if (this.authState.user) {
+  //         if (this.elements.userName) {
+  //           this.elements.userName.textContent = this.authState.user.name || this.authState.user.email || "User";
+  //         }
+  //         if (this.elements.userEmail) {
+  //           this.elements.userEmail.textContent = this.authState.user.email || "";
+  //         }
+  //       }
+  //     } else {
+  //       // Show logged out view
+  //       this.showProfileView('logged-out');
+  //     }
+  //   }
+  // }
 
   // Show loading state for blocked items
   showBlockedItemsLoading() {
@@ -654,24 +669,25 @@ class PopupState {
     }
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   // Show profile overlay
-  showProfileOverlay() {
-    if (this.elements.profileOverlay) {
-      this.elements.profileOverlay.classList.remove("hidden");
-      this.elements.profileOverlay.classList.add("visible");
-      // Show loading view initially, then check auth state
-      this.showProfileView('loading');
-      this.checkAuthState();
-    }
-  }
+  // showProfileOverlay() {
+  //   if (this.elements.profileOverlay) {
+  //     this.elements.profileOverlay.classList.remove("hidden");
+  //     this.elements.profileOverlay.classList.add("visible");
+  //     // Show loading view initially, then check auth state
+  //     this.showProfileView('loading');
+  //     this.checkAuthState();
+  //   }
+  // }
 
   // Hide profile overlay
-  hideProfileOverlay() {
-    if (this.elements.profileOverlay) {
-      this.elements.profileOverlay.classList.remove("visible");
-      this.elements.profileOverlay.classList.add("hidden");
-    }
-  }
+  // hideProfileOverlay() {
+  //   if (this.elements.profileOverlay) {
+  //     this.elements.profileOverlay.classList.remove("visible");
+  //     this.elements.profileOverlay.classList.add("hidden");
+  //   }
+  // }
 
   // Utility methods
   animateNumber(element, from, to) {
