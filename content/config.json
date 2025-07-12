@@ -123,5 +123,57 @@
     "command": "brainrot",
     "skipExtraction": true,
     "hidingMethod": "display"
+  },
+  "reddit-homepage": {
+    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/?(?:\\?.*)?$",
+    "tagsToIgnore": [".border-b-neutral-border-weak",
+    "shreddit-comment-tree-ad",
+    ".rounded-2",
+    ".mt-0"
+  ],
+    "tagsToCollapse": [],
+    "wordsToIgnore": [],
+    "command": "brainrot",
+    "skipExtraction": false,
+    "hidingMethod": "highlighting"
+  },
+  "reddit-subreddits": {
+    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/r/[^/]+/?$",
+    "tagsToIgnore": [".border-b-neutral-border-weak",
+    "shreddit-comment-tree-ad",
+    ".rounded-2",
+    ".mt-0"
+  ],
+    "tagsToCollapse": [],
+    "wordsToIgnore": [],
+    "command": "brainrot",
+    "skipExtraction": false,
+    "hidingMethod": "highlighting"
+  },
+  "reddit-search": {
+    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/search.*$",
+    "tagsToIgnore": [".border-b-neutral-border-weak",
+    "shreddit-comment-tree-ad",
+    ".rounded-2",
+    ".mt-0"
+  ],
+    "tagsToCollapse": [],
+    "wordsToIgnore": [],
+    "command": "brainrot",
+    "skipExtraction": false,
+    "hidingMethod": "highlighting"
+  },  
+  "reddit-other": {
+    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com.*$",
+    "tagsToIgnore": [".border-b-neutral-border-weak",
+    "shreddit-comment-tree-ad",
+    ".rounded-2",
+    ".mt-0"
+  ],
+    "tagsToCollapse": [],
+    "wordsToIgnore": [],
+    "command": "brainrot",
+    "skipExtraction": true,
+    "hidingMethod": "highlighting"
   }
 }

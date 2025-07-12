@@ -19,7 +19,8 @@ function initialize() {
     'm.youtube.com',
     "x.com",
     "twitter.com",
-    "linkedin.com"
+    "linkedin.com",
+    "reddit.com"
   ];
 
   function isAllowedWebsite() {
