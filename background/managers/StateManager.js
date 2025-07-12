@@ -12,7 +12,8 @@ class StateManager {
     // Extension state
     this.state = {
       extensionEnabled: true,
-      isAuthenticated: false,
+      // COMMENTED OUT: Auth functionality disabled
+      // isAuthenticated: false,
       tabUrls: new Map(),
       tabCooldownMap: new Map()
     };
@@ -35,20 +36,23 @@ class StateManager {
   async loadExtensionState() {
     try {
       const result = await chrome.storage.local.get([
-        STORAGE_KEYS.EXTENSION_ENABLED,
-        STORAGE_KEYS.IS_AUTHENTICATED
+        STORAGE_KEYS.EXTENSION_ENABLED
+        // COMMENTED OUT: Auth functionality disabled
+        // STORAGE_KEYS.IS_AUTHENTICATED
       ]);
       
       this.state.extensionEnabled = result[STORAGE_KEYS.EXTENSION_ENABLED] !== undefined 
         ? result[STORAGE_KEYS.EXTENSION_ENABLED] 
         : true;
-      this.state.isAuthenticated = result[STORAGE_KEYS.IS_AUTHENTICATED] || false;
+      // COMMENTED OUT: Auth functionality disabled
+      // this.state.isAuthenticated = result[STORAGE_KEYS.IS_AUTHENTICATED] || false;
       
       this.logger.debug('Loaded state from storage', result);
     } catch (error) {
       this.logger.error('Failed to load state from storage', error);
       this.state.extensionEnabled = true;
-      this.state.isAuthenticated = false;
+      // COMMENTED OUT: Auth functionality disabled
+      // this.state.isAuthenticated = false;
     }
   }
 
@@ -58,8 +62,9 @@ class StateManager {
   async saveExtensionState() {
     try {
       const dataToSave = {
-        [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
-        [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
+        [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled
+        // COMMENTED OUT: Auth functionality disabled
+        // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
       
       await chrome.storage.local.set(dataToSave);
@@ -67,8 +72,9 @@ class StateManager {
       
       // Emit state changed event
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
-        extensionEnabled: this.state.extensionEnabled,
-        isAuthenticated: this.state.isAuthenticated
+        extensionEnabled: this.state.extensionEnabled
+        // COMMENTED OUT: Auth functionality disabled
+        // isAuthenticated: this.state.isAuthenticated
       });
     } catch (error) {
       this.logger.error('Failed to save state to storage', error);
@@ -101,31 +107,32 @@ class StateManager {
     return this.state.extensionEnabled;
   }
 
+  // COMMENTED OUT: Auth functionality disabled
   /**
    * Set authentication state
    */
-  async setAuthenticated(isAuthenticated, user = null) {
-    const previousState = this.state.isAuthenticated;
-    this.state.isAuthenticated = isAuthenticated;
-    
-    await this.saveExtensionState();
-    
-    if (previousState !== isAuthenticated) {
-      this.eventBus.emit(EVENTS.AUTH_STATE_CHANGED, {
-        isAuthenticated,
-        user
-      });
-    }
-    
-    this.logger.info(`Authentication state changed to ${isAuthenticated}`);
-  }
+  // async setAuthenticated(isAuthenticated, user = null) {
+  //   const previousState = this.state.isAuthenticated;
+  //   this.state.isAuthenticated = isAuthenticated;
+  //   
+  //   await this.saveExtensionState();
+  //   
+  //   if (previousState !== isAuthenticated) {
+  //     this.eventBus.emit(EVENTS.AUTH_STATE_CHANGED, {
+  //       isAuthenticated,
+  //       user
+  //     });
+  //   }
+  //   
+  //   this.logger.info(`Authentication state changed to ${isAuthenticated}`);
+  // }
 
   /**
    * Get authentication state
    */
-  isAuthenticated() {
-    return this.state.isAuthenticated;
-  }
+  // isAuthenticated() {
+  //   return this.state.isAuthenticated;
+  // }
 
   /**
    * Track tab URL
@@ -177,10 +184,11 @@ class StateManager {
   getState() {
     return {
       extensionEnabled: this.state.extensionEnabled,
-      isAuthenticated: this.state.isAuthenticated,
+      // COMMENTED OUT: Auth functionality disabled
+      // isAuthenticated: this.state.isAuthenticated,
       trackedTabs: this.state.tabUrls.size
     };
   }
 }
 
-export default StateManager; 
+export default StateManager;

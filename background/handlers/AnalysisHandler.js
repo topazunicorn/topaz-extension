@@ -67,20 +67,21 @@ class AnalysisHandler {
         gridCount: Array.isArray(gridStructure) ? gridStructure.length : 1
       });
 
+      // COMMENTED OUT: Login functionality disabled
       // Check authentication before making API call
-      const authState = this.api.getAuthState();
-      if (!authState.isAuthenticated) {
-        this.logger.warn('User not authenticated, skipping grid analysis', { tabId });
-        
-        // Emit analysis complete event with auth error
-        this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
-          tabId,
-          url,
-          success: false,
-          error: 'User not authenticated'
-        });
-        return;
-      }
+      // const authState = this.api.getAuthState();
+      // if (!authState.isAuthenticated) {
+      //   this.logger.warn('User not authenticated, skipping grid analysis', { tabId });
+      //   
+      //   // Emit analysis complete event with auth error
+      //   this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
+      //     tabId,
+      //     url,
+      //     success: false,
+      //     error: 'User not authenticated'
+      //   });
+      //   return;
+      // }
 
       // Call API to analyze grid structure
       const result = await this.api.fetchDistractingChunks(gridStructure, url);

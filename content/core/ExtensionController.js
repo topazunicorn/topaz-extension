@@ -98,19 +98,20 @@ class ExtensionController {
     } catch (error) {
       console.warn("🧠 TOPAZ INITIAL: Could not check extension enabled state, proceeding with initialization", error);
     }
-    try {
-      const response = await this.messageHandler.sendMessageToBackground({ type: MESSAGE_TYPES.GET_AUTH_STATE });
+    // COMMENTED OUT: Login functionality disabled
+    // try {
+    //   const response = await this.messageHandler.sendMessageToBackground({ type: MESSAGE_TYPES.GET_AUTH_STATE });
 
-      if (!response?.authState?.isAuthenticated) {
-        console.log("🧠 TOPAZ INITIAL: User not authenticated, skipping initial extraction");
-        this.isDisabled = true;
-        this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
-        console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
-        return;
-      }
-    } catch (error) {
-      console.warn("🧠 TOPAZ INITIAL: Could not check authentication status, proceeding with initialization", error);
-    }
+    //   if (!response?.authState?.isAuthenticated) {
+    //     console.log("🧠 TOPAZ INITIAL: User not authenticated, skipping initial extraction");
+    //     this.isDisabled = true;
+    //     this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
+    //     console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
+    //     return;
+    //   }
+    // } catch (error) {
+    //   console.warn("🧠 TOPAZ INITIAL: Could not check authentication status, proceeding with initialization", error);
+    // }
 
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
