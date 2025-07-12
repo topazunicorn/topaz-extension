@@ -80,11 +80,11 @@ class ExtensionController {
 
   async enable() {
     console.time("🧠 TOPAZ INITIAL: Config Loading");
-    
+
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-      
+
       if (!isExtensionEnabled) {
         console.log(
           "🧠 TOPAZ INITIAL: Extension disabled in storage, skipping initial extraction",
@@ -99,7 +99,7 @@ class ExtensionController {
     }
     try {
       const response = await this.messageHandler.sendMessageToBackground({ type: MESSAGE_TYPES.GET_AUTH_STATE });
-      
+
       if (!response?.authState?.isAuthenticated) {
         console.log("🧠 TOPAZ INITIAL: User not authenticated, skipping initial extraction");
         this.isDisabled = true;
@@ -110,7 +110,7 @@ class ExtensionController {
     } catch (error) {
       console.warn("🧠 TOPAZ INITIAL: Could not check authentication status, proceeding with initialization", error);
     }
-    
+
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
     console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
@@ -133,7 +133,7 @@ class ExtensionController {
     this.contentFingerprint.clear();
     this.notificationManager.hide();
     this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
-  } 
+  }
 
   performInitialExtraction() {
     if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
@@ -144,7 +144,7 @@ class ExtensionController {
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
     this.elementEffects.blurElements(elementsToBlur);
-    
+
     const allGrids = this.gridManager.getAllGrids();
     const gridStructure = {
       timestamp: new Date().toISOString(),
@@ -157,25 +157,25 @@ class ExtensionController {
       console.group(`🔍 INITIAL GRID ANALYSIS: Grid ${grid.id} with ${grid.children.length} children`);
       console.log('Grid element:', grid.element);
       console.log('Grid text preview:', grid.element.innerText.substring(0, 100) + '...');
-      
+
       const childrenToAnalyze = [];
-      
+
       for (const child of grid.children) {
         console.group(`🔍 Child ${child.id} initial analysis check`);
         console.log('Child element:', child.element);
         console.log('Child text:', child.text);
-        
+
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
-        
+
         if (autoDeleteResult.shouldDelete) {
           console.log(`🗑️ AUTO-DELETE: Child ${child.id} matches previously deleted content (${autoDeleteResult.reason})`);
-          
+
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
             element: child.element
           }], hidingMethod);
-          
+
           if (hiddenCount > 0) {
             console.log(`✅ AUTO-HIDDEN: Child ${child.id}`);
             this.notificationManager.incrementBlockedCount(hiddenCount);
@@ -206,7 +206,7 @@ class ExtensionController {
             text: child.text
           }))
         });
-        
+
         console.log(`📤 ADDED TO INITIAL ANALYSIS QUEUE: Grid ${grid.id} with ${childrenToAnalyze.length} children`);
       } else {
         console.log(`🚫 GRID SKIPPED: No new content for initial analysis`);
@@ -219,17 +219,17 @@ class ExtensionController {
 
     if (gridStructure.totalGrids > 0) {
       console.group(`📤 SENDING FOR INITIAL ANALYSIS: ${gridStructure.totalGrids} grids with content`);
-      
+
       let totalChildrenForAnalysis = 0;
       gridStructure.grids.forEach(grid => {
         totalChildrenForAnalysis += grid.children.length;
         console.log(`Grid ${grid.id}: ${grid.children.length} children`);
       });
-      
+
       console.log(`📊 FINAL INITIAL ANALYSIS SUMMARY: ${totalChildrenForAnalysis} total children being sent for analysis`);
-      
+
       this.sendGridStructureForAnalysis(gridStructure);
-      
+
       console.time("🧠 TOPAZ INITIAL: Storing fingerprints");
       for (const gridData of gridStructure.grids) {
         const grid = this.gridManager.getGridById(gridData.id);
@@ -241,7 +241,7 @@ class ExtensionController {
               elementsToStore.push(child.element);
             }
           }
-          
+
           if (elementsToStore.length > 0) {
             const results = this.contentFingerprint.storeFingerprints(elementsToStore);
             console.log(`📝 TOPAZ INITIAL: Stored ${results.stored} fingerprints for grid ${grid.id}`);
@@ -253,28 +253,37 @@ class ExtensionController {
     } else {
       console.log(`🚫 NO INITIAL ANALYSIS NEEDED: All content was duplicate or no grids detected`);
     }
-    
+
     const stats = this.contentFingerprint.getStats();
     console.log(`📊 TOPAZ Initial Fingerprint Stats: ${stats.totalFingerprints} unique fingerprints stored, ${stats.deletedFingerprints} deleted fingerprints tracked (threshold: ${stats.hammingThreshold}, min length: ${stats.minTextLength})`);
-    
+
     this.domObserver.startObserving();
   }
 
   async handleUrlChanged(url) {
     this.clearAnalysisTimeout();
-    this.gridManager.reset();   
+    this.gridManager.reset();
     this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
   }
 
   handleDOMMutation(data) {
     console.log(`[Topaz mutation] DOM mutation triggered - Extension disabled: ${this.isDisabled}, Skip extraction: ${this.configManager.shouldSkipExtraction()}`);
-    
+    if (data.addedNodes && data.addedNodes.length > 0) {
+      console.log('[Topaz mutation] Added nodes:', data.addedNodes);
+    }
+    if (data.removedNodes && data.removedNodes.length > 0) {
+      console.log('[Topaz mutation] Removed nodes:', data.removedNodes);
+    }
+    if (data.target) {
+      console.log('[Topaz mutation] Target node:', data.target);
+    }
+
     if (this.isDisabled) {
       console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extension is disabled`);
       return;
     }
-    
+
     if (this.configManager.shouldSkipExtraction()) {
       console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extraction should be skipped (likely due to URL filtering or configuration)`);
       return;
@@ -292,17 +301,17 @@ class ExtensionController {
     const gridStructure = [];
     for (const grid of newGrids) {
       const childrenToAnalyze = [];
-      
+
       for (const child of grid.children) {
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
-        
+
         if (autoDeleteResult.shouldDelete) {
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
             element: child.element
           }], hidingMethod);
-          
+
           if (hiddenCount > 0) {
             this.notificationManager.incrementBlockedCount(hiddenCount);
             this.messageHandler.sendMessageToBackground({
@@ -347,17 +356,17 @@ class ExtensionController {
       );
 
       const childrenToAnalyze = [];
-      
+
       for (const child of newChildren) {
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
-        
+
         if (autoDeleteResult.shouldDelete) {
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
             element: child.element
           }], hidingMethod);
-          
+
           if (hiddenCount > 0) {
             this.notificationManager.incrementBlockedCount(hiddenCount);
             this.messageHandler.sendMessageToBackground({
@@ -370,17 +379,17 @@ class ExtensionController {
           childrenToAnalyze.push(child);
         }
       }
-      
+
       for (const child of changedChildren) {
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
-        
+
         if (autoDeleteResult.shouldDelete) {
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
             element: child.element
           }], hidingMethod);
-          
+
           if (hiddenCount > 0) {
             this.notificationManager.incrementBlockedCount(hiddenCount);
             this.messageHandler.sendMessageToBackground({
@@ -413,7 +422,7 @@ class ExtensionController {
       gridStructure.forEach(grid => {
         totalChildrenForAnalysis += grid.children.length;
       });
-      
+
       const analysisData = {
         timestamp: new Date().toISOString(),
         totalGrids: gridStructure.length,
@@ -421,7 +430,7 @@ class ExtensionController {
       };
 
       this.sendGridStructureForAnalysis(analysisData);
-      
+
       for (const grid of gridStructure) {
         const gridObj = this.gridManager.getGridById(grid.id);
         if (gridObj) {
@@ -432,7 +441,7 @@ class ExtensionController {
               elementsToStore.push(child.element);
             }
           }
-          
+
           if (elementsToStore.length > 0) {
             this.contentFingerprint.storeFingerprints(elementsToStore);
           }
@@ -444,7 +453,7 @@ class ExtensionController {
     if (currentConfig && currentConfig.tagsToCollapse) {
       this.elementEffects.hideElementsBySelectors(currentConfig.tagsToCollapse, currentConfig.hidingMethod);
     }
-    
+
   }
 
   sendGridStructureForAnalysis(gridStructure) {
@@ -558,9 +567,9 @@ class ExtensionController {
       elementsToHide,
       hidingMethod,
     );
-    
 
-    
+
+
     if (markedCount > 0) {
       this.notificationManager.incrementBlockedCount(markedCount);
       this.messageHandler.sendMessageToBackground({
@@ -649,7 +658,7 @@ class ExtensionController {
   async handleRestoreAllElements(sendResponse) {
     try {
       const restoredCount = await this.elementEffects.restoreAllElements();
-      
+
       sendResponse(
         this.messageHandler.createResponse(true, "All elements restored", {
           restoredCount: restoredCount,
