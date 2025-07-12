@@ -49,6 +49,7 @@ body {
     font-weight: 400;
 }
 
+/* COMMENTED OUT: Auth functionality disabled
 .settings-icon {
     background: none;
     border: none;
@@ -70,8 +71,9 @@ body {
 .settings-icon:active {
     transform: scale(0.95);
 }
+*/
 
-/* Profile Overlay */
+/* COMMENTED OUT: Auth functionality disabled
 .profile-overlay {
     position: absolute;
     top: 0;
@@ -92,7 +94,9 @@ body {
 .profile-overlay.hidden {
     transform: translateX(100%);
 }
+*/
 
+/* COMMENTED OUT: Auth functionality disabled
 .profile-header {
     display: flex;
     align-items: center;
@@ -132,8 +136,9 @@ body {
 }
 
 .header-spacer {
-    width: 32px; /* Same width as back button for centering */
+    width: 32px;
 }
+*/
 
 /* Toggle Section */
 .toggle-section {
@@ -144,7 +149,7 @@ body {
     padding: 16px 0 8px 0;
 }
 
-/* Login Tip */
+/* COMMENTED OUT: Auth functionality disabled
 .login-tip {
     background: #252525;
     border: 1px solid #333;
@@ -217,6 +222,7 @@ body {
 .tip-login-button:active {
     transform: translateY(0);
 }
+*/
 
 .toggle-button {
     background: #4a4a4a;
@@ -364,7 +370,7 @@ body {
     font-weight: 500;
 }
 
-/* Profile Section */
+/* COMMENTED OUT: Auth functionality disabled
 .profile-section {
     padding: 24px 16px;
 }
@@ -381,7 +387,6 @@ body {
     display: none;
 }
 
-/* Profile Loading State */
 .profile-loading {
     display: flex;
     flex-direction: column;
@@ -470,7 +475,6 @@ body {
     transform: translateY(0);
 }
 
-/* Logged in profile state */
 .profile-avatar {
     margin-bottom: 8px;
 }
@@ -499,6 +503,7 @@ body {
     color: #999;
     margin: 0 0 24px 0;
 }
+*/
 
 /* Blocked Items Section */
 .blocked-items-section {
