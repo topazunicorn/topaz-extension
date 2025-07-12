@@ -51,9 +51,10 @@
     "https://youtube.com/*",
     "https://m.youtube.com/*",
     "https://twitter.com/*",
-    "https://x.com/*"
+    "https://x.com/*",
+    "https://linkedin.com/*"
   ],
-  "web_accessible_resources": [ 
+  "web_accessible_resources": [
     {
       "resources": [
         "content/content.css",
