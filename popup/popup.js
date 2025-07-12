@@ -21,6 +21,29 @@ class PopupState {
     };
     this.currentHostname = "";
     this.blockedItems = [];
+    this.whitelist = [];
+    this.blacklist = [];
+    this.activeTab = "whitelist";
+    
+    // Default lists
+    this.defaultWhitelist = [
+      "Educational videos",
+      "Informative documentaries", 
+      "Course lectures",
+      "Science explainers"
+    ];
+    this.defaultBlacklist = [
+      "Shorts section",
+      "Clickbait titles",
+      "Music videos", 
+      "TV clips",
+      "Sensational thumbnails",
+      "Celebrity gossip",
+      "Meme compilations",
+      "Reaction videos",
+      "Low-effort vlogs",
+      "Prank videos"
+    ];
     // COMMENTED OUT: Auth functionality disabled
     // this.authState = {
     //   isAuthenticated: false,
@@ -81,6 +104,17 @@ class PopupState {
       refreshButton: document.getElementById("refreshBlockedItems"),
       versionNumber: document.getElementById("versionNumber"),
       logo: document.querySelector(".logo"),
+      // Tab elements
+      whitelistTab: document.getElementById("whitelistTab"),
+      blacklistTab: document.getElementById("blacklistTab"),
+      whitelistContent: document.getElementById("whitelistContent"),
+      blacklistContent: document.getElementById("blacklistContent"),
+      whitelistChips: document.getElementById("whitelistChips"),
+      blacklistChips: document.getElementById("blacklistChips"),
+      addItemInput: document.getElementById("addItemInput"),
+      resetButton: document.getElementById("resetButton"),
+      clearButton: document.getElementById("clearButton"),
+
       // COMMENTED OUT: Auth functionality disabled
       // Profile elements
       // profileLoadingView: document.getElementById("profileLoadingView"),
@@ -105,24 +139,27 @@ class PopupState {
 
     // Set initial UI state
     this.updateToggleUI();
+    this.updateTabsUI();
   }
 
   // Initialize state from storage and background
   async initializeState() {
     try {
       // Load all state data in parallel
-      await Promise.all([
-        this.loadExtensionState(),
-        this.loadStatsFromStorage(),
-        this.getCurrentSiteStats()
-        // COMMENTED OUT: Auth functionality disabled
-        // this.checkAuthState()
-      ]);
+        await Promise.all([
+          this.loadExtensionState(),
+          this.loadStatsFromStorage(),
+          this.getCurrentSiteStats(),
+          this.loadListsFromStorage()
+          // COMMENTED OUT: Auth functionality disabled
+          // this.checkAuthState()
+        ]);
       
       // Update UI with loaded state
       this.updateToggleUI();
       this.updateStatsUI();
       this.updateBlockedItemsUI();
+      this.updateTabsUI();
     } catch (error) {
       // ... existing code ...
     }
@@ -134,24 +171,28 @@ class PopupState {
       // Load stats and auth state in parallel without blocking
       Promise.all([
         this.loadStatsFromStorage(),
-        this.getCurrentSiteStats()
+        this.getCurrentSiteStats(),
+        this.loadListsFromStorage()
         // COMMENTED OUT: Auth functionality disabled
         // this.checkAuthState()
       ]).then(() => {
         // Update UI with loaded state
         this.updateStatsUI();
         this.updateBlockedItemsUI();
+        this.updateTabsUI();
       }).catch(error => {
         console.error('Error loading popup state:', error);
         // Set default values if loading fails
         this.updateStatsUI();
         this.updateBlockedItemsUI();
+        this.updateTabsUI();
       });
     } catch (error) {
       console.error('Error initializing popup state:', error);
       // Set default values if initialization fails
       this.updateStatsUI();
       this.updateBlockedItemsUI();
+      this.updateTabsUI();
     }
   }
 
@@ -179,6 +220,23 @@ class PopupState {
       this.loadBlockedItemsFromContentScript();
     });
 
+    // Tab buttons
+    this.elements.whitelistTab?.addEventListener("click", () => this.switchTab("whitelist"));
+    this.elements.blacklistTab?.addEventListener("click", () => this.switchTab("blacklist"));
+
+    // Add item functionality
+    this.elements.addItemInput?.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        this.handleAddItem();
+      }
+    });
+
+    // Reset button
+    this.elements.resetButton?.addEventListener("click", () => this.showResetConfirmation());
+
+    // Clear button
+    this.elements.clearButton?.addEventListener("click", () => this.showClearConfirmation());
+
     // Listen for messages from background script
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       this.handleBackgroundMessage(message, sender, sendResponse);
@@ -192,6 +250,40 @@ class PopupState {
       this.isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
     } catch (error) {
       this.isExtensionEnabled = true;
+    }
+  }
+
+  // Load lists from storage
+  async loadListsFromStorage() {
+    try {
+      const result = await chrome.storage.local.get(['topazWhitelist', 'topazBlacklist', 'topazListsInitialized']);
+      
+      // If this is the first time, initialize with defaults
+      if (!result.topazListsInitialized) {
+        this.whitelist = [...this.defaultWhitelist];
+        this.blacklist = [...this.defaultBlacklist];
+        await this.saveListsToStorage();
+        await chrome.storage.local.set({ topazListsInitialized: true });
+      } else {
+        this.whitelist = result.topazWhitelist || [...this.defaultWhitelist];
+        this.blacklist = result.topazBlacklist || [...this.defaultBlacklist];
+      }
+    } catch (error) {
+      console.warn('Failed to load lists from storage:', error);
+      this.whitelist = [...this.defaultWhitelist];
+      this.blacklist = [...this.defaultBlacklist];
+    }
+  }
+
+  // Save lists to storage
+  async saveListsToStorage() {
+    try {
+      await chrome.storage.local.set({
+        topazWhitelist: this.whitelist,
+        topazBlacklist: this.blacklist
+      });
+    } catch (error) {
+      console.error('Failed to save lists to storage:', error);
     }
   }
 
@@ -520,6 +612,7 @@ class PopupState {
     this.updateToggleUI();
     this.updateStatsUI();
     this.updateBlockedItemsUI();
+    this.updateTabsUI();
     // COMMENTED OUT: Auth functionality disabled
     // this.updateAuthUI();
   }
@@ -602,6 +695,248 @@ class PopupState {
         });
       });
     }, 50);
+  }
+
+  // Update tabs UI
+  updateTabsUI() {
+    // Update tab button states
+    if (this.elements.whitelistTab && this.elements.blacklistTab) {
+      this.elements.whitelistTab.classList.toggle("active", this.activeTab === "whitelist");
+      this.elements.blacklistTab.classList.toggle("active", this.activeTab === "blacklist");
+    }
+
+    // Update tab content visibility
+    if (this.elements.whitelistContent && this.elements.blacklistContent) {
+      this.elements.whitelistContent.classList.toggle("active", this.activeTab === "whitelist");
+      this.elements.blacklistContent.classList.toggle("active", this.activeTab === "blacklist");
+    }
+
+    // Update chips
+    this.updateChips();
+
+    // Update input placeholder
+    if (this.elements.addItemInput) {
+      this.elements.addItemInput.placeholder = `Add to ${this.activeTab}...`;
+    }
+  }
+
+  // Update chips display
+  updateChips() {
+    const whitelistContainer = this.elements.whitelistChips;
+    const blacklistContainer = this.elements.blacklistChips;
+
+    if (whitelistContainer) {
+      if (this.whitelist.length === 0) {
+        whitelistContainer.innerHTML = '<div class="empty-list-message">No whitelist items</div>';
+      } else {
+        whitelistContainer.innerHTML = this.whitelist.map(item => this.createChipHTML(item, "whitelist")).join("");
+        this.addChipEventListeners(whitelistContainer, "whitelist");
+      }
+    }
+
+    if (blacklistContainer) {
+      if (this.blacklist.length === 0) {
+        blacklistContainer.innerHTML = '<div class="empty-list-message">No blacklist items</div>';
+      } else {
+        blacklistContainer.innerHTML = this.blacklist.map(item => this.createChipHTML(item, "blacklist")).join("");
+        this.addChipEventListeners(blacklistContainer, "blacklist");
+      }
+    }
+  }
+
+  // Create chip HTML
+  createChipHTML(item, listType) {
+    return `
+      <div class="chip" data-item="${this.escapeHtml(item)}" data-list="${listType}">
+        <span class="chip-text" title="${this.escapeHtml(item)}">${this.escapeHtml(item)}</span>
+      </div>
+    `;
+  }
+
+  // Add event listeners to chips
+  addChipEventListeners(container, listType) {
+    const chips = container.querySelectorAll(".chip");
+    chips.forEach(chip => {
+      chip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const item = chip.getAttribute("data-item");
+        this.removeFromList(item, listType);
+      });
+    });
+  }
+
+  // Switch between tabs
+  switchTab(tabName) {
+    this.activeTab = tabName;
+    this.updateTabsUI();
+  }
+
+  // Handle adding new item
+  handleAddItem() {
+    const input = this.elements.addItemInput;
+    if (!input) return;
+
+    const value = input.value.trim();
+    if (value) {
+      this.addToList(value, this.activeTab);
+      input.value = "";
+    }
+  }
+
+  // Add item to list
+  addToList(item, listType) {
+    const list = listType === "whitelist" ? this.whitelist : this.blacklist;
+    
+    if (!list.includes(item)) {
+      list.push(item);
+      this.saveListsToStorage();
+      this.updateChips();
+    }
+  }
+
+  // Show reset confirmation popup
+  showResetConfirmation() {
+    // Create confirmation popup if it doesn't exist
+    if (!document.getElementById('confirmationOverlay')) {
+      const overlay = document.createElement('div');
+      overlay.id = 'confirmationOverlay';
+      overlay.className = 'confirmation-overlay';
+      overlay.innerHTML = `
+        <div class="confirmation-popup">
+          <div class="confirmation-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+          <h3 class="confirmation-title">Reset Lists?</h3>
+          <p class="confirmation-message">This will replace your current whitelist and blacklist with the default items. This action cannot be undone.</p>
+          <div class="confirmation-buttons">
+            <button id="confirmCancel" class="confirmation-button cancel">Cancel</button>
+            <button id="confirmReset" class="confirmation-button confirm">Reset</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      // Add event listeners
+      document.getElementById('confirmCancel').addEventListener('click', () => this.hideResetConfirmation());
+      document.getElementById('confirmReset').addEventListener('click', () => this.resetToDefaults());
+      
+      // Close on overlay click
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          this.hideResetConfirmation();
+        }
+      });
+    }
+
+    // Show the popup
+    const overlay = document.getElementById('confirmationOverlay');
+    overlay.classList.add('visible');
+  }
+
+  // Hide reset confirmation popup
+  hideResetConfirmation() {
+    const overlay = document.getElementById('confirmationOverlay');
+    if (overlay) {
+      overlay.classList.remove('visible');
+    }
+  }
+
+  // Reset lists to defaults
+  async resetToDefaults() {
+    this.whitelist = [...this.defaultWhitelist];
+    this.blacklist = [...this.defaultBlacklist];
+    await this.saveListsToStorage();
+    this.updateChips();
+    this.hideResetConfirmation();
+  }
+
+  // Show clear confirmation popup
+  showClearConfirmation() {
+    const listName = this.activeTab;
+    const listDisplayName = listName.charAt(0).toUpperCase() + listName.slice(1);
+    
+    // Create confirmation popup if it doesn't exist
+    if (!document.getElementById('clearConfirmationOverlay')) {
+      const overlay = document.createElement('div');
+      overlay.id = 'clearConfirmationOverlay';
+      overlay.className = 'confirmation-overlay';
+      overlay.innerHTML = `
+        <div class="confirmation-popup">
+          <div class="confirmation-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3,6 5,6 21,6"></polyline>
+              <path d="M19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"></path>
+              <line x1="10" y1="11" x2="10" y2="17"></line>
+              <line x1="14" y1="11" x2="14" y2="17"></line>
+            </svg>
+          </div>
+          <h3 class="confirmation-title">Clear ${listDisplayName}?</h3>
+          <p class="confirmation-message">This will remove all items from your ${listName}. This action cannot be undone.</p>
+          <div class="confirmation-buttons">
+            <button id="clearConfirmCancel" class="confirmation-button cancel">Cancel</button>
+            <button id="clearConfirmClear" class="confirmation-button confirm">Clear</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      // Add event listeners
+      document.getElementById('clearConfirmCancel').addEventListener('click', () => this.hideClearConfirmation());
+      document.getElementById('clearConfirmClear').addEventListener('click', () => this.clearCurrentList());
+      
+      // Close on overlay click
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          this.hideClearConfirmation();
+        }
+      });
+    } else {
+      // Update existing popup content
+      const popup = document.querySelector('#clearConfirmationOverlay .confirmation-popup');
+      popup.querySelector('.confirmation-title').textContent = `Clear ${listDisplayName}?`;
+      popup.querySelector('.confirmation-message').textContent = `This will remove all items from your ${listName}. This action cannot be undone.`;
+    }
+
+    // Show the popup
+    const overlay = document.getElementById('clearConfirmationOverlay');
+    overlay.classList.add('visible');
+  }
+
+  // Hide clear confirmation popup
+  hideClearConfirmation() {
+    const overlay = document.getElementById('clearConfirmationOverlay');
+    if (overlay) {
+      overlay.classList.remove('visible');
+    }
+  }
+
+  // Clear current list
+  async clearCurrentList() {
+    if (this.activeTab === "whitelist") {
+      this.whitelist = [];
+    } else {
+      this.blacklist = [];
+    }
+    
+    await this.saveListsToStorage();
+    this.updateChips();
+    this.hideClearConfirmation();
+  }
+
+  // Remove item from list
+  removeFromList(item, listType) {
+    if (listType === "whitelist") {
+      this.whitelist = this.whitelist.filter(i => i !== item);
+    } else {
+      this.blacklist = this.blacklist.filter(i => i !== item);
+    }
+    
+    this.saveListsToStorage();
+    this.updateChips();
   }
 
   // COMMENTED OUT: Auth functionality disabled
