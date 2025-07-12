@@ -70,6 +70,9 @@ class ExtensionController {
     if (config.tagsToIgnore) {
       this.gridManager.setTagsToIgnore(config.tagsToIgnore);
     }
+    if (config.wordsToIgnore) {
+      this.gridManager.setWordsToIgnore(config.wordsToIgnore);
+    }
     if (config.tagsToCollapse) {
       this.elementEffects.hideElementsBySelectors(config.tagsToCollapse, config.hidingMethod);
     }
