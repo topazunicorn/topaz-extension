@@ -1,8 +1,8 @@
+import { API_ENDPOINTS, CONFIG } from './utils/constants.js';
+
 class API {
   constructor() {
-    // API Configuration - Use only preview.topazblock.com
-    this.stagingWebsite = "topaz-backend-611481283314.us-west1.run.app";
-    
+
     // COMMENTED OUT: Auth functionality disabled
     // Storage keys
     // this.STORAGE_KEYS = {
@@ -76,7 +76,7 @@ class API {
   //       isAuthenticated: false,
   //       user: null
   //     };
-      
+
   //     await this.notifyAuthStateChange();
   //   } catch (error) {
   //     console.error("❌ API: Failed to clear auth state:", error);
@@ -87,7 +87,7 @@ class API {
   // async setAuthData(authData) {
   //   try {
   //     const previousState = { ...this.authState };
-      
+
   //     this.authState = {
   //       isAuthenticated: true,
   //       user: authData.user || this.authState.user
@@ -112,7 +112,7 @@ class API {
   // Check authentication status and fetch profile data from server
   // async checkAuthStatus() {
   //   try {
-  //     const response = await fetch(`https://${this.stagingWebsite}/api/auth-status`, {
+  //     const response = await fetch(`${API_ENDPOINTS.BASE_URL}/api/auth-status`, {
   //       method: "GET",
   //       headers: this.getAuthHeaders(),
   //       credentials: "include",
@@ -140,7 +140,7 @@ class API {
   //         await this.clearAuthState();
   //       }
   //     }
-      
+
   //     return data;
   //   } catch (error) {
   //     return {
@@ -153,10 +153,10 @@ class API {
   // Open login page in new tab
   // async login() {
   //   try {
-  //     const loginUrl = `https://${this.stagingWebsite}/login`;
-      
+  //     const loginUrl = `${CONFIG.STAGING_WEBSITE}/login`;
+
   //     chrome.tabs.create({ url: loginUrl });
-      
+
   //     return { success: true };
   //   } catch (error) {
   //     return { success: false, error: error.message };
@@ -164,14 +164,14 @@ class API {
   // }
 
   // Make authenticated API request
-  async makeAuthenticatedRequest(endpoint, options = {}) {
+  async makeAuthenticatedRequest(endpoint, options = {}, website=CONFIG.STAGING_WEBSITE) {
     // COMMENTED OUT: Login functionality disabled
     // if (!this.authState.isAuthenticated) {
     //   await this.clearAuthState();
     //   throw new Error("User not authenticated");
     // }
 
-    const url = `https://${this.stagingWebsite}${endpoint}`;
+    const url = `${website}${endpoint}`;
     const defaultOptions = {
       headers: this.getAuthHeaders(),
       credentials: "include",
@@ -203,14 +203,14 @@ class API {
   // COMMENTED OUT: Auth functionality disabled
   // async logout() {
   //   try {
-  //     const logoutUrl = `https://${this.stagingWebsite}/logout`;
+  //     const logoutUrl = `${CONFIG.STAGING_WEBSITE}/logout`;
   //     chrome.tabs.create({ url: logoutUrl });
   //   } catch (error) {
   //     console.log("⚠️ API: Failed to open logout tab:", error.message);
   //   }
-    
+
   //   await this.clearAuthState();
-    
+
   //   return { success: true };
   // }
 
@@ -221,7 +221,7 @@ class API {
   async fetchDistractingChunks(gridStructure, currentUrl) {
     console.log(`🌐 API: Making authenticated request to fetch_distracting_chunks`);
     console.log(`🌐 API: Current URL: ${currentUrl}`);
-    
+
     try {
       const requestBody = {
         gridStructure: gridStructure,
@@ -235,13 +235,13 @@ class API {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(requestBody),
-      });
+      }, API_ENDPOINTS.BASE_URL);
 
       if (!response.ok) {
         console.error(`🌐 API: Request failed - HTTP ${response.status}: ${response.statusText}`);
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-      
+
       console.log(`🌐 API: Request successful - Status: ${response.status}`);
       const data = await response.json();
       console.log(`🌐 API: Response data received`);
