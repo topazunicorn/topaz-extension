@@ -106,9 +106,11 @@
       "aside:has([aria-label=\"Side Bar\"])",
       "header",
       "footer",
-      "div.msg-overlay-list-bubble"
+      "div.msg-overlay-list-bubble",
+      "div.msg-convo-wrapper"
     ],
     "tagsToCollapse": [],
+    "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
