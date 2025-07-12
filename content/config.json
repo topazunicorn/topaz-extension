@@ -88,7 +88,13 @@
   },
   "linkedin": {
     "urlPattern": "^(https?://)?(www\\.)?(linkedin\\.com)/feed(/.*)?$",
-    "tagsToIgnore": [],
+    "tagsToIgnore": [
+      "[id^=\"vjs-\"], [class*=\"vjs-\"]",
+      "aside:has([aria-label=\"Side Bar\"])",
+      "header",
+      "footer",
+      "div.msg-overlay-list-bubble"
+    ],
     "tagsToCollapse": [],
     "command": "brainrot",
     "skipExtraction": false,

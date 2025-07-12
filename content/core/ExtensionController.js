@@ -265,16 +265,49 @@ class ExtensionController {
   }
 
   handleDOMMutation(data) {
+    // Log detailed mutation information with actual DOM objects
+    console.group(`🔄 DOM MUTATION DETECTED - ${data.mutations?.length || 0} mutations`);
+    console.log('Full mutation data:', data);
+    console.log('Timestamp:', data.timestamp);
+    
+    if (data.mutations && data.mutations.length > 0) {
+      data.mutations.forEach((mutation, index) => {
+        console.group(`Mutation ${index + 1}/${data.mutations.length} - Type: ${mutation.type}`);
+        console.log('Target element:', mutation.target);
+        console.log('Target tagName:', mutation.target?.tagName);
+        console.log('Target className:', mutation.target?.className);
+        console.log('Target id:', mutation.target?.id);
+        
+        if (mutation.addedNodes && mutation.addedNodes.length > 0) {
+          console.log(`Added nodes (${mutation.addedNodes.length}):`, mutation.addedNodes);
+          mutation.addedNodes.forEach((node, nodeIndex) => {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+              console.log(`  Added element ${nodeIndex + 1}: ${node.tagName} (class: ${node.className}, id: ${node.id})`);
+            }
+          });
+        }
+        
+        if (mutation.removedNodes && mutation.removedNodes.length > 0) {
+          console.log(`Removed nodes (${mutation.removedNodes.length}):`, mutation.removedNodes);
+          mutation.removedNodes.forEach((node, nodeIndex) => {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+              console.log(`  Removed element ${nodeIndex + 1}: ${node.tagName} (class: ${node.className}, id: ${node.id})`);
+            }
+          });
+        }
+        
+        if (mutation.attributeName) {
+          console.log('Attribute changed:', mutation.attributeName);
+          console.log('Old value:', mutation.oldValue);
+          console.log('New value:', mutation.target?.getAttribute(mutation.attributeName));
+        }
+        
+        console.groupEnd();
+      });
+    }
+    console.groupEnd();
+
     console.log(`[Topaz mutation] DOM mutation triggered - Extension disabled: ${this.isDisabled}, Skip extraction: ${this.configManager.shouldSkipExtraction()}`);
-    if (data.addedNodes && data.addedNodes.length > 0) {
-      console.log('[Topaz mutation] Added nodes:', data.addedNodes);
-    }
-    if (data.removedNodes && data.removedNodes.length > 0) {
-      console.log('[Topaz mutation] Removed nodes:', data.removedNodes);
-    }
-    if (data.target) {
-      console.log('[Topaz mutation] Target node:', data.target);
-    }
 
     if (this.isDisabled) {
       console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extension is disabled`);
