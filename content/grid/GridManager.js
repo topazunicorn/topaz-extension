@@ -9,6 +9,10 @@ class GridManager {
     this.gridDetector.setTagsToIgnore(tags);
   }
 
+  setWordsToIgnore(words) {
+    this.gridDetector.setWordsToIgnore(words);
+  }
+
   findAllGridContainers() {
     const gridElements = this.gridDetector.findAllGridContainers();
     const newGrids = [];
