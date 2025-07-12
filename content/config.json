@@ -96,7 +96,9 @@
       "header",
       "footer",
       "div.msg-overlay-list-bubble",
-      "div.msg-convo-wrapper"
+      "div.msg-convo-wrapper",
+      ".feed-skip-link__container",
+      "h2"
     ],
     "tagsToCollapse": [],
     "wordsToIgnore": [],
@@ -112,7 +114,9 @@
       "header",
       "footer",
       "div.msg-overlay-list-bubble",
-      "div.msg-convo-wrapper"
+      "div.msg-convo-wrapper",
+      ".feed-skip-link__container",
+      "h2"
     ],
     "tagsToCollapse": [],
     "wordsToIgnore": [],
