@@ -113,6 +113,6 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   }
 }
