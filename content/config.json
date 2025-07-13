@@ -57,7 +57,7 @@
     "hidingMethod": "highlighting"
   },
   "twitter-home-explore": {
-    "urlPattern": "^(https?://)?(www\\.)?(twitter\\.com|x\\.com)/(home|explore)(/.*)?$",
+    "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)?(/.*)?)?$",
     "tagsToIgnore": [
       "script",
       "style",
@@ -73,7 +73,7 @@
     "hidingMethod": "highlighting"
   },
   "twitter": {
-    "urlPattern": "^(https?://)?(www\\.)?(twitter\\.com|x\\.com).*$",
+    "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com).*$",
     "tagsToIgnore": [
       "script",
       "style",

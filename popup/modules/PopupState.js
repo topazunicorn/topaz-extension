@@ -16,8 +16,7 @@ export class PopupState {
     this.whitelist = [];
     this.blacklist = [];
     this.activeTab = LIST_TYPES.WHITELIST;
-    this.defaultWhitelist = [];
-    this.defaultBlacklist = [];
+
 
     // Track original lists and chip states
     this.originalWhitelist = [];
@@ -43,9 +42,7 @@ export class PopupState {
     return listType === LIST_TYPES.WHITELIST ? this.originalWhitelist : this.originalBlacklist;
   }
 
-  getDefaultList(listType) {
-    return listType === LIST_TYPES.WHITELIST ? this.defaultWhitelist : this.defaultBlacklist;
-  }
+
 
   getChipStates(listType) {
     return this.chipStates[listType];
@@ -68,13 +65,7 @@ export class PopupState {
     }
   }
 
-  setDefaultList(listType, items) {
-    if (listType === LIST_TYPES.WHITELIST) {
-      this.defaultWhitelist = items;
-    } else {
-      this.defaultBlacklist = items;
-    }
-  }
+
 
   // State validation
   hasListsChanged() {
@@ -119,14 +110,7 @@ export class PopupState {
     this.blacklist.forEach(item => this.chipStates[LIST_TYPES.BLACKLIST].set(item, CHIP_STATES.ORIGINAL));
   }
 
-  // Reset state to defaults
-  resetToDefaults() {
-    this.whitelist = [...this.defaultWhitelist];
-    this.blacklist = [...this.defaultBlacklist];
-    this.originalWhitelist = [...this.defaultWhitelist];
-    this.originalBlacklist = [...this.defaultBlacklist];
-    this.initializeChipStates();
-  }
+
 
   // Clear current active list
   clearActiveList() {

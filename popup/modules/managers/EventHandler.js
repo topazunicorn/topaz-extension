@@ -30,8 +30,7 @@ export class EventHandler {
       }
     });
 
-    // Reset button
-    this.state.elements.resetButton?.addEventListener("click", () => this.uiManager.showResetConfirmation());
+
 
     // Clear button
     this.state.elements.clearButton?.addEventListener("click", () => this.uiManager.showClearConfirmation());

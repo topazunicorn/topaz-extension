@@ -52,12 +52,14 @@ class PopupController {
       this.uiManager.updateStatsUI();
       this.uiManager.updateBlockedItemsUI();
       this.uiManager.updateTabsUI();
+      this.uiManager.updateWebsiteIndicator();
     } catch (error) {
       console.error('Error loading popup state:', error);
       // Set default values if loading fails
       this.uiManager.updateStatsUI();
       this.uiManager.updateBlockedItemsUI();
       this.uiManager.updateTabsUI();
+      this.uiManager.updateWebsiteIndicator();
     }
   }
 

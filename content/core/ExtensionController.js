@@ -79,18 +79,12 @@ class ExtensionController {
     }
   }
   async enable() {
-    console.time("🧠 TOPAZ INITIAL: Config Loading");
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
 
       if (!isExtensionEnabled) {
-        console.log(
-          "🧠 TOPAZ INITIAL: Extension disabled in storage, skipping initial extraction",
-          { extensionEnabled: isExtensionEnabled }
-        );
         this.isDisabled = true;
-        console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
         return;
       }
     } catch (error) {
@@ -115,10 +109,16 @@ class ExtensionController {
     await this.configManager.setConfigFromUrl(window.location.href);
     console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
 
-    if (!this.configManager.shouldSkipExtraction()) {
+    const shouldSkip = this.configManager.shouldSkipExtraction();
+    console.log('🔧 CONFIG: shouldSkipExtraction:', shouldSkip);
+    console.log('🔧 CONFIG: Current config:', this.configManager.getConfig());
+    
+    if (!shouldSkip) {
       console.time("🧠 TOPAZ INITIAL: Grid Detection");
       this.performInitialExtraction();
       console.timeEnd("🧠 TOPAZ INITIAL: Grid Detection");
+    } else {
+      console.log('🚫 TOPAZ INITIAL: Skipping extraction due to config');
     }
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
   }
