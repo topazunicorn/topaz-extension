@@ -24,13 +24,21 @@ class PopupState {
     this.activeTab = "whitelist";
     this.defaultWhitelist = [];
     this.defaultBlacklist = [];
+
+    // Track original lists and chip states
+    this.originalWhitelist = [];
+    this.originalBlacklist = [];
+    this.chipStates = {
+      whitelist: new Map(), // item -> 'original', 'new', 'deleted'
+      blacklist: new Map()
+    };
     // this.authState = {
     //   isAuthenticated: false,
     //   user: null
     // };
     // DOM elements
     this.elements = {};
-    
+
     // Retry configuration
     this.retryConfig = {
       maxRetries: 3,
@@ -45,18 +53,18 @@ class PopupState {
     await this.initializeListeners();
     // Load critical state (extension enabled/disabled) first
     await this.loadExtensionState();
-    
+
     // COMMENTED OUT: Auth functionality disabled - extension works without authentication
     // const isAuthenticated = await this.checkAuthState();
     // if (!isAuthenticated) {
     //   await this.disableExtensionDueToAuth();
     // }
-    
+
     this.updateToggleUI();
-    
+
     // Load other state asynchronously without blocking UI
     this.initializeStateAsync();
-    
+
     // Load data with delays for content script readiness
     setTimeout(() => this.refreshStats(), 100);
     setTimeout(() => this.loadBlockedItemsFromContentScript(), this.retryConfig.contentScriptTimeout);
@@ -131,7 +139,7 @@ class PopupState {
           // COMMENTED OUT: Auth functionality disabled
           // this.checkAuthState()
         ]);
-      
+
       // Update UI with loaded state
       this.updateToggleUI();
       this.updateStatsUI();
@@ -233,67 +241,81 @@ class PopupState {
   // Load lists from storage
   async loadListsFromStorage() {
     console.log('🔍 [POPUP] loadListsFromStorage called');
-    
+
     try {
       // Get current URL
       console.log('🔍 [POPUP] Getting current tab');
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       console.log('🔍 [POPUP] Active tabs:', tabs);
-      
+
       const currentUrl = tabs[0]?.url || '';
       console.log('🔍 [POPUP] Current URL:', currentUrl);
-      
+
       const message = {
         type: "GET_TAGS_FOR_WEBSITE",
         url: currentUrl
       };
-      
-      
+
+
       const response = await this.sendMessageToBackground(message);
-      
-      
+
+
       if (response?.type === "GET_TAGS_FOR_WEBSITE") {
         console.log('✅ [POPUP] Valid response received');
-        
+
         // Update defaults from backend
         this.defaultWhitelist = response.defaultWhitelist || [];
         this.defaultBlacklist = response.defaultBlacklist || [];
-        
+
         console.log('🔍 [POPUP] Default whitelist:', this.defaultWhitelist);
         console.log('🔍 [POPUP] Default blacklist:', this.defaultBlacklist);
-        
+
         // Set current lists - if either is empty, load the default versions
         let finalWhitelist = response.whitelist || [];
         let finalBlacklist = response.blacklist || [];
-        
+
         if (finalWhitelist.length === 0) {
           console.log('🔍 [POPUP] Whitelist is empty, loading default whitelist');
           finalWhitelist = [...this.defaultWhitelist];
         }
-        
+
         if (finalBlacklist.length === 0) {
           console.log('🔍 [POPUP] Blacklist is empty, loading default blacklist');
           finalBlacklist = [...this.defaultBlacklist];
         }
-        
+
         this.whitelist = finalWhitelist;
         this.blacklist = finalBlacklist;
-        
+
+        // Store original lists for comparison
+        this.originalWhitelist = [...this.whitelist];
+        this.originalBlacklist = [...this.blacklist];
+
+        // Initialize chip states as 'original'
+        this.chipStates.whitelist.clear();
+        this.chipStates.blacklist.clear();
+        this.whitelist.forEach(item => this.chipStates.whitelist.set(item, 'original'));
+        this.blacklist.forEach(item => this.chipStates.blacklist.set(item, 'original'));
+
         console.log('🔍 [POPUP] Final whitelist after defaults check:', this.whitelist);
         console.log('🔍 [POPUP] Final blacklist after defaults check:', this.blacklist);
-        
+
       } else {
         console.error('❌ [POPUP] Invalid response type or missing response');
         console.error('❌ [POPUP] Expected type: GET_TAGS_FOR_WEBSITE, got:', response?.type);
-        
+
         // Fallback to empty arrays if message fails
         this.whitelist = [];
         this.blacklist = [];
+        this.originalWhitelist = [];
+        this.originalBlacklist = [];
+        this.chipStates.whitelist.clear();
+        this.chipStates.blacklist.clear();
       }
     } catch (error) {
       console.error('❌ [POPUP] Error in loadListsFromStorage:', error);
       console.error('❌ [POPUP] Error stack:', error.stack);
-      
+
       console.warn('Failed to load lists from background:', error);
       this.whitelist = [];
       this.blacklist = [];
@@ -306,12 +328,23 @@ class PopupState {
       // Get current URL
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       const currentUrl = tabs[0]?.url || '';
-      
+
+      // Create final lists excluding deleted items
+      const finalWhitelist = this.whitelist.filter(item => {
+        const state = this.chipStates.whitelist.get(item);
+        return state !== 'deleted';
+      });
+
+      const finalBlacklist = this.blacklist.filter(item => {
+        const state = this.chipStates.blacklist.get(item);
+        return state !== 'deleted';
+      });
+
       await this.sendMessageToBackground({
-        type: "SAVE_TAGS_FOR_WEBSITE",
+        type: "SAVE_WEBSITE_TAGS",
         url: currentUrl,
-        whitelist: this.whitelist,
-        blacklist: this.blacklist,
+        whitelist: finalWhitelist,
+        blacklist: finalBlacklist,
         defaultWhitelist: this.defaultWhitelist,
         defaultBlacklist: this.defaultBlacklist
       });
@@ -325,7 +358,7 @@ class PopupState {
   // async disableExtensionDueToAuth() {
   //   try {
   //     this.isDisabledDueToAuth = true;
-  //     
+  //
   //     // Send disable message to background
   //     const response = await this.sendMessageToBackground({
   //       type: "EXTENSION_TOGGLED",
@@ -344,7 +377,7 @@ class PopupState {
   // async enableExtensionAfterAuth() {
   //   try {
   //     this.isDisabledDueToAuth = false;
-  //     
+  //
   //     // Send enable message to background
   //     const response = await this.sendMessageToBackground({
   //       type: "EXTENSION_TOGGLED",
@@ -364,15 +397,15 @@ class PopupState {
   async loadStatsFromStorage() {
     try {
       // Add timeout to prevent hanging
-      const timeoutPromise = new Promise((_, reject) => 
+      const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Storage timeout')), 2000)
       );
-      
+
       const storagePromise = chrome.storage.local.get([
         "topazSiteStats",
         "topazGlobalStats",
       ]);
-      
+
       const result = await Promise.race([storagePromise, timeoutPromise]);
 
       if (result.topazGlobalStats) {
@@ -388,23 +421,23 @@ class PopupState {
   async getCurrentSiteStats() {
     try {
       // Add timeout to prevent hanging
-      const timeoutPromise = new Promise((_, reject) => 
+      const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Tabs query timeout')), 2000)
       );
-      
+
       const tabsPromise = chrome.tabs.query({ active: true, currentWindow: true });
       const tabs = await Promise.race([tabsPromise, timeoutPromise]);
-      
+
       if (tabs[0]?.url) {
         const url = new URL(tabs[0].url);
         this.currentHostname = url.hostname.replace(/^www\./, "");
 
         const storageKey = `topaz_stats_${this.currentHostname}`;
-        
-        const storageTimeoutPromise = new Promise((_, reject) => 
+
+        const storageTimeoutPromise = new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Storage timeout')), 1000)
         );
-        
+
         const storagePromise = chrome.storage.local.get([storageKey]);
         const result = await Promise.race([storagePromise, storageTimeoutPromise]);
 
@@ -423,19 +456,19 @@ class PopupState {
   // async checkAuthState() {
   //   try {
   //     // Add timeout to prevent hanging
-  //     const timeoutPromise = new Promise((_, reject) => 
+  //     const timeoutPromise = new Promise((_, reject) =>
   //       setTimeout(() => reject(new Error('Auth state timeout')), 2000)
   //     );
-  //     
+  //
   //     const authPromise = this.sendMessageToBackground({
   //       type: "GET_AUTH_STATE",
   //     });
-  //     
+  //
   //     const response = await Promise.race([authPromise, timeoutPromise]);
 
   //     if (response?.success && response.authState) {
   //       this.authState = response.authState;
-  //       
+  //
   //       if (this.authState.isAuthenticated) {
   //         this.updateAuthUI();
   //         this.verifyAuthWithServer();
@@ -445,7 +478,7 @@ class PopupState {
   //         return false;
   //       }
   //     }
-  //     
+  //
   //     return false;
   //   } catch (error) {
   //     console.warn('Failed to check auth state:', error);
@@ -466,7 +499,7 @@ class PopupState {
   //       if (response.authState) {
   //         const stateChanged = this.authState.isAuthenticated !== response.authState.isAuthenticated ||
   //                            JSON.stringify(this.authState.user) !== JSON.stringify(response.authState.user);
-  //         
+  //
   //         if (stateChanged) {
   //           this.authState = response.authState;
   //           this.updateAuthUI();
@@ -482,19 +515,19 @@ class PopupState {
   async refreshStats() {
     try {
       // Load stats with timeout to prevent hanging
-      const timeoutPromise = new Promise((_, reject) => 
+      const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Refresh stats timeout')), 3000)
       );
-      
+
       const refreshPromise = (async () => {
         await this.getCurrentSiteStats();
-        
+
         const result = await chrome.storage.local.get(["topazGlobalStats"]);
         if (result.topazGlobalStats) {
           this.globalStats = { ...this.globalStats, ...result.topazGlobalStats };
         }
       })();
-      
+
       await Promise.race([refreshPromise, timeoutPromise]);
       this.updateStatsUI();
     } catch (error) {
@@ -535,12 +568,12 @@ class PopupState {
       //     isAuthenticated: message.isAuthenticated,
       //     user: message.user
       //   };
-      //   
+      //
       //   // If user logged in and extension was disabled due to auth, re-enable it
       //   if (message.isAuthenticated && this.isDisabledDueToAuth) {
       //     this.enableExtensionAfterAuth();
       //   }
-      //   
+      //
       //   this.updateAuthUI();
       //   this.updateStatsUI();
       //   break;
@@ -575,7 +608,7 @@ class PopupState {
   //       // ... existing code ...
   //     } else {
   //       const response = await this.sendMessageToBackground({ type: "LOGIN" });
-  //       
+  //
   //       this.hideProfileOverlay();
   //       setTimeout(() => window.close(), 300);
   //     }
@@ -583,7 +616,7 @@ class PopupState {
   //     // ... existing code ...
   //   }
   // }
-  
+
   // Handle logout button clicks
   // async handleLogout() {
   //   try {
@@ -616,7 +649,7 @@ class PopupState {
         { type: "GET_HIDDEN_ELEMENTS" },
         (response) => {
           if (chrome.runtime.lastError) {
-            if (retryCount < this.retryConfig.maxRetries && 
+            if (retryCount < this.retryConfig.maxRetries &&
                 chrome.runtime.lastError.message.includes("Receiving end does not exist")) {
               setTimeout(() => {
                 this.loadBlockedItemsFromContentScript(retryCount + 1);
@@ -668,7 +701,7 @@ class PopupState {
       // if (this.elements.loginTip) {
       //   this.elements.loginTip.classList.add("hidden");
       // }
-      
+
       if (this.isExtensionEnabled) {
         this.elements.enableToggle.className = "toggle-button enabled";
         this.elements.toggleStatus.textContent = "enabled";
@@ -780,8 +813,12 @@ class PopupState {
 
   // Create chip HTML
   createChipHTML(item, listType) {
+    const stateMap = this.chipStates[listType];
+    const state = stateMap.get(item) || 'original';
+    const stateClass = state !== 'original' ? ` ${state}` : '';
+
     return `
-      <div class="chip" data-item="${this.escapeHtml(item)}" data-list="${listType}">
+      <div class="chip${stateClass}" data-item="${this.escapeHtml(item)}" data-list="${listType}" data-state="${state}">
         <span class="chip-text" title="${this.escapeHtml(item)}">${this.escapeHtml(item)}</span>
       </div>
     `;
@@ -791,11 +828,16 @@ class PopupState {
   addChipEventListeners(container, listType) {
     const chips = container.querySelectorAll(".chip");
     chips.forEach(chip => {
-      chip.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const item = chip.getAttribute("data-item");
-        this.removeFromList(item, listType);
-      });
+      const state = chip.getAttribute("data-state");
+
+      // Only add click listeners to non-deleted chips
+      if (state !== 'deleted') {
+        chip.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const item = chip.getAttribute("data-item");
+          this.removeFromList(item, listType);
+        });
+      }
     });
   }
 
@@ -820,10 +862,21 @@ class PopupState {
   // Add item to list
   addToList(item, listType) {
     const list = listType === "whitelist" ? this.whitelist : this.blacklist;
-    
+    const originalList = listType === "whitelist" ? this.originalWhitelist : this.originalBlacklist;
+    const stateMap = this.chipStates[listType];
+
     if (!list.includes(item)) {
       list.push(item);
-      this.saveListsToStorage();
+
+      // Determine if this item was originally in the list
+      if (originalList.includes(item)) {
+        // Item was deleted and now being re-added, restore to original
+        stateMap.set(item, 'original');
+      } else {
+        // Truly new item
+        stateMap.set(item, 'new');
+      }
+
       this.updateChips();
     }
   }
@@ -857,7 +910,7 @@ class PopupState {
       // Add event listeners
       document.getElementById('confirmCancel').addEventListener('click', () => this.hideResetConfirmation());
       document.getElementById('confirmReset').addEventListener('click', () => this.resetToDefaults());
-      
+
       // Close on overlay click
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
@@ -885,23 +938,31 @@ class PopupState {
       // Get current URL and fresh defaults from backend
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
       const currentUrl = tabs[0]?.url || '';
-      
+
       const response = await this.sendMessageToBackground({
         type: "GET_TAGS_FOR_WEBSITE",
         url: currentUrl
       });
-      
+
       if (response?.type === "GET_TAGS_FOR_WEBSITE") {
         // Update defaults from backend
         this.defaultWhitelist = response.defaultWhitelist || [];
         this.defaultBlacklist = response.defaultBlacklist || [];
-        
+
         // Reset to defaults
         this.whitelist = [...this.defaultWhitelist];
         this.blacklist = [...this.defaultBlacklist];
-        
-        // Save the reset lists
-        await this.saveListsToStorage();
+
+        // Reset original lists
+        this.originalWhitelist = [...this.defaultWhitelist];
+        this.originalBlacklist = [...this.defaultBlacklist];
+
+        // Reset chip states to 'original'
+        this.chipStates.whitelist.clear();
+        this.chipStates.blacklist.clear();
+        this.whitelist.forEach(item => this.chipStates.whitelist.set(item, 'original'));
+        this.blacklist.forEach(item => this.chipStates.blacklist.set(item, 'original'));
+
         this.updateChips();
       }
     } catch (error) {
@@ -909,15 +970,24 @@ class PopupState {
     }
     this.hideResetConfirmation();
   }
-  // Remove item from list
+  // Remove item from list (visual deletion only for original items)
   removeFromList(item, listType) {
-    if (listType === "whitelist") {
-      this.whitelist = this.whitelist.filter(i => i !== item);
+    const stateMap = this.chipStates[listType];
+    const currentState = stateMap.get(item);
+
+    if (currentState === 'new') {
+      // If it's a new item, actually remove it completely
+      if (listType === "whitelist") {
+        this.whitelist = this.whitelist.filter(i => i !== item);
+      } else {
+        this.blacklist = this.blacklist.filter(i => i !== item);
+      }
+      stateMap.delete(item);
     } else {
-      this.blacklist = this.blacklist.filter(i => i !== item);
+      // If it's an original item, just mark as deleted (don't remove from array)
+      stateMap.set(item, 'deleted');
     }
-    
-    this.saveListsToStorage();
+
     this.updateChips();
   }
 
@@ -962,7 +1032,7 @@ class PopupState {
   //     if (this.authState.isAuthenticated) {
   //       // Show logged in view
   //       this.showProfileView('logged-in');
-  //       
+  //
   //       // Update user info
   //       if (this.authState.user) {
   //         if (this.elements.userName) {
@@ -1019,7 +1089,7 @@ class PopupState {
       const progress = Math.min(elapsed / duration, 1);
       const easedProgress = 1 - Math.pow(1 - progress, 3);
       const currentValue = Math.round(from + difference * easedProgress);
-      
+
       element.textContent = this.formatNumber(currentValue);
 
       if (progress < 1) {
@@ -1050,7 +1120,7 @@ class PopupState {
   async sendMessageToBackground(message) {
     console.log('🔍 [POPUP] sendMessageToBackground called');
     console.log('🔍 [POPUP] Message to send:', JSON.stringify(message, null, 2));
-    
+
     try {
       const response = await chrome.runtime.sendMessage(message);
       console.log('🔍 [POPUP] Response received:', JSON.stringify(response, null, 2));
@@ -1096,4 +1166,3 @@ document.addEventListener('visibilitychange', () => {
 window.refreshBlockedItems = () => {
   popupState.loadBlockedItemsFromContentScript();
 };
-
