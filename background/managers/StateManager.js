@@ -49,9 +49,7 @@ class StateManager {
         // Load existing website tags from storage
         this.state.websiteTags = result[STORAGE_KEYS.WEBSITE_TAGS];
       } else {
-        // Key doesn't exist, initialize with default tags
         this.state.websiteTags = {};
-        // Convert DEFAULT_TAGS to the expected format for initial storage
         Object.keys(DEFAULT_TAGS).forEach(website => {
           this.state.websiteTags[website] = {
             whitelist: [...DEFAULT_TAGS[website].defaultWhitelist],
@@ -61,10 +59,9 @@ class StateManager {
         // Save the default tags to storage
         await this.saveExtensionState();
       }
-      
+  
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = result[STORAGE_KEYS.IS_AUTHENTICATED] || false;
-      
       this.logger.debug('Loaded state from storage', result);
     } catch (error) {
       this.logger.error('Failed to load state from storage', error);

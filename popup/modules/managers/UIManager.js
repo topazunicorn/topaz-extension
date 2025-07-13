@@ -255,7 +255,6 @@ export class UIManager {
   }
 
 
-
   setClearConfirmHandler(handler) {
     this.onClearConfirm = handler;
   }

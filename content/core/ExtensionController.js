@@ -71,12 +71,6 @@ class ExtensionController {
       this.gridManager.setTagsToIgnore(config.tagsToIgnore);
       this.domObserver.setTagsToIgnore(config.tagsToIgnore);
     }
-    if (config.wordsToIgnore) {
-      this.gridManager.setWordsToIgnore(config.wordsToIgnore);
-    }
-    if (config.tagsToCollapse) {
-      this.elementEffects.hideElementsBySelectors(config.tagsToCollapse, config.hidingMethod);
-    }
   }
   async enable() {
     try {
@@ -473,10 +467,6 @@ class ExtensionController {
           }
         }
       }
-    }
-    const currentConfig = this.configManager.getConfig();
-    if (currentConfig && currentConfig.tagsToCollapse) {
-      this.elementEffects.hideElementsBySelectors(currentConfig.tagsToCollapse, currentConfig.hidingMethod);
     }
   }
   sendGridStructureForAnalysis(gridStructure) {

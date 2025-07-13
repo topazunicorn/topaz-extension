@@ -39,36 +39,20 @@ export class ListManager {
 
 
 
-  async clearCurrentList() {
+  clearCurrentList() {
     try {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const currentUrl = tabs[0]?.url || '';
-
-      let whitelistData, blacklistData;
-
       if (this.state.activeTab === LIST_TYPES.WHITELIST) {
-        whitelistData = [];
-        const { finalBlacklist } = this.state.getFinalLists();
-        blacklistData = finalBlacklist;
-
         this.state.setList(LIST_TYPES.WHITELIST, []);
         this.state.getChipStates(LIST_TYPES.WHITELIST).clear();
       } else if (this.state.activeTab === LIST_TYPES.BLACKLIST) {
-        blacklistData = [];
-        const { finalWhitelist } = this.state.getFinalLists();
-        whitelistData = finalWhitelist;
-        
         this.state.setList(LIST_TYPES.BLACKLIST, []);
         this.state.getChipStates(LIST_TYPES.BLACKLIST).clear();
       }
 
-      // Send message to background
-      await this.storageManager.saveListsToStorageWithCustomData(whitelistData, blacklistData);
-
-      // Update UI
+      // Update UI only - changes will be saved on popup unload
       this.uiManager.updateChips();
       
-      console.log(`✅ [LIST] ${this.state.activeTab} cleared successfully`);
+      console.log(`✅ [LIST] ${this.state.activeTab} cleared successfully (will save on popup unload)`);
     } catch (error) {
       console.error(`❌ [LIST] Failed to clear ${this.state.activeTab}:`, error);
     }
