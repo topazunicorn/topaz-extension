@@ -823,7 +823,7 @@ class PopupState {
     
     if (!list.includes(item)) {
       list.push(item);
-      this.saveListsToStorage();
+      //this.saveListsToStorage();
       this.updateChips();
     }
   }
@@ -901,7 +901,7 @@ class PopupState {
         this.blacklist = [...this.defaultBlacklist];
         
         // Save the reset lists
-        await this.saveListsToStorage();
+        //await this.saveListsToStorage();
         this.updateChips();
       }
     } catch (error) {
@@ -917,7 +917,7 @@ class PopupState {
       this.blacklist = this.blacklist.filter(i => i !== item);
     }
     
-    this.saveListsToStorage();
+    //this.saveListsToStorage();
     this.updateChips();
   }
 
