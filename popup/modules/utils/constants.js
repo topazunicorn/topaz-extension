@@ -1,0 +1,31 @@
+export const RETRY_CONFIG = {
+  maxRetries: 3,
+  retryDelay: 500,
+  contentScriptTimeout: 200
+};
+
+export const MESSAGE_TYPES = {
+  EXTENSION_TOGGLED: "EXTENSION_TOGGLED",
+  GET_TAGS_FOR_WEBSITE: "GET_TAGS_FOR_WEBSITE",
+  SAVE_WEBSITE_TAGS: "SAVE_WEBSITE_TAGS",
+  CONTENT_BLOCKED: "CONTENT_BLOCKED",
+  STATS_UPDATE: "STATS_UPDATE",
+  GET_HIDDEN_ELEMENTS: "GET_HIDDEN_ELEMENTS"
+};
+
+export const CHIP_STATES = {
+  ORIGINAL: 'original',
+  NEW: 'new',
+  DELETED: 'deleted'
+};
+
+export const LIST_TYPES = {
+  WHITELIST: 'whitelist',
+  BLACKLIST: 'blacklist'
+};
+
+export const TIMEOUTS = {
+  STORAGE_TIMEOUT: 2000,
+  TABS_QUERY_TIMEOUT: 2000,
+  REFRESH_STATS_TIMEOUT: 3000
+}; 

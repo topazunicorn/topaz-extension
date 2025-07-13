@@ -32,7 +32,7 @@
     "wordsToIgnore": [],
     "command": "search",
     "skipExtraction": false,
-    "hidingMethod": "display"
+    "hidingMethod": "highlighting"
   },
   "youtubeChannel": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
@@ -45,7 +45,7 @@
     "wordsToIgnore": [],
     "command": "channel",
     "skipExtraction": true,
-    "hidingMethod": "display"
+    "hidingMethod": "highlighting"
   },
   "youtubeSubscriptions": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
@@ -54,7 +54,7 @@
     "wordsToIgnore": [],
     "command": "subscriptions",
     "skipExtraction": true,
-    "hidingMethod": "display"
+    "hidingMethod": "highlighting"
   },
   "twitter-home-explore": {
     "urlPattern": "^(https?://)?(www\\.)?(twitter\\.com|x\\.com)/(home|explore)(/.*)?$",
@@ -104,7 +104,7 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": false,
-    "hidingMethod": "display"
+    "hidingMethod": "highlighting"
   },
   "linkedin-other": {
     "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com(?!/feed|/notifications).*$",
@@ -122,7 +122,7 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": true,
-    "hidingMethod": "display"
+    "hidingMethod": "highlighting"
   },
   "reddit-homepage": {
     "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/?(?:\\?.*)?$",
