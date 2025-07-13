@@ -308,7 +308,7 @@ class PopupState {
       const currentUrl = tabs[0]?.url || '';
       
       await this.sendMessageToBackground({
-        type: "SAVE_TAGS_FOR_WEBSITE",
+        type: "SAVE_WEBSITE_TAGS",
         url: currentUrl,
         whitelist: this.whitelist,
         blacklist: this.blacklist,
