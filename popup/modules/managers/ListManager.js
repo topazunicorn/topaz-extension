@@ -37,27 +37,7 @@ export class ListManager {
     this.uiManager.updateChips();
   }
 
-  async resetToDefaults() {
-    try {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const currentUrl = tabs[0]?.url || '';
 
-      const response = await this.storageManager.messageManager.sendMessageToBackground({
-        type: "GET_TAGS_FOR_WEBSITE",
-        url: currentUrl
-      });
-
-      if (response?.type === "GET_TAGS_FOR_WEBSITE") {
-        this.state.setDefaultList(LIST_TYPES.WHITELIST, response.defaultWhitelist || []);
-        this.state.setDefaultList(LIST_TYPES.BLACKLIST, response.defaultBlacklist || []);
-
-        this.state.resetToDefaults();
-        this.uiManager.updateChips();
-      }
-    } catch (error) {
-      console.error('Failed to reset to defaults:', error);
-    }
-  }
 
   async clearCurrentList() {
     try {
@@ -116,10 +96,7 @@ export class ListManager {
       this.removeFromList(item, listType);
     });
 
-    this.uiManager.setResetConfirmHandler(() => {
-      this.resetToDefaults();
-      this.uiManager.hideResetConfirmation();
-    });
+
 
     this.uiManager.setClearConfirmHandler(() => {
       this.clearCurrentList();

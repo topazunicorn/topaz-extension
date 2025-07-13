@@ -118,9 +118,7 @@ class BackgroundController {
   async handleSaveWebsiteTags(message, sender) {
     this.logger.debug('Save website tags requested', {
       whitelist: message.whitelist,
-      blacklist: message.blacklist,
-      defaultWhitelist: message.defaultWhitelist,
-      defaultBlacklist: message.defaultBlacklist
+      blacklist: message.blacklist
     });
 
     try {
@@ -221,17 +219,13 @@ class BackgroundController {
       this.logger.info('Website tags retrieved', {
         website: cleanHostname,
         whitelist: websiteTags.whitelist.length,
-        blacklist: websiteTags.blacklist.length,
-        defaultWhitelist: websiteTags.defaultWhitelist.length,
-        defaultBlacklist: websiteTags.defaultBlacklist.length
+        blacklist: websiteTags.blacklist.length
       });
 
       const response = {
         type: 'GET_TAGS_FOR_WEBSITE',
         whitelist: websiteTags.whitelist,
         blacklist: websiteTags.blacklist,
-        defaultWhitelist: websiteTags.defaultWhitelist,
-        defaultBlacklist: websiteTags.defaultBlacklist
       };
 
       console.log('✅ [BACKGROUND] Returning response:', JSON.stringify(response, null, 2));
@@ -248,9 +242,7 @@ class BackgroundController {
         type: 'GET_TAGS_FOR_WEBSITE',
         error: error.message,
         whitelist: [],
-        blacklist: [],
-        defaultWhitelist: [],
-        defaultBlacklist: []
+        blacklist: []
       };
 
       console.log('❌ [BACKGROUND] Returning error response:', JSON.stringify(errorResponse, null, 2));
@@ -471,17 +463,15 @@ class BackgroundController {
       const cleanHostname = hostname.replace(/^www\./, '');
       const websiteTags = this.stateManager.getWebsiteTags(cleanHostname);
 
-      // Determine which tags to send - use custom if available, otherwise use defaults
-      const whitelistToSend = websiteTags.whitelist.length > 0 ? websiteTags.whitelist : websiteTags.defaultWhitelist;
-      const blacklistToSend = websiteTags.blacklist.length > 0 ? websiteTags.blacklist : websiteTags.defaultBlacklist;
+      // Use the website tags as-is
+      const whitelistToSend = websiteTags.whitelist;
+      const blacklistToSend = websiteTags.blacklist;
 
       this.logger.info('Sending tags to API', {
         tabId,
         hostname: cleanHostname,
         whitelistCount: whitelistToSend.length,
-        blacklistCount: blacklistToSend.length,
-        usingCustomWhitelist: websiteTags.whitelist.length > 0,
-        usingCustomBlacklist: websiteTags.blacklist.length > 0
+        blacklistCount: blacklistToSend.length
       });
 
       // Call API to analyze grid structure with tags

@@ -44,8 +44,23 @@ class StateManager {
         ? result[STORAGE_KEYS.EXTENSION_ENABLED] 
         : true;
       
-      // Load website tags, default to empty object if not found
-      this.state.websiteTags = result[STORAGE_KEYS.WEBSITE_TAGS] || {};
+      // Check if website tags key exists in storage
+      if (result[STORAGE_KEYS.WEBSITE_TAGS] !== undefined) {
+        // Load existing website tags from storage
+        this.state.websiteTags = result[STORAGE_KEYS.WEBSITE_TAGS];
+      } else {
+        // Key doesn't exist, initialize with default tags
+        this.state.websiteTags = {};
+        // Convert DEFAULT_TAGS to the expected format for initial storage
+        Object.keys(DEFAULT_TAGS).forEach(website => {
+          this.state.websiteTags[website] = {
+            whitelist: [...DEFAULT_TAGS[website].defaultWhitelist],
+            blacklist: [...DEFAULT_TAGS[website].defaultBlacklist]
+          };
+        });
+        // Save the default tags to storage
+        await this.saveExtensionState();
+      }
       
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = result[STORAGE_KEYS.IS_AUTHENTICATED] || false;
@@ -199,21 +214,11 @@ class StateManager {
     
     console.log('🔍 [STATE_MANAGER] Custom tags for', website, ':', JSON.stringify(customTags, null, 2));
     
-    // Get default tags from constants
-    const defaultTags = DEFAULT_TAGS[website] || {
-      defaultWhitelist: [],
-      defaultBlacklist: []
-    };
-    
-    console.log('🔍 [STATE_MANAGER] Default tags for', website, ':', JSON.stringify(defaultTags, null, 2));
-    console.log('🔍 [STATE_MANAGER] Available websites in DEFAULT_TAGS:', Object.keys(DEFAULT_TAGS));
-    
+
     // Combine custom and default tags
     const result = {
       whitelist: customTags.whitelist || [],
-      blacklist: customTags.blacklist || [],
-      defaultWhitelist: defaultTags.defaultWhitelist || [],
-      defaultBlacklist: defaultTags.defaultBlacklist || []
+      blacklist: customTags.blacklist || []
     };
     
     console.log('🔍 [STATE_MANAGER] Final combined result:', JSON.stringify(result, null, 2));
@@ -260,7 +265,7 @@ class StateManager {
 
     await this.setWebsiteTags(website, updatedTags);
   }
-
+  
   /**
    * Remove tags from a website
    */

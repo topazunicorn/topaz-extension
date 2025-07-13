@@ -18,7 +18,6 @@ export class UIManager {
       refreshButton: document.getElementById("refreshBlockedItems"),
       versionNumber: document.getElementById("versionNumber"),
       logo: document.querySelector(".logo"),
-      // Tab elements
       whitelistTab: document.getElementById("whitelistTab"),
       blacklistTab: document.getElementById("blacklistTab"),
       whitelistContent: document.getElementById("whitelistContent"),
@@ -26,8 +25,10 @@ export class UIManager {
       whitelistChips: document.getElementById("whitelistChips"),
       blacklistChips: document.getElementById("blacklistChips"),
       addItemInput: document.getElementById("addItemInput"),
-      resetButton: document.getElementById("resetButton"),
+
       clearButton: document.getElementById("clearButton"),
+      websiteIndicator: document.getElementById("websiteIndicator"),
+      currentWebsite: document.getElementById("currentWebsite"),
     };
 
     // Set version number from manifest
@@ -44,6 +45,7 @@ export class UIManager {
     // Set initial UI state
     this.updateToggleUI();
     this.updateTabsUI();
+    this.updateWebsiteIndicator();
   }
 
   updateToggleUI() {
@@ -130,6 +132,16 @@ export class UIManager {
     }
   }
 
+  updateWebsiteIndicator() {
+    if (!this.state.elements.currentWebsite) return;
+
+    if (this.state.currentHostname && this.state.currentHostname.trim()) {
+      this.state.elements.currentWebsite.textContent = this.state.currentHostname;
+    } else {
+      this.state.elements.currentWebsite.textContent = "loading...";
+    }
+  }
+
   updateChips() {
     const whitelistContainer = this.state.elements.whitelistChips;
     const blacklistContainer = this.state.elements.blacklistChips;
@@ -190,36 +202,7 @@ export class UIManager {
     }
   }
 
-  showResetConfirmation() {
-    // Create confirmation popup if it doesn't exist
-    if (!document.getElementById('confirmationOverlay')) {
-      const overlay = DOMUtils.createConfirmationOverlay(
-        'confirmationOverlay',
-        'Reset Lists?',
-        'This will replace your current whitelist and blacklist with the default items. This action cannot be undone.',
-        'Reset'
-      );
-      document.body.appendChild(overlay);
 
-      // Add event listeners
-      document.getElementById('confirmationOverlayCancel').addEventListener('click', () => this.hideResetConfirmation());
-      document.getElementById('confirmationOverlayConfirm').addEventListener('click', () => {
-        if (this.onResetConfirm) {
-          this.onResetConfirm();
-        }
-      });
-
-      // Close on overlay click
-      DOMUtils.addOverlayClickListener('confirmationOverlay', () => this.hideResetConfirmation());
-    }
-
-    // Show the popup
-    DOMUtils.showOverlay('confirmationOverlay');
-  }
-
-  hideResetConfirmation() {
-    DOMUtils.hideOverlay('confirmationOverlay');
-  }
 
   showClearConfirmation() {
     // Create confirmation popup if it doesn't exist
@@ -263,6 +246,7 @@ export class UIManager {
     this.updateStatsUI();
     this.updateBlockedItemsUI();
     this.updateTabsUI();
+    this.updateWebsiteIndicator();
   }
 
   // Callback setters for external handlers
@@ -270,9 +254,7 @@ export class UIManager {
     this.onChipClick = handler;
   }
 
-  setResetConfirmHandler(handler) {
-    this.onResetConfirm = handler;
-  }
+
 
   setClearConfirmHandler(handler) {
     this.onClearConfirm = handler;

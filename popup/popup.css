@@ -323,6 +323,42 @@ body {
     border-color: #6a6a6a;
 }
 
+/* Website Indicator */
+.website-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 10px 8px 10px;
+    padding: 8px 12px;
+    background: rgba(255, 152, 35, 0.1);
+    border: 1px solid rgba(255, 152, 35, 0.2);
+    border-radius: 8px;
+    transition: all 0.2s ease;
+}
+
+.indicator-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.website-indicator svg {
+    color: #ff9823;
+    flex-shrink: 0;
+}
+
+.indicator-text {
+    font-size: 11px;
+    color: #ccc;
+    font-weight: 500;
+    line-height: 1;
+}
+
+.indicator-text #currentWebsite {
+    color: #ff9823;
+    font-weight: 600;
+}
+
 /* Lists Section */
 .lists-section {
     display: block;
@@ -485,30 +521,7 @@ body {
     color: #666;
 }
 
-.reset-button {
-    background: #333;
-    border: 1px solid #444;
-    color: #999;
-    width: 32px;
-    height: 32px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
 
-.reset-button:hover {
-    background: #444;
-    color: #ff6b6b;
-    border-color: #ff6b6b;
-}
-
-.reset-button:active {
-    transform: scale(0.95);
-}
 
 .clear-button {
     background: #333;

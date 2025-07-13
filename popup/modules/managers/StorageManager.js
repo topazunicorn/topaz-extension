@@ -84,6 +84,20 @@ export class StorageManager {
       const currentUrl = tabs[0]?.url || '';
       console.log('🔍 [STORAGE] Current URL:', currentUrl);
 
+      // Extract and store hostname for UI display
+      if (currentUrl) {
+        try {
+          const url = new URL(currentUrl);
+          this.state.currentHostname = url.hostname.replace(/^www\./, "");
+          console.log('🔍 [STORAGE] Current hostname:', this.state.currentHostname);
+        } catch (error) {
+          console.warn('Failed to parse current URL:', error);
+          this.state.currentHostname = '';
+        }
+      } else {
+        this.state.currentHostname = '';
+      }
+
       const message = {
         type: MESSAGE_TYPES.GET_TAGS_FOR_WEBSITE,
         url: currentUrl
@@ -94,26 +108,9 @@ export class StorageManager {
       if (response?.type === MESSAGE_TYPES.GET_TAGS_FOR_WEBSITE) {
         console.log('✅ [STORAGE] Valid response received');
 
-        // Update defaults from backend
-        this.state.setDefaultList(LIST_TYPES.WHITELIST, response.defaultWhitelist || []);
-        this.state.setDefaultList(LIST_TYPES.BLACKLIST, response.defaultBlacklist || []);
-
-        console.log('🔍 [STORAGE] Default whitelist:', this.state.defaultWhitelist);
-        console.log('🔍 [STORAGE] Default blacklist:', this.state.defaultBlacklist);
-
-        // Set current lists - if either is empty, load the default versions
-        let finalWhitelist = response.whitelist || [];
-        let finalBlacklist = response.blacklist || [];
-
-        if (finalWhitelist.length === 0) {
-          console.log('🔍 [STORAGE] Whitelist is empty, loading default whitelist');
-          finalWhitelist = [...this.state.defaultWhitelist];
-        }
-
-        if (finalBlacklist.length === 0) {
-          console.log('🔍 [STORAGE] Blacklist is empty, loading default blacklist');
-          finalBlacklist = [...this.state.defaultBlacklist];
-        }
+        // Set current lists directly from response
+        const finalWhitelist = response.whitelist || [];
+        const finalBlacklist = response.blacklist || [];
 
         this.state.setList(LIST_TYPES.WHITELIST, finalWhitelist);
         this.state.setList(LIST_TYPES.BLACKLIST, finalBlacklist);
@@ -125,8 +122,8 @@ export class StorageManager {
         // Initialize chip states as 'original'
         this.state.initializeChipStates();
 
-        console.log('🔍 [STORAGE] Final whitelist after defaults check:', this.state.whitelist);
-        console.log('🔍 [STORAGE] Final blacklist after defaults check:', this.state.blacklist);
+        console.log('🔍 [STORAGE] Final whitelist:', this.state.whitelist);
+        console.log('🔍 [STORAGE] Final blacklist:', this.state.blacklist);
 
       } else {
         console.error('❌ [STORAGE] Invalid response type or missing response');
@@ -162,9 +159,7 @@ export class StorageManager {
         type: MESSAGE_TYPES.SAVE_WEBSITE_TAGS,
         url: currentUrl,
         whitelist: finalWhitelist,
-        blacklist: finalBlacklist,
-        defaultWhitelist: this.state.defaultWhitelist,
-        defaultBlacklist: this.state.defaultBlacklist
+        blacklist: finalBlacklist
       });
     } catch (error) {
       console.error('Failed to save lists to storage:', error);
@@ -182,9 +177,7 @@ export class StorageManager {
         type: MESSAGE_TYPES.SAVE_WEBSITE_TAGS,
         url: currentUrl,
         whitelist: whitelistData,
-        blacklist: blacklistData,
-        defaultWhitelist: this.state.defaultWhitelist,
-        defaultBlacklist: this.state.defaultBlacklist
+        blacklist: blacklistData
       };
 
       // Send message to background
@@ -218,4 +211,4 @@ export class StorageManager {
       // Continue with current values even if refresh failed
     }
   }
-} 
+}  
