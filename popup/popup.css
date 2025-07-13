@@ -454,13 +454,8 @@ body {
 }
 
 .chip-text {
-    max-width: 80px;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
-
-
 
 .add-item-container {
     margin-top: 0;
