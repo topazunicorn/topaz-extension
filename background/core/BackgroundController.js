@@ -466,8 +466,26 @@ class BackgroundController {
       //   return;
       // }
 
-      // Call API to analyze grid structure
-      const result = await this.api.fetchDistractingChunks(gridStructure, url);
+      // Get website tags for this URL
+      const hostname = new URL(url).hostname.toLowerCase();
+      const cleanHostname = hostname.replace(/^www\./, '');
+      const websiteTags = this.stateManager.getWebsiteTags(cleanHostname);
+
+      // Determine which tags to send - use custom if available, otherwise use defaults
+      const whitelistToSend = websiteTags.whitelist.length > 0 ? websiteTags.whitelist : websiteTags.defaultWhitelist;
+      const blacklistToSend = websiteTags.blacklist.length > 0 ? websiteTags.blacklist : websiteTags.defaultBlacklist;
+
+      this.logger.info('Sending tags to API', {
+        tabId,
+        hostname: cleanHostname,
+        whitelistCount: whitelistToSend.length,
+        blacklistCount: blacklistToSend.length,
+        usingCustomWhitelist: websiteTags.whitelist.length > 0,
+        usingCustomBlacklist: websiteTags.blacklist.length > 0
+      });
+
+      // Call API to analyze grid structure with tags
+      const result = await this.api.fetchDistractingChunks(gridStructure, url, whitelistToSend, blacklistToSend);
       
       if (result.success && result.data && Array.isArray(result.data)) {
         this.logger.info('Grid analysis complete', {
