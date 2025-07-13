@@ -70,7 +70,7 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": false,
-    "hidingMethod": "height"
+    "hidingMethod": "highlighting"
   },
   "twitter": {
     "urlPattern": "^(https?://)?(www\\.)?(twitter\\.com|x\\.com).*$",
@@ -86,7 +86,7 @@
     "wordsToIgnore": [],
     "command": "brainrot",
     "skipExtraction": true,
-    "hidingMethod": "height"
+    "hidingMethod": "highlighting"
   },
   "linkedin-feed-notifications": {
     "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
