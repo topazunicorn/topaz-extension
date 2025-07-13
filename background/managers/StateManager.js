@@ -1,4 +1,4 @@
-import { EVENTS, STORAGE_KEYS, CONFIG } from '../utils/constants.js';
+import { EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
 
 /**
@@ -8,16 +8,14 @@ class StateManager {
   constructor(eventBus) {
     this.eventBus = eventBus;
     this.logger = createLogger('StateManager');
-    
-    // Extension state
     this.state = {
       extensionEnabled: true,
       // COMMENTED OUT: Auth functionality disabled
       // isAuthenticated: false,
       tabUrls: new Map(),
-      tabCooldownMap: new Map()
+      tabCooldownMap: new Map(),
+      websiteTags: {}
     };
-    
     this.logger.info('StateManager initialized');
   }
 
@@ -36,7 +34,8 @@ class StateManager {
   async loadExtensionState() {
     try {
       const result = await chrome.storage.local.get([
-        STORAGE_KEYS.EXTENSION_ENABLED
+        STORAGE_KEYS.EXTENSION_ENABLED,
+        STORAGE_KEYS.WEBSITE_TAGS
         // COMMENTED OUT: Auth functionality disabled
         // STORAGE_KEYS.IS_AUTHENTICATED
       ]);
@@ -44,6 +43,10 @@ class StateManager {
       this.state.extensionEnabled = result[STORAGE_KEYS.EXTENSION_ENABLED] !== undefined 
         ? result[STORAGE_KEYS.EXTENSION_ENABLED] 
         : true;
+      
+      // Load website tags, default to empty object if not found
+      this.state.websiteTags = result[STORAGE_KEYS.WEBSITE_TAGS] || {};
+      
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = result[STORAGE_KEYS.IS_AUTHENTICATED] || false;
       
@@ -51,6 +54,7 @@ class StateManager {
     } catch (error) {
       this.logger.error('Failed to load state from storage', error);
       this.state.extensionEnabled = true;
+      this.state.websiteTags = {};
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = false;
     }
@@ -62,7 +66,8 @@ class StateManager {
   async saveExtensionState() {
     try {
       const dataToSave = {
-        [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled
+        [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
+        [STORAGE_KEYS.WEBSITE_TAGS]: this.state.websiteTags
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
@@ -72,7 +77,8 @@ class StateManager {
       
       // Emit state changed event
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
-        extensionEnabled: this.state.extensionEnabled
+        extensionEnabled: this.state.extensionEnabled,
+        websiteTags: this.state.websiteTags
         // COMMENTED OUT: Auth functionality disabled
         // isAuthenticated: this.state.isAuthenticated
       });
@@ -179,6 +185,120 @@ class StateManager {
   }
 
   /**
+   * Get website tags for a specific website
+   */
+  getWebsiteTags(website) {
+    console.log('🔍 [STATE_MANAGER] getWebsiteTags called for website:', website);
+    console.log('🔍 [STATE_MANAGER] Current state.websiteTags:', JSON.stringify(this.state.websiteTags, null, 2));
+    
+    // Get custom tags from storage
+    const customTags = this.state.websiteTags[website] || { 
+      whitelist: [], 
+      blacklist: []
+    };
+    
+    console.log('🔍 [STATE_MANAGER] Custom tags for', website, ':', JSON.stringify(customTags, null, 2));
+    
+    // Get default tags from constants
+    const defaultTags = DEFAULT_TAGS[website] || {
+      defaultWhitelist: [],
+      defaultBlacklist: []
+    };
+    
+    console.log('🔍 [STATE_MANAGER] Default tags for', website, ':', JSON.stringify(defaultTags, null, 2));
+    console.log('🔍 [STATE_MANAGER] Available websites in DEFAULT_TAGS:', Object.keys(DEFAULT_TAGS));
+    
+    // Combine custom and default tags
+    const result = {
+      whitelist: customTags.whitelist || [],
+      blacklist: customTags.blacklist || [],
+      defaultWhitelist: defaultTags.defaultWhitelist || [],
+      defaultBlacklist: defaultTags.defaultBlacklist || []
+    };
+    
+    console.log('🔍 [STATE_MANAGER] Final combined result:', JSON.stringify(result, null, 2));
+    
+    return result;
+  }
+
+  /**
+   * Set website tags for a specific website
+   */
+  async setWebsiteTags(website, tags) {
+    if (!website || typeof website !== 'string') {
+      throw new Error('Website must be a valid string');
+    }
+
+    if (!tags || typeof tags !== 'object') {
+      throw new Error('Tags must be an object');
+    }
+
+    // Validate tags structure - only store custom tags (whitelist/blacklist)
+    // Default tags are stored in constants, not in storage
+    const validatedTags = {
+      whitelist: Array.isArray(tags.whitelist) ? tags.whitelist : [],
+      blacklist: Array.isArray(tags.blacklist) ? tags.blacklist : []
+    };
+
+    this.state.websiteTags[website] = validatedTags;
+    await this.saveExtensionState();
+    
+    this.logger.info(`Website tags updated for ${website}`, validatedTags);
+  }
+
+  /**
+   * Add tags to a website (merge with existing)
+   */
+  async addWebsiteTags(website, newTags) {
+    const currentTags = this.getWebsiteTags(website);
+    
+    // Only merge custom tags (whitelist/blacklist) - defaults come from constants
+    const updatedTags = {
+      whitelist: [...new Set([...currentTags.whitelist, ...(newTags.whitelist || [])])],
+      blacklist: [...new Set([...currentTags.blacklist, ...(newTags.blacklist || [])])]
+    };
+
+    await this.setWebsiteTags(website, updatedTags);
+  }
+
+  /**
+   * Remove tags from a website
+   */
+  async removeWebsiteTags(website, tagsToRemove) {
+    const currentTags = this.getWebsiteTags(website);
+    
+    // Only remove from custom tags (whitelist/blacklist) - defaults are in constants
+    const updatedTags = {
+      whitelist: currentTags.whitelist.filter(tag => 
+        !tagsToRemove.whitelist?.includes(tag)
+      ),
+      blacklist: currentTags.blacklist.filter(tag => 
+        !tagsToRemove.blacklist?.includes(tag)
+      )
+    };
+
+    await this.setWebsiteTags(website, updatedTags);
+  }
+
+  /**
+   * Get all website tags
+   */
+  getAllWebsiteTags() {
+    return { ...this.state.websiteTags };
+  }
+
+  /**
+   * Clear all tags for a website
+   */
+  async clearWebsiteTags(website) {
+    if (this.state.websiteTags[website]) {
+      delete this.state.websiteTags[website];
+      await this.saveExtensionState();
+      this.logger.info(`Website tags cleared for ${website}`);
+    }
+  }
+
+  /**
    * Get current state snapshot
    */
   getState() {
@@ -186,7 +306,8 @@ class StateManager {
       extensionEnabled: this.state.extensionEnabled,
       // COMMENTED OUT: Auth functionality disabled
       // isAuthenticated: this.state.isAuthenticated,
-      trackedTabs: this.state.tabUrls.size
+      trackedTabs: this.state.tabUrls.size,
+      websiteTags: this.state.websiteTags
     };
   }
 }
