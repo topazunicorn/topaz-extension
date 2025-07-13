@@ -218,15 +218,21 @@ class API {
   // API METHODS
   // =============================================================================
 
-  async fetchDistractingChunks(gridStructure, currentUrl) {
+  async fetchDistractingChunks(gridStructure, currentUrl, whitelist = [], blacklist = []) {
     console.log(`🌐 API: Making authenticated request to fetch_distracting_chunks`);
     console.log(`🌐 API: Current URL: ${currentUrl}`);
+    console.log(`🌐 API: Whitelist (${whitelist.length} items):`, whitelist);
+    console.log(`🌐 API: Blacklist (${blacklist.length} items):`, blacklist);
 
     try {
       const requestBody = {
         gridStructure: gridStructure,
         currentUrl: currentUrl,
+        whitelist: whitelist,
+        blacklist: blacklist
       };
+
+      console.log(`🌐 API: Request body:`, JSON.stringify(requestBody, null, 2));
 
       // Use the authenticated request method instead of direct fetch
       const response = await this.makeAuthenticatedRequest('/fetch_distracting_chunks', {
