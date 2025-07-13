@@ -1025,6 +1025,16 @@ class PopupState {
       return null;
     }
   }
+
+  // Teardown function - always save list state when popup closes
+  async teardown() {
+    try {
+      await this.saveListsToStorage();
+      console.log('Popup teardown complete - lists saved');
+    } catch (error) {
+      console.error('Error during popup teardown:', error);
+    }
+  }
 }
 
 // Create global popup state instance
@@ -1033,6 +1043,17 @@ const popupState = new PopupState();
 // Initialize popup when DOM is loaded
 document.addEventListener("DOMContentLoaded", () => {
   popupState.initialize();
+});
+
+// Add teardown listeners for popup close
+window.addEventListener('beforeunload', () => {
+  popupState.teardown();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    popupState.teardown();
+  }
 });
 
 // Expose refresh function for manual use
