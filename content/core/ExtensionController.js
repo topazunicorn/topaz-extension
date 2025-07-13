@@ -78,10 +78,8 @@ class ExtensionController {
       this.elementEffects.hideElementsBySelectors(config.tagsToCollapse, config.hidingMethod);
     }
   }
-
   async enable() {
     console.time("🧠 TOPAZ INITIAL: Config Loading");
-
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
@@ -208,7 +206,6 @@ class ExtensionController {
             text: child.text
           }))
         });
-
         console.log(`📤 ADDED TO INITIAL ANALYSIS QUEUE: Grid ${grid.id} with ${childrenToAnalyze.length} children`);
       } else {
         console.log(`🚫 GRID SKIPPED: No new content for initial analysis`);
@@ -414,7 +411,6 @@ class ExtensionController {
           childrenToAnalyze.push(child);
         }
       }
-
       for (const child of changedChildren) {
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
 
@@ -437,10 +433,8 @@ class ExtensionController {
           childrenToAnalyze.push(child);
         }
       }
-
       if (childrenToAnalyze.length > 0) {
         this.elementEffects.blurElements(childrenToAnalyze);
-
         gridStructure.push({
           id: currentGrid.id,
           gridText: currentGrid.element.innerText,
@@ -457,15 +451,12 @@ class ExtensionController {
       gridStructure.forEach(grid => {
         totalChildrenForAnalysis += grid.children.length;
       });
-
       const analysisData = {
         timestamp: new Date().toISOString(),
         totalGrids: gridStructure.length,
         grids: gridStructure,
       };
-
       this.sendGridStructureForAnalysis(analysisData);
-
       for (const grid of gridStructure) {
         const gridObj = this.gridManager.getGridById(grid.id);
         if (gridObj) {
@@ -483,14 +474,11 @@ class ExtensionController {
         }
       }
     }
-
     const currentConfig = this.configManager.getConfig();
     if (currentConfig && currentConfig.tagsToCollapse) {
       this.elementEffects.hideElementsBySelectors(currentConfig.tagsToCollapse, currentConfig.hidingMethod);
     }
-
   }
-
   sendGridStructureForAnalysis(gridStructure) {
     if (this.isDisabled || !gridStructure || gridStructure.totalGrids === 0) {
       return;
@@ -603,8 +591,6 @@ class ExtensionController {
       hidingMethod,
     );
 
-
-
     if (markedCount > 0) {
       this.notificationManager.incrementBlockedCount(markedCount);
       this.messageHandler.sendMessageToBackground({
@@ -640,7 +626,6 @@ class ExtensionController {
       );
       return;
     }
-
     const result = this.gridManager.findChildById(elementId);
     let success = false;
 
