@@ -11,9 +11,6 @@ class ConfigManager {
   getDefaultConfig() {
     return {
       tagsToIgnore: [],
-      tagsToCollapse: [],
-      wordsToIgnore: [],
-      command: null,
       skipExtraction: false,
       hidingMethod: HIDING_METHODS.DISPLAY
     };
@@ -98,13 +95,6 @@ class ConfigManager {
     return [...this.config.tagsToIgnore];
   }
 
-  /**
-   * Get words to ignore
-   * @returns {Array<string>} Words to ignore
-   */
-  getWordsToIgnore() {
-    return [...this.config.wordsToIgnore];
-  }
 
   /**
    * Check if extraction should be skipped

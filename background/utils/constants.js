@@ -95,7 +95,7 @@ export const CONFIG = {
 export const DEFAULT_TAGS = {
   'youtube.com': {
     defaultWhitelist: ['educational', 'tutorial', 'news', 'documentary'],
-    defaultBlacklist: ['clickbait', 'gossip', 'drama', 'reaction']
+    defaultBlacklist: ['clickbait', 'gossip', 'drama', 'reaction', 'youtube shorts', 'youtube playables']
   },
   'twitter.com': {
     defaultWhitelist: ['news', 'professional', 'educational'],

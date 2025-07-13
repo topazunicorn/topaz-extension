@@ -11,9 +11,6 @@
       ".ytSuggestionComponentSuggestion",
       "ytd-popup-container"
     ],
-    "tagsToCollapse": ["ytd-rich-section-renderer", "grid-shelf-view-model:has(ytm-shorts-lockup-view-model)"],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
   },
@@ -28,9 +25,6 @@
       ".ytSuggestionComponentSuggestion",
       "ytd-popup-container"
     ],
-    "tagsToCollapse": ["ytd-rich-section-renderer", "grid-shelf-view-model:has(ytm-shorts-lockup-view-model)"],
-    "wordsToIgnore": [],
-    "command": "search",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
   },
@@ -41,23 +35,17 @@
       ".ytSuggestionComponentSuggestion",
       "ytd-popup-container"
     ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "channel",
     "skipExtraction": true,
     "hidingMethod": "highlighting"
   },
   "youtubeSubscriptions": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
     "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *", ".ytSuggestionComponentSuggestion", "ytd-popup-container"],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "subscriptions",
     "skipExtraction": true,
     "hidingMethod": "highlighting"
   },
   "twitter-home-explore": {
-    "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)?(/.*)?)?$",
+    "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)(/.*)?|/?$)",
     "tagsToIgnore": [
       "script",
       "style",
@@ -66,9 +54,6 @@
       "body",
       "tablist"
     ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
   },
@@ -82,9 +67,6 @@
       "body",
       "tablist"
     ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": true,
     "hidingMethod": "highlighting"
   },
@@ -100,9 +82,6 @@
       ".feed-skip-link__container",
       "h2"
     ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
   },
@@ -118,9 +97,6 @@
       ".feed-skip-link__container",
       "h2"
     ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": true,
     "hidingMethod": "highlighting"
   },
@@ -131,9 +107,6 @@
     ".rounded-2",
     ".mt-0"
   ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
   },
@@ -144,9 +117,6 @@
     ".rounded-2",
     ".mt-0"
   ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
   },
@@ -157,9 +127,6 @@
     ".rounded-2",
     ".mt-0"
   ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": false,
     "hidingMethod": "highlighting"
   },  
@@ -170,9 +137,6 @@
     ".rounded-2",
     ".mt-0"
   ],
-    "tagsToCollapse": [],
-    "wordsToIgnore": [],
-    "command": "brainrot",
     "skipExtraction": true,
     "hidingMethod": "highlighting"
   }
