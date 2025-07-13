@@ -20,6 +20,10 @@ export const MESSAGE_TYPES = {
   DISABLE: 'DISABLE',
   URL_CHANGED: 'URL_CHANGED',
 
+  // Website tags
+  GET_TAGS_FOR_WEBSITE: 'GET_TAGS_FOR_WEBSITE',
+  SAVE_WEBSITE_TAGS: 'SAVE_WEBSITE_TAGS',
+
   // COMMENTED OUT: Auth functionality disabled
   // Authentication
   // GET_AUTH_STATE: 'GET_AUTH_STATE',
@@ -73,6 +77,7 @@ export const STORAGE_KEYS = {
   // IS_AUTHENTICATED: 'isAuthenticated',
   SITE_STATS_PREFIX: 'topaz_stats_',
   GLOBAL_STATS: 'topazGlobalStats',
+  WEBSITE_TAGS: 'websiteTags',
   // COMMENTED OUT: Auth functionality disabled
   // AUTH_STATE: 'topaz_auth_state',
   // USER_DATA: 'topaz_user_data'
@@ -84,6 +89,30 @@ export const CONFIG = {
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
   TAB_ENABLE_MAX_RETRIES: 10,
   TAB_ENABLE_RETRY_DELAY: 500
+};
+
+// Default tags for websites
+export const DEFAULT_TAGS = {
+  'youtube.com': {
+    defaultWhitelist: ['educational', 'tutorial', 'news', 'documentary'],
+    defaultBlacklist: ['clickbait', 'gossip', 'drama', 'reaction']
+  },
+  'twitter.com': {
+    defaultWhitelist: ['news', 'professional', 'educational'],
+    defaultBlacklist: ['drama', 'controversy', 'spam']
+  },
+  'x.com': {
+    defaultWhitelist: ['news', 'professional', 'educational'],
+    defaultBlacklist: ['drama', 'controversy', 'spam']
+  },
+  'linkedin.com': {
+    defaultWhitelist: ['professional', 'career', 'networking', 'industry'],
+    defaultBlacklist: ['personal', 'political', 'controversial']
+  },
+  'reddit.com': {
+    defaultWhitelist: ['educational', 'informative', 'discussion'],
+    defaultBlacklist: ['memes', 'drama', 'toxic', 'nsfw']
+  }
 };
 
 // API endpoints
