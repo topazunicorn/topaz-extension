@@ -25,25 +25,9 @@ class PopupState {
     this.blacklist = [];
     this.activeTab = "whitelist";
     
-    // Default lists
-    this.defaultWhitelist = [
-      "Educational videos",
-      "Informative documentaries", 
-      "Course lectures",
-      "Science explainers"
-    ];
-    this.defaultBlacklist = [
-      "Shorts section",
-      "Clickbait titles",
-      "Music videos", 
-      "TV clips",
-      "Sensational thumbnails",
-      "Celebrity gossip",
-      "Meme compilations",
-      "Reaction videos",
-      "Low-effort vlogs",
-      "Prank videos"
-    ];
+    // Default lists (loaded from backend)
+    this.defaultWhitelist = [];
+    this.defaultBlacklist = [];
     // COMMENTED OUT: Auth functionality disabled
     // this.authState = {
     //   isAuthenticated: false,
@@ -256,31 +240,49 @@ class PopupState {
   // Load lists from storage
   async loadListsFromStorage() {
     try {
-      const result = await chrome.storage.local.get(['topazWhitelist', 'topazBlacklist', 'topazListsInitialized']);
+      // Get current URL
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const currentUrl = tabs[0]?.url || '';
       
-      // If this is the first time, initialize with defaults
-      if (!result.topazListsInitialized) {
-        this.whitelist = [...this.defaultWhitelist];
-        this.blacklist = [...this.defaultBlacklist];
-        await this.saveListsToStorage();
-        await chrome.storage.local.set({ topazListsInitialized: true });
+      const response = await this.sendMessageToBackground({
+        type: "GET_TAGS_FOR_WEBSITE",
+        url: currentUrl
+      });
+      
+      if (response?.type === "GET_TAGS_FOR_WEBSITE") {
+        // Update defaults from backend
+        this.defaultWhitelist = response.defaultWhitelist || [];
+        this.defaultBlacklist = response.defaultBlacklist || [];
+        
+        // Set current lists
+        this.whitelist = response.whitelist || [...this.defaultWhitelist];
+        this.blacklist = response.blacklist || [...this.defaultBlacklist];
       } else {
-        this.whitelist = result.topazWhitelist || [...this.defaultWhitelist];
-        this.blacklist = result.topazBlacklist || [...this.defaultBlacklist];
+        // Fallback to empty arrays if message fails
+        this.whitelist = [];
+        this.blacklist = [];
       }
     } catch (error) {
-      console.warn('Failed to load lists from storage:', error);
-      this.whitelist = [...this.defaultWhitelist];
-      this.blacklist = [...this.defaultBlacklist];
+      console.warn('Failed to load lists from background:', error);
+      this.whitelist = [];
+      this.blacklist = [];
     }
   }
 
   // Save lists to storage
   async saveListsToStorage() {
     try {
-      await chrome.storage.local.set({
-        topazWhitelist: this.whitelist,
-        topazBlacklist: this.blacklist
+      // Get current URL
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const currentUrl = tabs[0]?.url || '';
+      
+      await this.sendMessageToBackground({
+        type: "SAVE_TAGS_FOR_WEBSITE",
+        url: currentUrl,
+        whitelist: this.whitelist,
+        blacklist: this.blacklist,
+        defaultWhitelist: this.defaultWhitelist,
+        defaultBlacklist: this.defaultBlacklist
       });
     } catch (error) {
       console.error('Failed to save lists to storage:', error);
@@ -495,6 +497,7 @@ class PopupState {
         }
         this.updateStatsUI();
         break;
+
       // COMMENTED OUT: Auth functionality disabled
       // case "AUTH_STATE_CHANGE":
       //   this.authState = {
@@ -847,84 +850,33 @@ class PopupState {
 
   // Reset lists to defaults
   async resetToDefaults() {
-    this.whitelist = [...this.defaultWhitelist];
-    this.blacklist = [...this.defaultBlacklist];
-    await this.saveListsToStorage();
-    this.updateChips();
-    this.hideResetConfirmation();
-  }
-
-  // Show clear confirmation popup
-  showClearConfirmation() {
-    const listName = this.activeTab;
-    const listDisplayName = listName.charAt(0).toUpperCase() + listName.slice(1);
-    
-    // Create confirmation popup if it doesn't exist
-    if (!document.getElementById('clearConfirmationOverlay')) {
-      const overlay = document.createElement('div');
-      overlay.id = 'clearConfirmationOverlay';
-      overlay.className = 'confirmation-overlay';
-      overlay.innerHTML = `
-        <div class="confirmation-popup">
-          <div class="confirmation-icon">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="3,6 5,6 21,6"></polyline>
-              <path d="M19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"></path>
-              <line x1="10" y1="11" x2="10" y2="17"></line>
-              <line x1="14" y1="11" x2="14" y2="17"></line>
-            </svg>
-          </div>
-          <h3 class="confirmation-title">Clear ${listDisplayName}?</h3>
-          <p class="confirmation-message">This will remove all items from your ${listName}. This action cannot be undone.</p>
-          <div class="confirmation-buttons">
-            <button id="clearConfirmCancel" class="confirmation-button cancel">Cancel</button>
-            <button id="clearConfirmClear" class="confirmation-button confirm">Clear</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(overlay);
-
-      // Add event listeners
-      document.getElementById('clearConfirmCancel').addEventListener('click', () => this.hideClearConfirmation());
-      document.getElementById('clearConfirmClear').addEventListener('click', () => this.clearCurrentList());
+    try {
+      // Get current URL and fresh defaults from backend
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const currentUrl = tabs[0]?.url || '';
       
-      // Close on overlay click
-      overlay.addEventListener('click', (e) => {
-        if (e.target === overlay) {
-          this.hideClearConfirmation();
-        }
+      const response = await this.sendMessageToBackground({
+        type: "GET_TAGS_FOR_WEBSITE",
+        url: currentUrl
       });
-    } else {
-      // Update existing popup content
-      const popup = document.querySelector('#clearConfirmationOverlay .confirmation-popup');
-      popup.querySelector('.confirmation-title').textContent = `Clear ${listDisplayName}?`;
-      popup.querySelector('.confirmation-message').textContent = `This will remove all items from your ${listName}. This action cannot be undone.`;
+      
+      if (response?.type === "GET_TAGS_FOR_WEBSITE") {
+        // Update defaults from backend
+        this.defaultWhitelist = response.defaultWhitelist || [];
+        this.defaultBlacklist = response.defaultBlacklist || [];
+        
+        // Reset to defaults
+        this.whitelist = [...this.defaultWhitelist];
+        this.blacklist = [...this.defaultBlacklist];
+        
+        // Save the reset lists
+        await this.saveListsToStorage();
+        this.updateChips();
+      }
+    } catch (error) {
+      console.error('Failed to reset to defaults:', error);
     }
-
-    // Show the popup
-    const overlay = document.getElementById('clearConfirmationOverlay');
-    overlay.classList.add('visible');
-  }
-
-  // Hide clear confirmation popup
-  hideClearConfirmation() {
-    const overlay = document.getElementById('clearConfirmationOverlay');
-    if (overlay) {
-      overlay.classList.remove('visible');
-    }
-  }
-
-  // Clear current list
-  async clearCurrentList() {
-    if (this.activeTab === "whitelist") {
-      this.whitelist = [];
-    } else {
-      this.blacklist = [];
-    }
-    
-    await this.saveListsToStorage();
-    this.updateChips();
-    this.hideClearConfirmation();
+    this.hideResetConfirmation();
   }
 
   // Remove item from list
