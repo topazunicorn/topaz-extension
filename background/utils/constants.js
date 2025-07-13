@@ -23,6 +23,11 @@ export const MESSAGE_TYPES = {
   // Website tags
   GET_TAGS_FOR_WEBSITE: 'GET_TAGS_FOR_WEBSITE',
   SAVE_WEBSITE_TAGS: 'SAVE_WEBSITE_TAGS',
+  ACCUMULATE_WEBSITE_TAGS: 'ACCUMULATE_WEBSITE_TAGS',
+
+  // Heartbeat
+  HEARTBEAT_PING: 'HEARTBEAT_PING',
+  HEARTBEAT_PONG: 'HEARTBEAT_PONG',
 
   // COMMENTED OUT: Auth functionality disabled
   // Authentication
@@ -64,6 +69,14 @@ export const EVENTS = {
   // Analysis events
   GRID_ANALYSIS_REQUEST: 'analysis:gridRequest',
   GRID_ANALYSIS_COMPLETE: 'analysis:gridComplete',
+
+  // Heartbeat events
+  POPUP_OPENED: 'popup:opened',
+  POPUP_CLOSED: 'popup:closed',
+  HEARTBEAT_MONITORING_STARTED: 'heartbeat:monitoringStarted',
+  HEARTBEAT_MONITORING_STOPPED: 'heartbeat:monitoringStopped',
+  CHANGES_ACCUMULATED: 'heartbeat:changesAccumulated',
+  ACCUMULATED_CHANGES_APPLIED: 'heartbeat:accumulatedChangesApplied',
 
   // Message events
   MESSAGE_RECEIVED: 'message:received',

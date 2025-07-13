@@ -5,6 +5,7 @@ import { StorageManager } from './modules/managers/StorageManager.js';
 import { StatsManager } from './modules/managers/StatsManager.js';
 import { ListManager } from './modules/managers/ListManager.js';
 import { MessageManager } from './modules/managers/MessageManager.js';
+import { HeartbeatResponder } from './modules/managers/HeartbeatResponder.js';
 
 class PopupController {
   constructor() {
@@ -22,11 +23,15 @@ class PopupController {
       this.messageManager,
       this.statsManager
     );
+    this.heartbeatResponder = new HeartbeatResponder(this.messageManager);
   }
 
   async initialize() {
     await this.uiManager.initializeUI();
     await this.eventHandler.initializeListeners();
+    
+    // Initialize heartbeat responder to start monitoring
+    this.heartbeatResponder.initialize();
     
     // Load critical state (extension enabled/disabled) first
     await this.storageManager.loadExtensionState();
@@ -63,19 +68,7 @@ class PopupController {
     }
   }
 
-  async teardown() {
-    try {
-      if (this.state.hasListsChanged()) {
-        console.log('✅ [POPUP] Changes detected, saving lists during teardown');
-        await this.storageManager.saveListsToStorage();
-        console.log('✅ [POPUP] Popup teardown complete - lists saved');
-      } else {
-        console.log('ℹ️ [POPUP] No changes detected, skipping save during teardown');
-      }
-    } catch (error) {
-      console.error('❌ [POPUP] Error during popup teardown:', error);
-    }
-  }
+
 }
 
 // Create global popup controller instance
@@ -86,16 +79,7 @@ document.addEventListener("DOMContentLoaded", () => {
   popupController.initialize();
 });
 
-// Add teardown listeners for popup close
-window.addEventListener('beforeunload', () => {
-  popupController.teardown();
-});
 
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') {
-    popupController.teardown();
-  }
-});
 
 // Expose refresh function for manual use
 window.refreshBlockedItems = () => {
