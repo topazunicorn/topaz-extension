@@ -5,9 +5,7 @@
 
 class PopupState {
   constructor() {
-    // COMMENTED OUT: Auth functionality disabled
     // this.stagingWebsite = "preview.topazblock.com";
-    
     // State variablesww
     this.isExtensionEnabled = true;
     // COMMENTED OUT: Auth functionality disabled
@@ -24,16 +22,12 @@ class PopupState {
     this.whitelist = [];
     this.blacklist = [];
     this.activeTab = "whitelist";
-    
-    // Default lists (loaded from backend)
     this.defaultWhitelist = [];
     this.defaultBlacklist = [];
-    // COMMENTED OUT: Auth functionality disabled
     // this.authState = {
     //   isAuthenticated: false,
     //   user: null
     // };
-    
     // DOM elements
     this.elements = {};
     
@@ -49,7 +43,6 @@ class PopupState {
   async initialize() {
     await this.initializeUI();
     await this.initializeListeners();
-    
     // Load critical state (extension enabled/disabled) first
     await this.loadExtensionState();
     
@@ -239,30 +232,68 @@ class PopupState {
 
   // Load lists from storage
   async loadListsFromStorage() {
+    console.log('🔍 [POPUP] loadListsFromStorage called');
+    
     try {
       // Get current URL
+      console.log('🔍 [POPUP] Getting current tab');
       const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const currentUrl = tabs[0]?.url || '';
+      console.log('🔍 [POPUP] Active tabs:', tabs);
       
-      const response = await this.sendMessageToBackground({
+      const currentUrl = tabs[0]?.url || '';
+      console.log('🔍 [POPUP] Current URL:', currentUrl);
+      
+      const message = {
         type: "GET_TAGS_FOR_WEBSITE",
         url: currentUrl
-      });
+      };
+      
+      
+      const response = await this.sendMessageToBackground(message);
+      
       
       if (response?.type === "GET_TAGS_FOR_WEBSITE") {
+        console.log('✅ [POPUP] Valid response received');
+        
         // Update defaults from backend
         this.defaultWhitelist = response.defaultWhitelist || [];
         this.defaultBlacklist = response.defaultBlacklist || [];
         
-        // Set current lists
-        this.whitelist = response.whitelist || [...this.defaultWhitelist];
-        this.blacklist = response.blacklist || [...this.defaultBlacklist];
+        console.log('🔍 [POPUP] Default whitelist:', this.defaultWhitelist);
+        console.log('🔍 [POPUP] Default blacklist:', this.defaultBlacklist);
+        
+        // Set current lists - if either is empty, load the default versions
+        let finalWhitelist = response.whitelist || [];
+        let finalBlacklist = response.blacklist || [];
+        
+        if (finalWhitelist.length === 0) {
+          console.log('🔍 [POPUP] Whitelist is empty, loading default whitelist');
+          finalWhitelist = [...this.defaultWhitelist];
+        }
+        
+        if (finalBlacklist.length === 0) {
+          console.log('🔍 [POPUP] Blacklist is empty, loading default blacklist');
+          finalBlacklist = [...this.defaultBlacklist];
+        }
+        
+        this.whitelist = finalWhitelist;
+        this.blacklist = finalBlacklist;
+        
+        console.log('🔍 [POPUP] Final whitelist after defaults check:', this.whitelist);
+        console.log('🔍 [POPUP] Final blacklist after defaults check:', this.blacklist);
+        
       } else {
+        console.error('❌ [POPUP] Invalid response type or missing response');
+        console.error('❌ [POPUP] Expected type: GET_TAGS_FOR_WEBSITE, got:', response?.type);
+        
         // Fallback to empty arrays if message fails
         this.whitelist = [];
         this.blacklist = [];
       }
     } catch (error) {
+      console.error('❌ [POPUP] Error in loadListsFromStorage:', error);
+      console.error('❌ [POPUP] Error stack:', error.stack);
+      
       console.warn('Failed to load lists from background:', error);
       this.whitelist = [];
       this.blacklist = [];
@@ -878,7 +909,6 @@ class PopupState {
     }
     this.hideResetConfirmation();
   }
-
   // Remove item from list
   removeFromList(item, listType) {
     if (listType === "whitelist") {
@@ -1018,10 +1048,16 @@ class PopupState {
   }
 
   async sendMessageToBackground(message) {
+    console.log('🔍 [POPUP] sendMessageToBackground called');
+    console.log('🔍 [POPUP] Message to send:', JSON.stringify(message, null, 2));
+    
     try {
       const response = await chrome.runtime.sendMessage(message);
+      console.log('🔍 [POPUP] Response received:', JSON.stringify(response, null, 2));
       return response;
     } catch (error) {
+      console.error('❌ [POPUP] Error in sendMessageToBackground:', error);
+      console.error('❌ [POPUP] Error stack:', error.stack);
       return null;
     }
   }
