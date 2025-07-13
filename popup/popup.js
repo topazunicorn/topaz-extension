@@ -867,7 +867,6 @@ class PopupState {
 
     if (!list.includes(item)) {
       list.push(item);
-<<<<<<< HEAD
 
       // Determine if this item was originally in the list
       if (originalList.includes(item)) {
@@ -877,10 +876,6 @@ class PopupState {
         // Truly new item
         stateMap.set(item, 'new');
       }
-
-=======
-      //this.saveListsToStorage();
->>>>>>> refs/remotes/origin/develop
       this.updateChips();
     }
   }
@@ -956,7 +951,6 @@ class PopupState {
         // Reset to defaults
         this.whitelist = [...this.defaultWhitelist];
         this.blacklist = [...this.defaultBlacklist];
-<<<<<<< HEAD
 
         // Reset original lists
         this.originalWhitelist = [...this.defaultWhitelist];
@@ -968,11 +962,6 @@ class PopupState {
         this.whitelist.forEach(item => this.chipStates.whitelist.set(item, 'original'));
         this.blacklist.forEach(item => this.chipStates.blacklist.set(item, 'original'));
 
-=======
-        
-        // Save the reset lists
-        //await this.saveListsToStorage();
->>>>>>> refs/remotes/origin/develop
         this.updateChips();
       }
     } catch (error) {
@@ -997,12 +986,6 @@ class PopupState {
       // If it's an original item, just mark as deleted (don't remove from array)
       stateMap.set(item, 'deleted');
     }
-<<<<<<< HEAD
-
-=======
-    
-    //this.saveListsToStorage();
->>>>>>> refs/remotes/origin/develop
     this.updateChips();
   }
 
