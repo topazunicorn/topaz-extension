@@ -3,6 +3,7 @@ import StateManager from '../managers/StateManager.js';
 import TabManager from '../managers/TabManager.js';
 import StatsManager from '../managers/StatsManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
+import HeartbeatManager from '../managers/HeartbeatManager.js';
 import { EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
 import API from '../api.js';
@@ -19,6 +20,11 @@ class BackgroundController {
       this.stateManager
     );
     this.messageRouter = new MessageRouter(this.eventBus);
+    this.heartbeatManager = new HeartbeatManager(
+      this.eventBus,
+      this.stateManager,
+      this.tabManager
+    );
     
     this.setupEventListeners();
     this.registerMessageHandlers();
@@ -99,6 +105,9 @@ class BackgroundController {
       [MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE]: this.handleAnalyzeGridStructure.bind(this),
       [MESSAGE_TYPES.GET_TAGS_FOR_WEBSITE]: this.handleGetTagsForWebsite.bind(this),
       [MESSAGE_TYPES.SAVE_WEBSITE_TAGS]: this.handleSaveWebsiteTags.bind(this),
+      [MESSAGE_TYPES.ACCUMULATE_WEBSITE_TAGS]: this.handleAccumulateWebsiteTags.bind(this),
+      [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
+      ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
 
       
       // COMMENTED OUT: Auth functionality disabled
@@ -116,51 +125,41 @@ class BackgroundController {
   }
 
   async handleSaveWebsiteTags(message, sender) {
-    this.logger.debug('Save website tags requested', {
+    this.logger.debug('Save website tags requested (deprecated - use ACCUMULATE_WEBSITE_TAGS)', {
       whitelist: message.whitelist,
       blacklist: message.blacklist
     });
 
+    // For backwards compatibility, fall back to direct save
     try {
-      // Get current active tab to determine the website
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       
       if (!tab || !tab.url) {
         throw new Error('No active tab found');
       }
 
-      // Extract hostname from URL
       const hostname = new URL(tab.url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
       
-      // Get current custom tags for this website
       const currentTags = this.stateManager.getWebsiteTags(cleanHostname);
       
-      // Build updated tags object - only store custom tags (whitelist/blacklist)
-      // Default tags are stored in constants and cannot be modified
       const updatedTags = {
         whitelist: message.whitelist !== undefined ? message.whitelist : currentTags.whitelist,
         blacklist: message.blacklist !== undefined ? message.blacklist : currentTags.blacklist
       };
       
-            // Save tags for this website
       await this.stateManager.setWebsiteTags(cleanHostname, updatedTags);
       
-      this.logger.info('Website tags saved successfully', {
+      this.logger.info('Website tags saved directly (deprecated path)', {
         website: cleanHostname,
         whitelist: updatedTags.whitelist.length,
         blacklist: updatedTags.blacklist.length
       });
 
-      // If extension is enabled, refresh all tabs with this hostname
       if (this.stateManager.isExtensionEnabled()) {
-        console.log('🔍 [BACKGROUND] Extension is enabled, refreshing tabs for hostname:', cleanHostname);
         await this.refreshTabsForHostname(cleanHostname);
-      } else {
-        console.log('🔍 [BACKGROUND] Extension is disabled, skipping tab refresh');
       }
 
-      // Return success response
       return {
         type: 'SAVE_WEBSITE_TAGS_RESPONSE',
         success: true,
@@ -176,6 +175,77 @@ class BackgroundController {
           error: error.message
         };
       }
+  }
+
+  async handleAccumulateWebsiteTags(message, sender) {
+    this.logger.debug('Accumulate website tags requested', {
+      whitelist: message.whitelist,
+      blacklist: message.blacklist
+    });
+
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      
+      if (!tab || !tab.url) {
+        throw new Error('No active tab found');
+      }
+
+      const hostname = new URL(tab.url).hostname.toLowerCase();
+      const cleanHostname = hostname.replace(/^www\./, '');
+      
+      const updatedTags = {
+        whitelist: Array.isArray(message.whitelist) ? message.whitelist : [],
+        blacklist: Array.isArray(message.blacklist) ? message.blacklist : []
+      };
+      
+      // Accumulate changes instead of applying immediately
+      this.heartbeatManager.accumulateWebsiteTagChanges(cleanHostname, updatedTags);
+      
+      this.logger.info('Website tags accumulated for later application', {
+        website: cleanHostname,
+        whitelist: updatedTags.whitelist.length,
+        blacklist: updatedTags.blacklist.length
+      });
+
+      return {
+        type: 'ACCUMULATE_WEBSITE_TAGS_RESPONSE',
+        success: true,
+        message: 'Website tags accumulated successfully',
+        website: cleanHostname
+      };
+
+    } catch (error) {
+      this.logger.error('Failed to accumulate website tags', error);
+      return {
+        type: 'ACCUMULATE_WEBSITE_TAGS_RESPONSE',
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  async handleHeartbeatPing(message, sender) {
+    // Simple heartbeat response - popup is alive
+    return {
+      type: MESSAGE_TYPES.HEARTBEAT_PONG,
+      timestamp: Date.now()
+    };
+  }
+
+  async handlePopupOpened(message, sender) {
+    this.logger.debug('Popup opened notification received', {
+      tabId: message.tabId,
+      url: message.url
+    });
+
+    // Start heartbeat monitoring for this popup session
+    this.heartbeatManager.startHeartbeatMonitoring(message.tabId);
+
+    return {
+      type: 'POPUP_OPENED_RESPONSE',
+      success: true,
+      message: 'Heartbeat monitoring started'
+    };
   }
 
   async handleGetTagsForWebsite(message, sender) {
