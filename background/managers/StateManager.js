@@ -216,12 +216,6 @@ class StateManager {
     return this.state.profiles.find(profile => profile.profileName === profileName);
   }
 
-  /**
-   * Get the enabled profile
-   */
-  getEnabledProfile() {
-    return this.state.profiles.find(profile => profile.isEnabled);
-  }
 
   /**
    * Add a new profile
@@ -243,13 +237,6 @@ class StateManager {
       allowedWebsites: Array.isArray(profileData.allowedWebsites) ? profileData.allowedWebsites : [],
       isEnabled: Boolean(profileData.isEnabled)
     };
-
-    // If this profile is being enabled, disable all others
-    if (newProfile.isEnabled) {
-      this.state.profiles.forEach(profile => {
-        profile.isEnabled = false;
-      });
-    }
 
     this.state.profiles.push(newProfile);
     await this.saveExtensionState();
@@ -282,15 +269,6 @@ class StateManager {
     }
     if (updates.isEnabled !== undefined) {
       profile.isEnabled = Boolean(updates.isEnabled);
-      
-      // If this profile is being enabled, disable all others
-      if (profile.isEnabled) {
-        this.state.profiles.forEach((p, index) => {
-          if (index !== profileIndex) {
-            p.isEnabled = false;
-          }
-        });
-      }
     }
 
     await this.saveExtensionState();
@@ -311,11 +289,6 @@ class StateManager {
 
     const deletedProfile = this.state.profiles.splice(profileIndex, 1)[0];
     
-    // If we deleted the enabled profile and there are other profiles, enable the first one
-    if (deletedProfile.isEnabled && this.state.profiles.length > 0) {
-      this.state.profiles[0].isEnabled = true;
-    }
-
     await this.saveExtensionState();
     
     this.logger.info(`Profile deleted: ${profileName}`);
@@ -323,7 +296,7 @@ class StateManager {
   }
 
   /**
-   * Enable a specific profile (and disable all others)
+   * Enable a specific profile
    */
   async enableProfile(profileName) {
     const profile = this.state.profiles.find(p => p.profileName === profileName);
@@ -332,11 +305,6 @@ class StateManager {
       throw new Error('Profile not found');
     }
 
-    // Disable all profiles first
-    this.state.profiles.forEach(p => {
-      p.isEnabled = false;
-    });
-
     // Enable the specified profile
     profile.isEnabled = true;
 
@@ -344,6 +312,32 @@ class StateManager {
     
     this.logger.info(`Profile enabled: ${profileName}`);
     return profile;
+  }
+
+  /**
+   * Disable a specific profile
+   */
+  async disableProfile(profileName) {
+    const profile = this.state.profiles.find(p => p.profileName === profileName);
+    
+    if (!profile) {
+      throw new Error('Profile not found');
+    }
+
+    // Disable the specified profile
+    profile.isEnabled = false;
+
+    await this.saveExtensionState();
+    
+    this.logger.info(`Profile disabled: ${profileName}`);
+    return profile;
+  }
+
+  /**
+   * Get all enabled profiles
+   */
+  getEnabledProfiles() {
+    return this.state.profiles.filter(profile => profile.isEnabled);
   }
 
   /**

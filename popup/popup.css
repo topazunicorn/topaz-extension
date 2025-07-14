@@ -323,42 +323,6 @@ body {
     border-color: #6a6a6a;
 }
 
-/* Website Indicator */
-.website-indicator {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 10px 8px 10px;
-    padding: 8px 12px;
-    background: rgba(255, 152, 35, 0.1);
-    border: 1px solid rgba(255, 152, 35, 0.2);
-    border-radius: 8px;
-    transition: all 0.2s ease;
-}
-
-.indicator-content {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.website-indicator svg {
-    color: #ff9823;
-    flex-shrink: 0;
-}
-
-.indicator-text {
-    font-size: 11px;
-    color: #ccc;
-    font-weight: 500;
-    line-height: 1;
-}
-
-.indicator-text #currentWebsite {
-    color: #ff9823;
-    font-weight: 600;
-}
-
 /* Profiles Section */
 .profiles-section {
     display: block;
@@ -434,141 +398,318 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 8px 14px;
-    border-radius: 14px;
-    font-size: 12px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
     border: 2px solid transparent;
     text-transform: lowercase;
     letter-spacing: 0.3px;
+    background: rgba(255, 152, 35, 0.15);
+    color: #ff9823;
+    border-color: rgba(255, 152, 35, 0.3);
+    outline: none;
+    min-width: 80px;
 }
 
 .profile-chip:hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+    background: rgba(255, 152, 35, 0.25);
 }
 
 .profile-chip:active {
     transform: translateY(0);
 }
 
-.profile-text {
-    white-space: nowrap;
+.profile-chip:focus {
+    outline: 2px solid #ff9823;
+    outline-offset: 2px;
 }
 
-/* Profile-specific colors */
-.profile-chip[data-profile="brainrot"] {
-    background: rgba(255, 75, 75, 0.15);
-    color: #ff4b4b;
-    border-color: rgba(255, 75, 75, 0.3);
-}
-
-.profile-chip[data-profile="brainrot"]:hover {
-    background: rgba(255, 75, 75, 0.25);
-}
-
-.profile-chip[data-profile="brainrot"].active {
-    background: #ff4b4b;
+.profile-chip.active {
+    background: #ff9823;
     color: #1a1a1a;
-    border-color: #ff4b4b;
+    border-color: #ff9823;
+    font-weight: 700;
 }
 
-.profile-chip[data-profile="politics"] {
-    background: rgba(138, 43, 226, 0.15);
-    color: #8a2be2;
-    border-color: rgba(138, 43, 226, 0.3);
+.profile-chip.active:hover {
+    background: #ffaa44;
+    border-color: #ffaa44;
 }
 
-.profile-chip[data-profile="politics"]:hover {
-    background: rgba(138, 43, 226, 0.25);
+/* Edit mode styles */
+.profile-chip.edit-mode {
+    position: relative;
+    border-style: dashed;
+    animation: pulse-edit 2s ease-in-out infinite;
 }
 
-.profile-chip[data-profile="politics"].active {
-    background: #8a2be2;
+.profile-chip.edit-mode:hover {
+    border-style: solid;
+}
+
+.edit-indicator {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    font-size: 12px;
+    background: #ff9823;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    z-index: 10;
+}
+
+.edit-profiles-button.edit-active {
+    background: #ff9823;
     color: #1a1a1a;
-    border-color: #8a2be2;
 }
 
-.profile-chip[data-profile="nsfw"] {
-    background: rgba(220, 20, 60, 0.15);
-    color: #dc143c;
-    border-color: rgba(220, 20, 60, 0.3);
+.profiles-grid.edit-mode {
+    border: 2px dashed rgba(255, 152, 35, 0.3);
+    border-radius: 8px;
+    padding: 8px;
+    background: rgba(255, 152, 35, 0.05);
 }
 
-.profile-chip[data-profile="nsfw"]:hover {
-    background: rgba(220, 20, 60, 0.25);
+@keyframes pulse-edit {
+    0%, 100% {
+        border-color: rgba(255, 152, 35, 0.3);
+    }
+    50% {
+        border-color: rgba(255, 152, 35, 0.6);
+    }
 }
 
-.profile-chip[data-profile="nsfw"].active {
-    background: #dc143c;
-    color: #1a1a1a;
-    border-color: #dc143c;
+/* Edit Profile Dialog */
+.dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    backdrop-filter: blur(2px);
+    padding: 16px;
+    box-sizing: border-box;
 }
 
-.profile-chip[data-profile="tv"] {
-    background: rgba(70, 130, 180, 0.15);
-    color: #4682b4;
-    border-color: rgba(70, 130, 180, 0.3);
+.edit-profile-dialog {
+    background: #2a2a2a;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 320px;
+    max-height: 90vh;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    border: 1px solid #404040;
+    overflow: hidden;
+    animation: dialogSlideIn 0.2s ease-out;
+    display: flex;
+    flex-direction: column;
 }
 
-.profile-chip[data-profile="tv"]:hover {
-    background: rgba(70, 130, 180, 0.25);
+.dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    background: #333;
+    border-bottom: 1px solid #404040;
+    flex-shrink: 0;
 }
 
-.profile-chip[data-profile="tv"].active {
-    background: #4682b4;
-    color: #1a1a1a;
-    border-color: #4682b4;
+.dialog-header h3 {
+    margin: 0;
+    color: #ff9823;
+    font-size: 15px;
+    font-weight: 600;
 }
 
-.profile-chip[data-profile="cluely"] {
-    background: rgba(255, 165, 0, 0.15);
-    color: #ffa500;
-    border-color: rgba(255, 165, 0, 0.3);
+.dialog-close {
+    background: none;
+    border: none;
+    color: #ccc;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
 }
 
-.profile-chip[data-profile="cluely"]:hover {
-    background: rgba(255, 165, 0, 0.25);
+.dialog-close:hover {
+    background: #404040;
+    color: #ff9823;
 }
 
-.profile-chip[data-profile="cluely"].active {
-    background: #ffa500;
-    color: #1a1a1a;
-    border-color: #ffa500;
+.dialog-content {
+    padding: 16px 20px;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
 }
 
-.profile-chip[data-profile="gaming"] {
-    background: rgba(50, 205, 50, 0.15);
-    color: #32cd32;
-    border-color: rgba(50, 205, 50, 0.3);
+.dialog-content::-webkit-scrollbar {
+    width: 4px;
 }
 
-.profile-chip[data-profile="gaming"]:hover {
-    background: rgba(50, 205, 50, 0.25);
-}
-
-.profile-chip[data-profile="gaming"].active {
-    background: #32cd32;
-    color: #1a1a1a;
-    border-color: #32cd32;
-}
-
-.profile-chip[data-profile="custom"] {
+.dialog-content::-webkit-scrollbar-track {
     background: transparent;
-    color: #999;
-    border: 2px dotted #999;
 }
 
-.profile-chip[data-profile="custom"]:hover {
-    background: rgba(153, 153, 153, 0.1);
+.dialog-content::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 2px;
 }
 
-.profile-chip[data-profile="custom"].active {
-    background: #999;
+.form-group {
+    margin-bottom: 14px;
+}
+
+.form-group:last-child {
+    margin-bottom: 0;
+}
+
+.form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #ccc;
+    margin-bottom: 5px;
+}
+
+.form-input,
+.form-textarea {
+    width: 100%;
+    background: #1a1a1a;
+    border: 1px solid #404040;
+    border-radius: 6px;
+    padding: 10px 12px;
+    color: #fff;
+    font-size: 13px;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+.form-input:focus,
+.form-textarea:focus {
+    outline: none;
+    border-color: #ff9823;
+    background: #0d0d0d;
+}
+
+.form-input::placeholder,
+.form-textarea::placeholder {
+    color: #666;
+}
+
+.form-textarea {
+    min-height: 70px;
+    max-height: 120px;
+    line-height: 1.4;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    margin-bottom: 0;
+    padding: 8px 0;
+}
+
+.form-checkbox {
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+    accent-color: #ff9823;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.checkbox-text {
+    font-size: 13px;
+    color: #ccc;
+    user-select: none;
+}
+
+.profile-name-display {
+    font-size: 14px;
+    color: #ccc;
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    background: #1a1a1a;
+    border-radius: 6px;
+    border: 1px solid #404040;
+}
+
+.dialog-footer {
+    display: flex;
+    gap: 8px;
+    padding: 14px 20px;
+    background: #333;
+    border-top: 1px solid #404040;
+    justify-content: flex-end;
+    flex-shrink: 0;
+}
+
+.dialog-cancel,
+.dialog-save {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-width: 60px;
+}
+
+.dialog-cancel {
+    background: #404040;
+    color: #ccc;
+}
+
+.dialog-cancel:hover {
+    background: #4a4a4a;
+}
+
+.dialog-save {
+    background: #ff9823;
     color: #1a1a1a;
-    border: 2px dotted #999;
+}
+
+.dialog-save:hover {
+    background: #ffaa44;
+}
+
+@keyframes dialogSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
 /* Edit Page */
@@ -694,46 +835,15 @@ body {
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
 }
 
-.edit-profile-chip[data-profile="brainrot"] {
-    background: rgba(255, 75, 75, 0.15);
-    color: #ff4b4b;
-    border-color: rgba(255, 75, 75, 0.3);
+/* Unified orange theme for edit profile chips */
+.edit-profile-chip {
+    background: rgba(255, 152, 35, 0.15);
+    color: #ff9823;
+    border-color: rgba(255, 152, 35, 0.3);
 }
 
-.edit-profile-chip[data-profile="politics"] {
-    background: rgba(138, 43, 226, 0.15);
-    color: #8a2be2;
-    border-color: rgba(138, 43, 226, 0.3);
-}
-
-.edit-profile-chip[data-profile="nsfw"] {
-    background: rgba(220, 20, 60, 0.15);
-    color: #dc143c;
-    border-color: rgba(220, 20, 60, 0.3);
-}
-
-.edit-profile-chip[data-profile="tv"] {
-    background: rgba(70, 130, 180, 0.15);
-    color: #4682b4;
-    border-color: rgba(70, 130, 180, 0.3);
-}
-
-.edit-profile-chip[data-profile="cluely"] {
-    background: rgba(255, 165, 0, 0.15);
-    color: #ffa500;
-    border-color: rgba(255, 165, 0, 0.3);
-}
-
-.edit-profile-chip[data-profile="gaming"] {
-    background: rgba(50, 205, 50, 0.15);
-    color: #32cd32;
-    border-color: rgba(50, 205, 50, 0.3);
-}
-
-.edit-profile-chip[data-profile="custom"] {
-    background: transparent;
-    color: #999;
-    border: 2px dotted #999;
+.edit-profile-chip:hover {
+    background: rgba(255, 152, 35, 0.25);
 }
 
 .profile-config-container {
@@ -1331,5 +1441,41 @@ body {
 
     .stat-item {
         padding: 12px;
+    }
+}
+
+/* Responsive adjustments for smaller screens */
+@media (max-width: 350px) {
+    .dialog-overlay {
+        padding: 12px;
+    }
+    
+    .dialog-header,
+    .dialog-footer {
+        padding: 12px 16px;
+    }
+    
+    .dialog-content {
+        padding: 12px 16px;
+    }
+    
+    .form-group {
+        margin-bottom: 12px;
+    }
+    
+    .form-textarea {
+        min-height: 60px;
+        max-height: 100px;
+    }
+}
+
+@media (max-height: 400px) {
+    .edit-profile-dialog {
+        max-height: 95vh;
+    }
+    
+    .form-textarea {
+        min-height: 50px;
+        max-height: 80px;
     }
 }

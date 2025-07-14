@@ -9,13 +9,13 @@ export const MESSAGE_TYPES = {
   HIDE_GRID_CHILDREN: 'HIDE_GRID_CHILDREN',
 
   // Content blocking
-  CONTENT_BLOCKED: 'CONTENT_BLOCKED',
   UNDO_BLOCK: 'UNDO_BLOCK',
   UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
   RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
 
   // Extension state
   EXTENSION_TOGGLED: 'EXTENSION_TOGGLED',
+  GET_EXTENSION_STATE: 'GET_EXTENSION_STATE',
   ENABLE: 'ENABLE',
   DISABLE: 'DISABLE',
   URL_CHANGED: 'URL_CHANGED',
@@ -57,7 +57,6 @@ export const EVENTS = {
 
   // Storage events
   STORAGE_CHANGED: 'storage:changed',
-  STATS_UPDATED: 'stats:updated',
 
   // COMMENTED OUT: Auth functionality disabled
   // Auth events
@@ -87,8 +86,6 @@ export const STORAGE_KEYS = {
   EXTENSION_ENABLED: 'extensionEnabled',
   // COMMENTED OUT: Auth functionality disabled
   // IS_AUTHENTICATED: 'isAuthenticated',
-  SITE_STATS_PREFIX: 'topaz_stats_',
-  GLOBAL_STATS: 'topazGlobalStats',
   PROFILES: 'profiles',
   // COMMENTED OUT: Auth functionality disabled
   // AUTH_STATE: 'topaz_auth_state',
