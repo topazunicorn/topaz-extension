@@ -20,10 +20,9 @@ export const MESSAGE_TYPES = {
   DISABLE: 'DISABLE',
   URL_CHANGED: 'URL_CHANGED',
 
-  // Website tags
-  GET_TAGS_FOR_WEBSITE: 'GET_TAGS_FOR_WEBSITE',
-  SAVE_WEBSITE_TAGS: 'SAVE_WEBSITE_TAGS',
-  ACCUMULATE_WEBSITE_TAGS: 'ACCUMULATE_WEBSITE_TAGS',
+  // Profiles
+  GET_PROFILE_DATA: 'GET_PROFILE_DATA',
+  ACCUMULATE_PROFILE_DATA: 'ACCUMULATE_PROFILE_DATA',
 
   // Heartbeat
   HEARTBEAT_PING: 'HEARTBEAT_PING',
@@ -90,7 +89,7 @@ export const STORAGE_KEYS = {
   // IS_AUTHENTICATED: 'isAuthenticated',
   SITE_STATS_PREFIX: 'topaz_stats_',
   GLOBAL_STATS: 'topazGlobalStats',
-  WEBSITE_TAGS: 'websiteTags',
+  PROFILES: 'profiles',
   // COMMENTED OUT: Auth functionality disabled
   // AUTH_STATE: 'topaz_auth_state',
   // USER_DATA: 'topaz_user_data'

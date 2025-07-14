@@ -14,7 +14,7 @@ class StateManager {
       // isAuthenticated: false,
       tabUrls: new Map(),
       tabCooldownMap: new Map(),
-      websiteTags: {}
+      profiles: []
     };
     this.logger.info('StateManager initialized');
   }
@@ -35,7 +35,7 @@ class StateManager {
     try {
       const result = await chrome.storage.local.get([
         STORAGE_KEYS.EXTENSION_ENABLED,
-        STORAGE_KEYS.WEBSITE_TAGS
+        STORAGE_KEYS.PROFILES
         // COMMENTED OUT: Auth functionality disabled
         // STORAGE_KEYS.IS_AUTHENTICATED
       ]);
@@ -44,19 +44,38 @@ class StateManager {
         ? result[STORAGE_KEYS.EXTENSION_ENABLED] 
         : true;
       
-      // Check if website tags key exists in storage
-      if (result[STORAGE_KEYS.WEBSITE_TAGS] !== undefined) {
-        // Load existing website tags from storage
-        this.state.websiteTags = result[STORAGE_KEYS.WEBSITE_TAGS];
+      // Check if profiles key exists in storage
+      if (result[STORAGE_KEYS.PROFILES] !== undefined) {
+        // Load existing profiles from storage
+        this.state.profiles = result[STORAGE_KEYS.PROFILES];
       } else {
-        this.state.websiteTags = {};
-        Object.keys(DEFAULT_TAGS).forEach(website => {
-          this.state.websiteTags[website] = {
-            whitelist: [...DEFAULT_TAGS[website].defaultWhitelist],
-            blacklist: [...DEFAULT_TAGS[website].defaultBlacklist]
-          };
-        });
-        // Save the default tags to storage
+        // Initialize with default profile based on DEFAULT_TAGS
+        this.state.profiles = [{
+          profileName: "Default",
+          whitelistTags: [],
+          blacklistTags: [],
+          allowedWebsites: CONFIG.ALLOWED_WEBSITES || [],
+          isEnabled: true
+        }];
+        
+        // Migrate from old websiteTags structure if it exists
+        const oldWebsiteTags = await chrome.storage.local.get([STORAGE_KEYS.WEBSITE_TAGS]);
+        if (oldWebsiteTags[STORAGE_KEYS.WEBSITE_TAGS]) {
+          // Convert old structure to new profile structure
+          const oldTags = oldWebsiteTags[STORAGE_KEYS.WEBSITE_TAGS];
+          const allWhitelistTags = [];
+          const allBlacklistTags = [];
+          
+          Object.values(oldTags).forEach(tags => {
+            if (tags.whitelist) allWhitelistTags.push(...tags.whitelist);
+            if (tags.blacklist) allBlacklistTags.push(...tags.blacklist);
+          });
+          
+          this.state.profiles[0].whitelistTags = [...new Set(allWhitelistTags)];
+          this.state.profiles[0].blacklistTags = [...new Set(allBlacklistTags)];
+        }
+        
+        // Save the default profile to storage
         await this.saveExtensionState();
       }
   
@@ -66,7 +85,13 @@ class StateManager {
     } catch (error) {
       this.logger.error('Failed to load state from storage', error);
       this.state.extensionEnabled = true;
-      this.state.websiteTags = {};
+      this.state.profiles = [{
+        profileName: "Default",
+        whitelistTags: [],
+        blacklistTags: [],
+        allowedWebsites: CONFIG.ALLOWED_WEBSITES || [],
+        isEnabled: true
+      }];
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = false;
     }
@@ -79,7 +104,7 @@ class StateManager {
     try {
       const dataToSave = {
         [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
-        [STORAGE_KEYS.WEBSITE_TAGS]: this.state.websiteTags
+        [STORAGE_KEYS.PROFILES]: this.state.profiles
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
@@ -90,7 +115,7 @@ class StateManager {
       // Emit state changed event
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
-        websiteTags: this.state.websiteTags
+        profiles: this.state.profiles
         // COMMENTED OUT: Auth functionality disabled
         // isAuthenticated: this.state.isAuthenticated
       });
@@ -197,107 +222,147 @@ class StateManager {
   }
 
   /**
-   * Get website tags for a specific website
+   * Get all profiles
    */
-  getWebsiteTags(website) {
-    console.log('🔍 [STATE_MANAGER] getWebsiteTags called for website:', website);
-    console.log('🔍 [STATE_MANAGER] Current state.websiteTags:', JSON.stringify(this.state.websiteTags, null, 2));
-    
-    // Get custom tags from storage
-    const customTags = this.state.websiteTags[website] || { 
-      whitelist: [], 
-      blacklist: []
-    };
-    
-    console.log('🔍 [STATE_MANAGER] Custom tags for', website, ':', JSON.stringify(customTags, null, 2));
-    
-
-    // Combine custom and default tags
-    const result = {
-      whitelist: customTags.whitelist || [],
-      blacklist: customTags.blacklist || []
-    };
-    
-    console.log('🔍 [STATE_MANAGER] Final combined result:', JSON.stringify(result, null, 2));
-    
-    return result;
+  getProfiles() {
+    return [...this.state.profiles];
   }
 
   /**
-   * Set website tags for a specific website
+   * Get a specific profile by name
    */
-  async setWebsiteTags(website, tags) {
-    if (!website || typeof website !== 'string') {
-      throw new Error('Website must be a valid string');
+  getProfile(profileName) {
+    return this.state.profiles.find(profile => profile.profileName === profileName);
+  }
+
+  /**
+   * Get the enabled profile
+   */
+  getEnabledProfile() {
+    return this.state.profiles.find(profile => profile.isEnabled);
+  }
+
+  /**
+   * Add a new profile
+   */
+  async addProfile(profileData) {
+    if (!profileData.profileName || typeof profileData.profileName !== 'string') {
+      throw new Error('Profile name must be a valid string');
     }
 
-    if (!tags || typeof tags !== 'object') {
-      throw new Error('Tags must be an object');
+    // Check if profile already exists
+    if (this.state.profiles.some(profile => profile.profileName === profileData.profileName)) {
+      throw new Error('Profile with this name already exists');
     }
 
-    // Validate tags structure - only store custom tags (whitelist/blacklist)
-    // Default tags are stored in constants, not in storage
-    const validatedTags = {
-      whitelist: Array.isArray(tags.whitelist) ? tags.whitelist : [],
-      blacklist: Array.isArray(tags.blacklist) ? tags.blacklist : []
+    const newProfile = {
+      profileName: profileData.profileName,
+      whitelistTags: Array.isArray(profileData.whitelistTags) ? profileData.whitelistTags : [],
+      blacklistTags: Array.isArray(profileData.blacklistTags) ? profileData.blacklistTags : [],
+      allowedWebsites: Array.isArray(profileData.allowedWebsites) ? profileData.allowedWebsites : [],
+      isEnabled: Boolean(profileData.isEnabled)
     };
 
-    this.state.websiteTags[website] = validatedTags;
+    // If this profile is being enabled, disable all others
+    if (newProfile.isEnabled) {
+      this.state.profiles.forEach(profile => {
+        profile.isEnabled = false;
+      });
+    }
+
+    this.state.profiles.push(newProfile);
     await this.saveExtensionState();
     
-    this.logger.info(`Website tags updated for ${website}`, validatedTags);
+    this.logger.info(`Profile added: ${profileData.profileName}`, newProfile);
+    return newProfile;
   }
 
   /**
-   * Add tags to a website (merge with existing)
+   * Update an existing profile
    */
-  async addWebsiteTags(website, newTags) {
-    const currentTags = this.getWebsiteTags(website);
+  async updateProfile(profileName, updates) {
+    const profileIndex = this.state.profiles.findIndex(profile => profile.profileName === profileName);
     
-    // Only merge custom tags (whitelist/blacklist) - defaults come from constants
-    const updatedTags = {
-      whitelist: [...new Set([...currentTags.whitelist, ...(newTags.whitelist || [])])],
-      blacklist: [...new Set([...currentTags.blacklist, ...(newTags.blacklist || [])])]
-    };
-
-    await this.setWebsiteTags(website, updatedTags);
-  }
-  
-  /**
-   * Remove tags from a website
-   */
-  async removeWebsiteTags(website, tagsToRemove) {
-    const currentTags = this.getWebsiteTags(website);
-    
-    // Only remove from custom tags (whitelist/blacklist) - defaults are in constants
-    const updatedTags = {
-      whitelist: currentTags.whitelist.filter(tag => 
-        !tagsToRemove.whitelist?.includes(tag)
-      ),
-      blacklist: currentTags.blacklist.filter(tag => 
-        !tagsToRemove.blacklist?.includes(tag)
-      )
-    };
-
-    await this.setWebsiteTags(website, updatedTags);
-  }
-
-  /**
-   * Get all website tags
-   */
-  getAllWebsiteTags() {
-    return { ...this.state.websiteTags };
-  }
-
-  /**
-   * Clear all tags for a website
-   */
-  async clearWebsiteTags(website) {
-    if (this.state.websiteTags[website]) {
-      delete this.state.websiteTags[website];
-      await this.saveExtensionState();
-      this.logger.info(`Website tags cleared for ${website}`);
+    if (profileIndex === -1) {
+      throw new Error('Profile not found');
     }
+
+    const profile = this.state.profiles[profileIndex];
+    
+    // Update profile properties
+    if (updates.whitelistTags !== undefined) {
+      profile.whitelistTags = Array.isArray(updates.whitelistTags) ? updates.whitelistTags : [];
+    }
+    if (updates.blacklistTags !== undefined) {
+      profile.blacklistTags = Array.isArray(updates.blacklistTags) ? updates.blacklistTags : [];
+    }
+    if (updates.allowedWebsites !== undefined) {
+      profile.allowedWebsites = Array.isArray(updates.allowedWebsites) ? updates.allowedWebsites : [];
+    }
+    if (updates.isEnabled !== undefined) {
+      profile.isEnabled = Boolean(updates.isEnabled);
+      
+      // If this profile is being enabled, disable all others
+      if (profile.isEnabled) {
+        this.state.profiles.forEach((p, index) => {
+          if (index !== profileIndex) {
+            p.isEnabled = false;
+          }
+        });
+      }
+    }
+
+    await this.saveExtensionState();
+    
+    this.logger.info(`Profile updated: ${profileName}`, profile);
+    return profile;
+  }
+
+  /**
+   * Delete a profile
+   */
+  async deleteProfile(profileName) {
+    const profileIndex = this.state.profiles.findIndex(profile => profile.profileName === profileName);
+    
+    if (profileIndex === -1) {
+      throw new Error('Profile not found');
+    }
+
+    const deletedProfile = this.state.profiles.splice(profileIndex, 1)[0];
+    
+    // If we deleted the enabled profile and there are other profiles, enable the first one
+    if (deletedProfile.isEnabled && this.state.profiles.length > 0) {
+      this.state.profiles[0].isEnabled = true;
+    }
+
+    await this.saveExtensionState();
+    
+    this.logger.info(`Profile deleted: ${profileName}`);
+    return deletedProfile;
+  }
+
+  /**
+   * Enable a specific profile (and disable all others)
+   */
+  async enableProfile(profileName) {
+    const profile = this.state.profiles.find(p => p.profileName === profileName);
+    
+    if (!profile) {
+      throw new Error('Profile not found');
+    }
+
+    // Disable all profiles first
+    this.state.profiles.forEach(p => {
+      p.isEnabled = false;
+    });
+
+    // Enable the specified profile
+    profile.isEnabled = true;
+
+    await this.saveExtensionState();
+    
+    this.logger.info(`Profile enabled: ${profileName}`);
+    return profile;
   }
 
   /**
@@ -309,7 +374,7 @@ class StateManager {
       // COMMENTED OUT: Auth functionality disabled
       // isAuthenticated: this.state.isAuthenticated,
       trackedTabs: this.state.tabUrls.size,
-      websiteTags: this.state.websiteTags
+      profiles: this.state.profiles
     };
   }
 }
