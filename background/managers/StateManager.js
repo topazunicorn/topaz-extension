@@ -46,10 +46,8 @@ class StateManager {
       
       // Check if profiles key exists in storage
       if (result[STORAGE_KEYS.PROFILES] !== undefined) {
-        // Load existing profiles from storage
         this.state.profiles = result[STORAGE_KEYS.PROFILES];
       } else {
-        // Initialize with default profile based on DEFAULT_TAGS
         this.state.profiles = [{
           profileName: "Default",
           whitelistTags: [],
