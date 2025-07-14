@@ -6,6 +6,7 @@ import { StatsManager } from './modules/managers/StatsManager.js';
 import { ListManager } from './modules/managers/ListManager.js';
 import { MessageManager } from './modules/managers/MessageManager.js';
 import { HeartbeatResponder } from './modules/managers/HeartbeatResponder.js';
+import { ProfileManager } from './modules/managers/ProfileManager.js';
 
 class PopupController {
   constructor() {
@@ -24,11 +25,15 @@ class PopupController {
       this.statsManager
     );
     this.heartbeatResponder = new HeartbeatResponder(this.messageManager);
+    this.profileManager = new ProfileManager(this.state, this.uiManager, this.messageManager);
   }
 
   async initialize() {
     await this.uiManager.initializeUI();
     await this.eventHandler.initializeListeners();
+    
+    // Initialize profile manager
+    this.profileManager.initialize();
     
     // Initialize heartbeat responder to start monitoring
     this.heartbeatResponder.initialize();
@@ -47,26 +52,22 @@ class PopupController {
 
   async initializeStateAsync() {
     try {
-      // Load stats and lists in parallel without blocking
-      await Promise.all([
-        this.statsManager.loadInitialStats(),
-        this.storageManager.loadListsFromStorage()
-      ]);
+      // Load stats without blocking
+      await this.statsManager.loadInitialStats();
 
       // Update UI with loaded state
       this.uiManager.updateStatsUI();
       this.uiManager.updateBlockedItemsUI();
-      this.uiManager.updateTabsUI();
       this.uiManager.updateWebsiteIndicator();
     } catch (error) {
       console.error('Error loading popup state:', error);
       // Set default values if loading fails
       this.uiManager.updateStatsUI();
       this.uiManager.updateBlockedItemsUI();
-      this.uiManager.updateTabsUI();
       this.uiManager.updateWebsiteIndicator();
     }
   }
+
 
 
 }
