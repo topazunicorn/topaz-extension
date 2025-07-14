@@ -359,21 +359,391 @@ body {
     font-weight: 600;
 }
 
-/* Lists Section */
-.lists-section {
+/* Profiles Section */
+.profiles-section {
     display: block;
     background: #252525;
     border-radius: 10px;
-    padding: 10px;
+    padding: 12px;
     margin: 0 10px;
     flex: 1;
     min-height: 0;
 }
 
-.tabs-container {
+.profiles-container {
     display: flex;
     flex-direction: column;
     height: 100%;
+}
+
+.profiles-header {
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.profiles-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+    text-align: center;
+    flex: 1;
+}
+
+.edit-profiles-button {
+    position: absolute;
+    right: 0;
+    background: #333;
+    border: 1px solid #444;
+    color: #999;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.edit-profiles-button:hover {
+    background: #444;
+    color: #ff9823;
+    border-color: #ff9823;
+}
+
+.edit-profiles-button:active {
+    transform: scale(0.95);
+}
+
+.profiles-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 2px 0;
+    align-content: flex-start;
+}
+
+.profile-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    text-transform: lowercase;
+    letter-spacing: 0.3px;
+}
+
+.profile-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+.profile-chip:active {
+    transform: translateY(0);
+}
+
+.profile-text {
+    white-space: nowrap;
+}
+
+/* Profile-specific colors */
+.profile-chip[data-profile="brainrot"] {
+    background: rgba(255, 75, 75, 0.15);
+    color: #ff4b4b;
+    border-color: rgba(255, 75, 75, 0.3);
+}
+
+.profile-chip[data-profile="brainrot"]:hover {
+    background: rgba(255, 75, 75, 0.25);
+}
+
+.profile-chip[data-profile="brainrot"].active {
+    background: #ff4b4b;
+    color: #1a1a1a;
+    border-color: #ff4b4b;
+}
+
+.profile-chip[data-profile="politics"] {
+    background: rgba(138, 43, 226, 0.15);
+    color: #8a2be2;
+    border-color: rgba(138, 43, 226, 0.3);
+}
+
+.profile-chip[data-profile="politics"]:hover {
+    background: rgba(138, 43, 226, 0.25);
+}
+
+.profile-chip[data-profile="politics"].active {
+    background: #8a2be2;
+    color: #1a1a1a;
+    border-color: #8a2be2;
+}
+
+.profile-chip[data-profile="nsfw"] {
+    background: rgba(220, 20, 60, 0.15);
+    color: #dc143c;
+    border-color: rgba(220, 20, 60, 0.3);
+}
+
+.profile-chip[data-profile="nsfw"]:hover {
+    background: rgba(220, 20, 60, 0.25);
+}
+
+.profile-chip[data-profile="nsfw"].active {
+    background: #dc143c;
+    color: #1a1a1a;
+    border-color: #dc143c;
+}
+
+.profile-chip[data-profile="tv"] {
+    background: rgba(70, 130, 180, 0.15);
+    color: #4682b4;
+    border-color: rgba(70, 130, 180, 0.3);
+}
+
+.profile-chip[data-profile="tv"]:hover {
+    background: rgba(70, 130, 180, 0.25);
+}
+
+.profile-chip[data-profile="tv"].active {
+    background: #4682b4;
+    color: #1a1a1a;
+    border-color: #4682b4;
+}
+
+.profile-chip[data-profile="cluely"] {
+    background: rgba(255, 165, 0, 0.15);
+    color: #ffa500;
+    border-color: rgba(255, 165, 0, 0.3);
+}
+
+.profile-chip[data-profile="cluely"]:hover {
+    background: rgba(255, 165, 0, 0.25);
+}
+
+.profile-chip[data-profile="cluely"].active {
+    background: #ffa500;
+    color: #1a1a1a;
+    border-color: #ffa500;
+}
+
+.profile-chip[data-profile="gaming"] {
+    background: rgba(50, 205, 50, 0.15);
+    color: #32cd32;
+    border-color: rgba(50, 205, 50, 0.3);
+}
+
+.profile-chip[data-profile="gaming"]:hover {
+    background: rgba(50, 205, 50, 0.25);
+}
+
+.profile-chip[data-profile="gaming"].active {
+    background: #32cd32;
+    color: #1a1a1a;
+    border-color: #32cd32;
+}
+
+.profile-chip[data-profile="custom"] {
+    background: transparent;
+    color: #999;
+    border: 2px dotted #999;
+}
+
+.profile-chip[data-profile="custom"]:hover {
+    background: rgba(153, 153, 153, 0.1);
+}
+
+.profile-chip[data-profile="custom"].active {
+    background: #999;
+    color: #1a1a1a;
+    border: 2px dotted #999;
+}
+
+/* Edit Page */
+.edit-page {
+    width: 340px;
+    height: 450px;
+    margin: 0;
+    padding: 8px 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #1a1a1a;
+    color: white;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.edit-page.hidden {
+    display: none;
+}
+
+.edit-step {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    flex: 1;
+}
+
+.edit-step.hidden {
+    display: none;
+}
+
+.edit-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+    position: relative;
+}
+
+.edit-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+    text-align: center;
+    flex: 1;
+}
+
+.back-button {
+    background: none;
+    border: none;
+    color: #999;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.back-button:hover {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.save-button {
+    background: #ff9823;
+    border: none;
+    color: black;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.save-button:hover {
+    background: #ffaa44;
+}
+
+.save-button:active {
+    transform: scale(0.95);
+}
+
+.header-spacer {
+    width: 28px;
+}
+
+.edit-profiles-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    align-content: flex-start;
+    background: #252525;
+    border-radius: 10px;
+    margin-top: 8px;
+}
+
+.edit-profile-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    text-transform: lowercase;
+    letter-spacing: 0.3px;
+}
+
+.edit-profile-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+.edit-profile-chip[data-profile="brainrot"] {
+    background: rgba(255, 75, 75, 0.15);
+    color: #ff4b4b;
+    border-color: rgba(255, 75, 75, 0.3);
+}
+
+.edit-profile-chip[data-profile="politics"] {
+    background: rgba(138, 43, 226, 0.15);
+    color: #8a2be2;
+    border-color: rgba(138, 43, 226, 0.3);
+}
+
+.edit-profile-chip[data-profile="nsfw"] {
+    background: rgba(220, 20, 60, 0.15);
+    color: #dc143c;
+    border-color: rgba(220, 20, 60, 0.3);
+}
+
+.edit-profile-chip[data-profile="tv"] {
+    background: rgba(70, 130, 180, 0.15);
+    color: #4682b4;
+    border-color: rgba(70, 130, 180, 0.3);
+}
+
+.edit-profile-chip[data-profile="cluely"] {
+    background: rgba(255, 165, 0, 0.15);
+    color: #ffa500;
+    border-color: rgba(255, 165, 0, 0.3);
+}
+
+.edit-profile-chip[data-profile="gaming"] {
+    background: rgba(50, 205, 50, 0.15);
+    color: #32cd32;
+    border-color: rgba(50, 205, 50, 0.3);
+}
+
+.edit-profile-chip[data-profile="custom"] {
+    background: transparent;
+    color: #999;
+    border: 2px dotted #999;
+}
+
+.profile-config-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    background: #252525;
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 8px;
 }
 
 .tab-buttons {
@@ -521,8 +891,6 @@ body {
     color: #666;
 }
 
-
-
 .clear-button {
     background: #333;
     border: 1px solid #444;
@@ -546,6 +914,18 @@ body {
 
 .clear-button:active {
     transform: scale(0.95);
+}
+
+.empty-list-message {
+    color: #666;
+    font-size: 10px;
+    font-style: italic;
+    text-align: center;
+    padding: 15px 0;
+}
+
+.hidden {
+    display: none;
 }
 
 /* Confirmation Popup */

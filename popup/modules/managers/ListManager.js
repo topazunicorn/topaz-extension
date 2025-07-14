@@ -1,43 +1,10 @@
-import { LIST_TYPES, CHIP_STATES, MESSAGE_TYPES } from '../utils/constants.js';
+import { LIST_TYPES, CHIP_STATES } from '../utils/constants.js';
 
 export class ListManager {
   constructor(state, uiManager, storageManager) {
     this.state = state;
     this.uiManager = uiManager;
     this.storageManager = storageManager;
-  }
-
-  /**
-   * Send current list changes to background for accumulation
-   */
-  async sendAccumulatedChanges() {
-    try {
-      // Get final lists excluding deleted items
-      const { finalWhitelist, finalBlacklist } = this.state.getFinalLists();
-
-      // Get current URL
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const currentUrl = tabs[0]?.url || '';
-
-      if (!currentUrl) {
-        console.warn('No current URL found, skipping accumulation');
-        return;
-      }
-
-      // Send accumulated changes to background
-      const response = await this.storageManager.messageManager.sendMessageToBackground({
-        type: MESSAGE_TYPES.ACCUMULATE_WEBSITE_TAGS,
-        url: currentUrl,
-        whitelist: finalWhitelist,
-        blacklist: finalBlacklist
-      });
-
-      if (response && !response.success) {
-        console.error('Failed to accumulate changes:', response.error);
-      }
-    } catch (error) {
-      console.error('Error sending accumulated changes:', error);
-    }
   }
 
   addToList(item, listType) {
@@ -52,9 +19,6 @@ export class ListManager {
         stateMap.set(item, CHIP_STATES.NEW);
       }
       this.uiManager.updateChips();
-      
-      // Send changes immediately for accumulation
-      this.sendAccumulatedChanges();
     }
   }
 
@@ -71,12 +35,7 @@ export class ListManager {
       stateMap.set(item, CHIP_STATES.DELETED);
     }
     this.uiManager.updateChips();
-    
-    // Send changes immediately for accumulation
-    this.sendAccumulatedChanges();
   }
-
-
 
   clearCurrentList() {
     try {
@@ -88,11 +47,10 @@ export class ListManager {
         this.state.getChipStates(LIST_TYPES.BLACKLIST).clear();
       }
 
-      // Update UI and send changes immediately for accumulation
+      // Update UI
       this.uiManager.updateChips();
-      this.sendAccumulatedChanges();
       
-      console.log(`✅ [LIST] ${this.state.activeTab} cleared successfully (accumulated for save)`);
+      console.log(`✅ [LIST] ${this.state.activeTab} cleared successfully`);
     } catch (error) {
       console.error(`❌ [LIST] Failed to clear ${this.state.activeTab}:`, error);
     }
@@ -120,11 +78,9 @@ export class ListManager {
       this.removeFromList(item, listType);
     });
 
-
-
     this.uiManager.setClearConfirmHandler(() => {
       this.clearCurrentList();
       this.uiManager.hideClearConfirmation();
     });
   }
-} 
+}

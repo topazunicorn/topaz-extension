@@ -58,23 +58,6 @@ class StateManager {
           isEnabled: true
         }];
         
-        // Migrate from old websiteTags structure if it exists
-        const oldWebsiteTags = await chrome.storage.local.get([STORAGE_KEYS.WEBSITE_TAGS]);
-        if (oldWebsiteTags[STORAGE_KEYS.WEBSITE_TAGS]) {
-          // Convert old structure to new profile structure
-          const oldTags = oldWebsiteTags[STORAGE_KEYS.WEBSITE_TAGS];
-          const allWhitelistTags = [];
-          const allBlacklistTags = [];
-          
-          Object.values(oldTags).forEach(tags => {
-            if (tags.whitelist) allWhitelistTags.push(...tags.whitelist);
-            if (tags.blacklist) allBlacklistTags.push(...tags.blacklist);
-          });
-          
-          this.state.profiles[0].whitelistTags = [...new Set(allWhitelistTags)];
-          this.state.profiles[0].blacklistTags = [...new Set(allBlacklistTags)];
-        }
-        
         // Save the default profile to storage
         await this.saveExtensionState();
       }
