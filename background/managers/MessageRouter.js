@@ -52,9 +52,7 @@ class MessageRouter {
       frameId: sender.frameId,
       origin: sender.origin
     });
-    
     const messageType = message.type;
-    
     if (!messageType) {
       console.error('❌ [MESSAGE_ROUTER] Message without type received');
       this.logger.warn('Received message without type', message);

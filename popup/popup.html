@@ -54,18 +54,6 @@
 
             </div>
 
-            <!-- Website indicator -->
-            <div class="website-indicator" id="websiteIndicator">
-                <div class="indicator-content">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
-                        <path d="M2 12h20"></path>
-                    </svg>
-                    <span class="indicator-text">Lists for <span id="currentWebsite">loading...</span></span>
-                </div>
-            </div>
-
             <!-- Profiles section -->
             <div class="profiles-section" id="profilesSection">
                 <div class="profiles-container">
@@ -80,30 +68,69 @@
                     </div>
                     
                     <div class="profiles-grid">
-                        <div class="profile-chip" id="brainrotProfile" data-profile="brainrot">
-                            <span class="profile-text">brainrot</span>
-                        </div>
-                        <div class="profile-chip" id="politicsProfile" data-profile="politics">
-                            <span class="profile-text">politics</span>
-                        </div>
-                        <div class="profile-chip" id="nsfwProfile" data-profile="nsfw">
-                            <span class="profile-text">nsfw</span>
-                        </div>
-                        <div class="profile-chip" id="tvProfile" data-profile="tv">
-                            <span class="profile-text">TV</span>
-                        </div>
-                        <div class="profile-chip" id="cluelyProfile" data-profile="cluely">
-                            <span class="profile-text">cluely</span>
-                        </div>
-                        <div class="profile-chip" id="gamingProfile" data-profile="gaming">
-                            <span class="profile-text">gaming</span>
-                        </div>
-                        <div class="profile-chip" id="customProfile" data-profile="custom">
-                            <span class="profile-text">custom</span>
-                        </div>
+                        <!-- Profile chips will be populated dynamically from background data -->
                     </div>
                 </div>
             </div>
+
+            <!-- Hidden template for profile chips -->
+            <template id="profileChipTemplate">
+                <button class="profile-chip">
+                    <span class="profile-name"></span>
+                </button>
+            </template>
+
+            <!-- Template for empty profiles state -->
+            <template id="noProfilesTemplate">
+                <div class="no-profiles-message">No profiles available</div>
+            </template>
+
+            <!-- Template for chips (whitelist/blacklist items) -->
+            <template id="chipTemplate">
+                <div class="chip">
+                    <span class="chip-text"></span>
+                    <span class="chip-remove">×</span>
+                </div>
+            </template>
+
+            <!-- Template for edit profile dialog -->
+            <template id="editProfileDialogTemplate">
+                <div class="dialog-overlay">
+                    <div class="edit-profile-dialog">
+                        <div class="dialog-header">
+                            <h3>Edit Profile</h3>
+                            <button class="dialog-close" title="Close">×</button>
+                        </div>
+                        <div class="dialog-content">
+                            <div class="form-group">
+                                <label for="profileNameInput">Profile Name:</label>
+                                <input type="text" id="profileNameInput" class="form-input" placeholder="Enter profile name">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="profileEnabledInput" class="form-checkbox">
+                                    <span class="checkbox-text">Profile Enabled</span>
+                                </label>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="whitelistInput">Whitelist (one per line):</label>
+                                <textarea id="whitelistInput" class="form-textarea" placeholder="Enter whitelist items, one per line" rows="4"></textarea>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="blacklistInput">Blacklist (one per line):</label>
+                                <textarea id="blacklistInput" class="form-textarea" placeholder="Enter blacklist items, one per line" rows="4"></textarea>
+                            </div>
+                        </div>
+                        <div class="dialog-footer">
+                            <button class="dialog-cancel">Cancel</button>
+                            <button class="dialog-save">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
 
             <!-- Stats section -->
             <div class="stats-section">
@@ -196,27 +223,7 @@
                 </div>
                 
                 <div class="edit-profiles-grid">
-                    <div class="edit-profile-chip" data-profile="brainrot">
-                        <span class="profile-text">brainrot</span>
-                    </div>
-                    <div class="edit-profile-chip" data-profile="politics">
-                        <span class="profile-text">politics</span>
-                    </div>
-                    <div class="edit-profile-chip" data-profile="nsfw">
-                        <span class="profile-text">nsfw</span>
-                    </div>
-                    <div class="edit-profile-chip" data-profile="tv">
-                        <span class="profile-text">TV</span>
-                    </div>
-                    <div class="edit-profile-chip" data-profile="cluely">
-                        <span class="profile-text">cluely</span>
-                    </div>
-                    <div class="edit-profile-chip" data-profile="gaming">
-                        <span class="profile-text">gaming</span>
-                    </div>
-                    <div class="edit-profile-chip" data-profile="custom">
-                        <span class="profile-text">custom</span>
-                    </div>
+                    <!-- Profile chips will be populated dynamically from background data -->
                 </div>
             </div>
 

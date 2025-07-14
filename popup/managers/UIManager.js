@@ -1,0 +1,748 @@
+import { DOMUtils } from '../utils/DOMUtils.js';
+import { NumberUtils } from '../utils/NumberUtils.js';
+import { LIST_TYPES, CHIP_STATES, POPUP_EVENTS, UI_ELEMENTS, MESSAGE_TYPES } from '../core/constants.js';
+
+export class UIManager {
+  constructor(eventBus) {
+    this.eventBus = eventBus;
+    this.elements = {};
+    this.chipClickHandler = null;
+    this.clearConfirmHandler = null;
+    this.currentActiveTab = LIST_TYPES.WHITELIST; // Track current active tab
+    this.isEditMode = false; // Track edit mode state
+    this.currentDialog = null; // Track current dialog instance
+    this.pendingEditProfile = null; // Track profile being edited
+    this.setupEventListeners();
+  }
+
+  setupEventListeners() {
+    // UI initialization
+    this.eventBus.on(POPUP_EVENTS.UI_INITIALIZE, () => {
+      this.initializeStaticUI();
+    });
+    
+    // State change events that trigger UI updates
+    this.eventBus.on(POPUP_EVENTS.STATE_EXTENSION_ENABLED_CHANGED, (data) => {
+      this.updateToggleUI(data.enabled);
+    });
+    
+    this.eventBus.on(POPUP_EVENTS.STATE_PROFILES_CHANGED, (data) => {
+      console.log('🎯 [PROFILES] UIManager received STATE_PROFILES_CHANGED event:', data);
+      console.log('📋 [PROFILES] Event data details:', {
+        hasProfiles: !!data.profiles,
+        profilesType: typeof data.profiles,
+        profilesKeys: data.profiles ? Object.keys(data.profiles) : 'none',
+        hasActiveProfiles: !!data.activeProfiles,
+        activeProfilesLength: data.activeProfiles?.length
+      });
+      this.updateProfilesUI(data);
+    });
+    
+
+    
+    this.eventBus.on(POPUP_EVENTS.STATE_ACTIVE_TAB_CHANGED, (data) => {
+      this.updateTabsUI(data.activeTab);
+    });
+    
+
+    
+    // Loading states
+    this.eventBus.on(POPUP_EVENTS.UI_LOADING_START, (data) => {
+      console.log('⏳ [PROFILES] UIManager received UI_LOADING_START event:', data);
+      if (data.target === 'profiles') {
+        console.log('🔄 [PROFILES] Starting profiles loading UI...');
+        this.showProfilesLoading();
+      } else {
+        console.log('❓ [PROFILES] Unknown loading target:', data.target);
+      }
+    });
+    
+    this.eventBus.on(POPUP_EVENTS.UI_LOADING_END, (data) => {
+      console.log('✅ [PROFILES] UIManager received UI_LOADING_END event:', data);
+      if (data.target === 'profiles') {
+        console.log('🏁 [PROFILES] Ending profiles loading UI...');
+        this.hideProfilesLoading();
+      } else {
+        console.log('❓ [PROFILES] Unknown loading end target:', data.target);
+      }
+    });
+
+    // Profile data response
+    this.eventBus.on(POPUP_EVENTS.DATA_PROFILE_RECEIVED, (data) => {
+      console.log('📥 [PROFILES] UIManager received DATA_PROFILE_RECEIVED event:', data);
+      if (this.pendingEditProfile && data.profileName === this.pendingEditProfile) {
+        console.log('✅ [PROFILES] Received data for pending edit profile');
+        this.openEditDialog(data.profileName, data.profileData);
+        this.pendingEditProfile = null; // Clear pending state
+      }
+    });
+  }
+
+  initializeStaticUI() {
+    console.log('🔧 [UI_MANAGER] initializeStaticUI called');
+    
+    // Get all DOM elements
+    console.log('🔍 [UI_MANAGER] Getting DOM elements...');
+    this.elements = {
+      enableToggle: document.getElementById("enableToggle"),
+      toggleStatus: document.getElementById("toggleStatus"),
+
+      versionNumber: document.getElementById("versionNumber"),
+      logo: document.querySelector(".logo"),
+      whitelistTab: document.getElementById("whitelistTab"),
+      blacklistTab: document.getElementById("blacklistTab"),
+      whitelistContent: document.getElementById("whitelistContent"),
+      blacklistContent: document.getElementById("blacklistContent"),
+      whitelistChips: document.getElementById("whitelistChips"),
+      blacklistChips: document.getElementById("blacklistChips"),
+      addItemInput: document.getElementById("addItemInput"),
+      clearButton: document.getElementById("clearButton"),
+      profilesGrid: document.querySelector(".profiles-grid"),
+      editProfilesButton: document.getElementById("editProfilesButton"),
+    };
+
+    console.log('📋 [UI_MANAGER] DOM elements collected:', {
+      enableToggle: !!this.elements.enableToggle,
+      toggleStatus: !!this.elements.toggleStatus,
+      profilesGrid: !!this.elements.profilesGrid,
+      // ... other key elements
+    });
+
+    // Set version number from manifest
+    if (this.elements.versionNumber) {
+      const manifest = chrome.runtime.getManifest();
+      this.elements.versionNumber.textContent = `v${manifest.version}`;
+      console.log('📝 [UI_MANAGER] Version number set');
+    }
+
+    // Set logo source
+    if (this.elements.logo) {
+      this.elements.logo.src = chrome.runtime.getURL("topaz.svg");
+      console.log('🖼️ [UI_MANAGER] Logo source set');
+    }
+
+    // Set up DOM event listeners
+    this.setupDOMEventListeners();
+
+    // Emit that static UI is initialized
+    console.log('📡 [UI_MANAGER] Emitting UI_STATIC_INITIALIZED event...');
+    this.eventBus.emit(POPUP_EVENTS.UI_STATIC_INITIALIZED);
+    console.log('✅ [UI_MANAGER] UI_STATIC_INITIALIZED event emitted');
+  }
+
+  setupDOMEventListeners() {
+    console.log('🔧 [UI_MANAGER] Setting up DOM event listeners...');
+    
+    // Toggle button
+    this.elements.enableToggle?.addEventListener("click", (e) => {
+      e.preventDefault();
+      const isCurrentlyEnabled = this.elements.enableToggle.classList.contains('enabled');
+      this.eventBus.emit(POPUP_EVENTS.USER_EXTENSION_TOGGLED, { 
+        enabled: !isCurrentlyEnabled 
+      });
+    });
+
+
+
+    // Tab buttons
+    this.elements.whitelistTab?.addEventListener("click", () => {
+      this.currentActiveTab = LIST_TYPES.WHITELIST;
+      this.eventBus.emit(POPUP_EVENTS.STATE_ACTIVE_TAB_CHANGED, { 
+        activeTab: LIST_TYPES.WHITELIST 
+      });
+    });
+    
+    this.elements.blacklistTab?.addEventListener("click", () => {
+      this.currentActiveTab = LIST_TYPES.BLACKLIST;
+      this.eventBus.emit(POPUP_EVENTS.STATE_ACTIVE_TAB_CHANGED, { 
+        activeTab: LIST_TYPES.BLACKLIST 
+      });
+    });
+
+    // Add item functionality
+    this.elements.addItemInput?.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        const value = e.target.value.trim();
+        if (value) {
+          this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
+            action: 'addItem',
+            item: value,
+            listType: this.currentActiveTab
+          });
+          e.target.value = '';
+        }
+      }
+    });
+
+    // Clear button
+    this.elements.clearButton?.addEventListener("click", () => {
+      this.eventBus.emit(POPUP_EVENTS.USER_ALL_ITEMS_RESTORED);
+    });
+
+    // Edit profiles button
+    this.elements.editProfilesButton?.addEventListener("click", () => {
+      this.startEditMode();
+    });
+
+    // Listen for messages from background script
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+      this.eventBus.emit(POPUP_EVENTS.BACKGROUND_MESSAGE_RECEIVED, {
+        message,
+        sender
+      });
+    });
+    
+    console.log('✅ [UI_MANAGER] DOM event listeners set up');
+  }
+
+  updateToggleUI(isEnabled = true) {
+    if (!this.elements.enableToggle || !this.elements.toggleStatus) return;
+
+    if (isEnabled) {
+      this.elements.enableToggle.className = "toggle-button enabled";
+      this.elements.toggleStatus.textContent = "enabled";
+    } else {
+      this.elements.enableToggle.className = "toggle-button disabled";
+      this.elements.toggleStatus.textContent = "disabled";
+    }
+  }
+
+  updateTabsUI(activeTab) {
+    if (activeTab === LIST_TYPES.WHITELIST) {
+      this.elements.whitelistTab?.classList.add("active");
+      this.elements.blacklistTab?.classList.remove("active");
+      this.elements.whitelistContent?.classList.add("active");
+      this.elements.blacklistContent?.classList.remove("active");
+    } else {
+      this.elements.blacklistTab?.classList.add("active");
+      this.elements.whitelistTab?.classList.remove("active");
+      this.elements.blacklistContent?.classList.add("active");
+      this.elements.whitelistContent?.classList.remove("active");
+    }
+  }
+  
+  updateProfilesUI(profileData) {
+    console.log('🎨 [PROFILES] UIManager.updateProfilesUI called with:', profileData);
+    console.log('📋 [PROFILES] Profile data structure:', {
+      hasProfileData: !!profileData,
+      hasProfiles: !!profileData?.profiles,
+      profilesType: typeof profileData?.profiles,
+      profilesIsObject: typeof profileData?.profiles === 'object',
+      profilesKeys: profileData?.profiles ? Object.keys(profileData.profiles) : 'none',
+      hasActiveProfiles: !!profileData?.activeProfiles,
+      activeProfilesArray: profileData?.activeProfiles
+    });
+    
+    if (!this.elements.profilesGrid) {
+      console.error('❌ [PROFILES] profilesGrid element not found!');
+      return;
+    }
+    
+    console.log('✅ [PROFILES] profilesGrid element found');
+    
+    // Clear existing profiles
+    console.log('🧹 [PROFILES] Clearing existing profiles...');
+    this.elements.profilesGrid.innerHTML = '';
+
+    // Convert profiles object to array if needed
+    let profilesArray = [];
+    if (profileData?.profiles) {
+      if (Array.isArray(profileData.profiles)) {
+        profilesArray = profileData.profiles;
+        console.log('📋 [PROFILES] Profiles is already an array:', profilesArray);
+      } else if (typeof profileData.profiles === 'object') {
+        profilesArray = Object.values(profileData.profiles);
+        console.log('📋 [PROFILES] Converted profiles object to array:', profilesArray);
+      }
+    }
+
+    // If no profile data, show empty state using template
+    if (!profileData || !profilesArray || profilesArray.length === 0) {
+      console.log('📭 [PROFILES] No profile data, showing empty state');
+      console.log('📋 [PROFILES] Profile data details:', {
+        hasProfileData: !!profileData,
+        hasProfiles: !!profileData?.profiles,
+        profilesArrayLength: profilesArray?.length,
+        profilesType: typeof profileData?.profiles
+      });
+      
+      const noProfilesTemplate = document.getElementById('noProfilesTemplate');
+      if (noProfilesTemplate) {
+        console.log('✅ [PROFILES] noProfilesTemplate found, cloning...');
+        const noProfilesElement = noProfilesTemplate.content.cloneNode(true);
+        this.elements.profilesGrid.appendChild(noProfilesElement);
+        console.log('📝 [PROFILES] Empty state template added to grid');
+      } else {
+        console.error('❌ [PROFILES] noProfilesTemplate not found in DOM!');
+      }
+      return;
+    }
+
+    console.log(`📋 [PROFILES] Processing ${profilesArray.length} profiles...`);
+    
+    // Get the profile chip template
+    const profileChipTemplate = document.getElementById('profileChipTemplate');
+    if (!profileChipTemplate) {
+      console.error('❌ [PROFILES] Profile chip template not found');
+      return;
+    }
+    
+    console.log('✅ [PROFILES] profileChipTemplate found');
+
+    // Create profile chips using template
+    profilesArray.forEach((profile, index) => {
+      console.log(`🔄 [PROFILES] Processing profile ${index + 1}/${profilesArray.length}: ${profile.profileName}`);
+      
+      const isActive = profileData.activeProfiles.includes(profile.profileName);
+      console.log(`  - [PROFILES] Profile active: ${isActive}`);
+      
+      // Clone the template
+      console.log('  - [PROFILES] Cloning template...');
+      const profileElement = profileChipTemplate.content.cloneNode(true);
+      
+      // Get elements from the cloned template
+      const profileChip = profileElement.querySelector('.profile-chip');
+      const profileName = profileElement.querySelector('.profile-name');
+      
+      console.log('  - [PROFILES] Template elements found:', {
+        hasProfileChip: !!profileChip,
+        hasProfileName: !!profileName
+      });
+      
+      // Set the data and attributes
+      profileChip.dataset.profileName = profile.profileName;
+      if (isActive) {
+        profileChip.classList.add('active');
+        console.log('  - [PROFILES] Added active class to profile chip');
+      }
+      
+      profileName.textContent = profile.profileName;
+      
+      console.log('  - [PROFILES] Profile chip configured');
+      // Add event listener to the profile chip button
+      profileChip.addEventListener('click', (e) => {
+        // Find the profile chip button (in case we clicked on a child element)
+        const chipButton = e.target.closest('.profile-chip');
+        if (!chipButton) {
+          console.error('❌ [PROFILES] Could not find profile chip button');
+          return;
+        }
+        
+        const profileName = chipButton.dataset.profileName;
+        
+        // Check if we're in edit mode
+        if (this.isEditMode) {
+          console.log(`✏️ [PROFILES] Profile chip clicked in edit mode: ${profileName}`);
+          this.editProfile(profileName);
+          return;
+        }
+        
+        // Normal toggle behavior when not in edit mode
+        const isCurrentlyActive = chipButton.classList.contains('active');
+        const enabled = !isCurrentlyActive; // Toggle the state
+        
+        console.log(`🔄 [PROFILES] Profile chip clicked: ${profileName} = ${enabled}`);
+        
+        // Update visual state immediately
+        if (enabled) {
+          chipButton.classList.add('active');
+        } else {
+          chipButton.classList.remove('active');
+        }
+        console.log(`  - [PROFILES] Updated visual state for ${profileName}`);
+        
+        // Emit user action event
+        console.log(`📡 [PROFILES] Emitting USER_PROFILE_TOGGLED event for ${profileName}`);
+        this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_TOGGLED, { 
+          profileName, 
+          enabled 
+        });
+      });
+      
+      // Append to the profiles grid
+      console.log('  - [PROFILES] Appending profile to grid...');
+      this.elements.profilesGrid.appendChild(profileElement);
+      console.log(`✅ [PROFILES] Profile ${profile.profileName} added to grid`);
+    });
+    
+    console.log('🎉 [PROFILES] All profiles processed and added to UI');
+  }
+
+  updateChips(chipsData) {
+    // Update whitelist chips
+    if (this.elements.whitelistChips && chipsData.whitelist) {
+      this.elements.whitelistChips.innerHTML = '';
+      chipsData.whitelist.forEach(item => {
+        const chipElement = this.createChipElement(item, LIST_TYPES.WHITELIST, chipsData.chipStates);
+        if (chipElement) {
+          this.elements.whitelistChips.appendChild(chipElement);
+        }
+      });
+      this.addChipEventListeners(this.elements.whitelistChips, LIST_TYPES.WHITELIST);
+    }
+
+    // Update blacklist chips
+    if (this.elements.blacklistChips && chipsData.blacklist) {
+      this.elements.blacklistChips.innerHTML = '';
+      chipsData.blacklist.forEach(item => {
+        const chipElement = this.createChipElement(item, LIST_TYPES.BLACKLIST, chipsData.chipStates);
+        if (chipElement) {
+          this.elements.blacklistChips.appendChild(chipElement);
+        }
+      });
+      this.addChipEventListeners(this.elements.blacklistChips, LIST_TYPES.BLACKLIST);
+    }
+  }
+
+  createChipElement(item, listType, chipStates = new Map()) {
+    const chipTemplate = document.getElementById('chipTemplate');
+    if (!chipTemplate) {
+      console.error('Chip template not found');
+      return null;
+    }
+
+    // Clone the template
+    const chipElement = chipTemplate.content.cloneNode(true);
+    
+    // Get elements from the cloned template
+    const chip = chipElement.querySelector('.chip');
+    const chipText = chipElement.querySelector('.chip-text');
+    const chipRemove = chipElement.querySelector('.chip-remove');
+    
+    // Set the chip state and class
+    const chipState = chipStates.get(item) || CHIP_STATES.DEFAULT;
+    if (chipState === CHIP_STATES.SELECTED) {
+      chip.classList.add('selected');
+    }
+    
+    // Set data attributes
+    chip.dataset.item = item;
+    chip.dataset.listType = listType;
+    
+    // Set text content
+    chipText.textContent = item;
+    
+    // Set remove button data attributes
+    chipRemove.dataset.item = item;
+    chipRemove.dataset.listType = listType;
+    
+    return chipElement;
+  }
+
+  addChipEventListeners(container, listType) {
+    const chips = container.querySelectorAll(".chip");
+    chips.forEach((chip) => {
+      chip.addEventListener("click", (e) => {
+        if (!e.target.classList.contains("chip-remove")) {
+          const item = chip.dataset.item;
+          if (this.chipClickHandler) {
+            this.chipClickHandler(item, listType);
+          }
+        }
+      });
+    });
+
+    const removeButtons = container.querySelectorAll(".chip-remove");
+    removeButtons.forEach((button) => {
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const item = button.dataset.item;
+        const listType = button.dataset.listType;
+        // Emit event for chip removal
+        this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, { 
+          action: 'removeChip',
+          item,
+          listType 
+        });
+      });
+    });
+  }
+
+  // Loading state methods
+
+  showProfilesLoading() {
+    console.log('🔄 [PROFILES] UIManager.showProfilesLoading called');
+    if (this.elements.profilesGrid) {
+      console.log('✅ [PROFILES] profilesGrid found, setting loading message');
+      this.elements.profilesGrid.innerHTML = '<div class="loading-message">Loading profiles...</div>';
+      console.log('📝 [PROFILES] Loading message set for profiles');
+    } else {
+      console.error('❌ [PROFILES] profilesGrid not found for loading display');
+    }
+  }
+
+  hideProfilesLoading() {
+    console.log('🏁 [PROFILES] UIManager.hideProfilesLoading called');
+    // This will be handled by updateProfilesUI when actual data arrives
+    console.log('📝 [PROFILES] Profile loading will be hidden by updateProfilesUI');
+  }
+
+  showClearConfirmation() {
+    if (!this.elements.clearButton) return;
+
+    // Create confirmation UI
+    const confirmationHTML = `
+      <div class="clear-confirmation">
+        <span>Clear all?</span>
+        <button class="confirm-clear-btn">Yes</button>
+        <button class="cancel-clear-btn">No</button>
+      </div>
+    `;
+
+    // Replace button with confirmation
+    const originalHTML = this.elements.clearButton.outerHTML;
+    this.elements.clearButton.outerHTML = confirmationHTML;
+
+    // Add event listeners
+    const confirmBtn = document.querySelector(".confirm-clear-btn");
+    const cancelBtn = document.querySelector(".cancel-clear-btn");
+
+    confirmBtn?.addEventListener("click", () => {
+      if (this.clearConfirmHandler) {
+        this.clearConfirmHandler();
+      }
+      this.hideClearConfirmation(originalHTML);
+      // Emit event for clearing all items
+      this.eventBus.emit(POPUP_EVENTS.USER_ALL_ITEMS_RESTORED);
+    });
+
+    cancelBtn?.addEventListener("click", () => {
+      this.hideClearConfirmation(originalHTML);
+    });
+
+    // Auto-cancel after 3 seconds
+    setTimeout(() => {
+      if (document.querySelector(".clear-confirmation")) {
+        this.hideClearConfirmation(originalHTML);
+      }
+    }, 3000);
+  }
+
+  hideClearConfirmation(originalHTML) {
+    const confirmation = document.querySelector(".clear-confirmation");
+    if (confirmation && originalHTML) {
+      confirmation.outerHTML = originalHTML;
+      // Re-get the element reference
+      this.elements.clearButton = document.getElementById("clearButton");
+    }
+  }
+
+  startEditMode() {
+    console.log('✏️ [PROFILES] Starting edit mode...');
+    
+    // Toggle edit mode state
+    this.isEditMode = !this.isEditMode;
+    
+    if (this.isEditMode) {
+      console.log('🔧 [PROFILES] Entering edit mode');
+      this.enterEditMode();
+    } else {
+      console.log('🏁 [PROFILES] Exiting edit mode');
+      this.exitEditMode();
+    }
+  }
+
+  enterEditMode() {
+    console.log('🔧 [PROFILES] Entering edit mode - adding indicators');
+    
+    // Add edit mode class to profiles grid for styling
+    if (this.elements.profilesGrid) {
+      this.elements.profilesGrid.classList.add('edit-mode');
+    }
+    
+    // Add edit indicators to all profile chips
+    const profileChips = this.elements.profilesGrid?.querySelectorAll('.profile-chip');
+    profileChips?.forEach(chip => {
+      chip.classList.add('edit-mode');
+      
+      // Add edit indicator if not already present
+      if (!chip.querySelector('.edit-indicator')) {
+        const editIndicator = document.createElement('span');
+        editIndicator.className = 'edit-indicator';
+        editIndicator.innerHTML = '✏️';
+        editIndicator.title = 'Click to edit';
+        chip.appendChild(editIndicator);
+      }
+    });
+    
+    // Update button text/icon to show exit edit mode
+    if (this.elements.editProfilesButton) {
+      this.elements.editProfilesButton.title = 'Exit edit mode';
+      this.elements.editProfilesButton.classList.add('edit-active');
+    }
+  }
+
+  exitEditMode() {
+    console.log('🏁 [PROFILES] Exiting edit mode - removing indicators');
+    
+    // Remove edit mode class from profiles grid
+    if (this.elements.profilesGrid) {
+      this.elements.profilesGrid.classList.remove('edit-mode');
+    }
+    
+    // Remove edit indicators from all profile chips
+    const profileChips = this.elements.profilesGrid?.querySelectorAll('.profile-chip');
+    profileChips?.forEach(chip => {
+      chip.classList.remove('edit-mode');
+      
+      // Remove edit indicator
+      const editIndicator = chip.querySelector('.edit-indicator');
+      if (editIndicator) {
+        editIndicator.remove();
+      }
+    });
+    
+    // Update button text/icon back to normal
+    if (this.elements.editProfilesButton) {
+      this.elements.editProfilesButton.title = 'Edit profiles';
+      this.elements.editProfilesButton.classList.remove('edit-active');
+    }
+  }
+
+  editProfile(profileName) {
+    console.log(`✏️ [PROFILES] Editing profile: ${profileName}`);
+    
+    // Request profile data from ProfileState
+    console.log(`📡 [PROFILES] Requesting profile data for: ${profileName}`);
+    this.eventBus.emit(POPUP_EVENTS.DATA_PROFILE_REQUESTED, { 
+      profileName,
+      requestId: `edit_${Date.now()}` // For tracking this specific request
+    });
+    
+    // Store the profile name for when we receive the data
+    this.pendingEditProfile = profileName;
+  }
+
+  openEditDialog(profileName, profileData) {
+    console.log(`🖼️ [PROFILES] Opening edit dialog for: ${profileName}`, profileData);
+    
+    // Get the dialog template
+    const dialogTemplate = document.getElementById('editProfileDialogTemplate');
+    if (!dialogTemplate) {
+      console.error('❌ [PROFILES] Edit profile dialog template not found');
+      return;
+    }
+    
+    // Clone the template
+    const dialogElement = dialogTemplate.content.cloneNode(true);
+    
+    // Get dialog elements
+    const overlay = dialogElement.querySelector('.dialog-overlay');
+    const closeButton = dialogElement.querySelector('.dialog-close');
+    const cancelButton = dialogElement.querySelector('.dialog-cancel');
+    const saveButton = dialogElement.querySelector('.dialog-save');
+    
+    // Get form elements
+    const profileNameInput = dialogElement.querySelector('#profileNameInput');
+    const profileEnabledInput = dialogElement.querySelector('#profileEnabledInput');
+    const whitelistInput = dialogElement.querySelector('#whitelistInput');
+    const blacklistInput = dialogElement.querySelector('#blacklistInput');
+    
+    // Populate form fields with profile data
+    if (profileData) {
+      console.log('📝 [PROFILES] Populating form with profile data:', profileData);
+      
+      // Set profile name
+      profileNameInput.value = profileData.profileName || profileName;
+      
+      // Set enabled state
+      profileEnabledInput.checked = profileData.isEnabled || false;
+      
+      // Set whitelist (convert array to newline-separated string)
+      const whitelistItems = profileData.whitelist || [];
+      whitelistInput.value = Array.isArray(whitelistItems) ? whitelistItems.join('\n') : '';
+      
+      // Set blacklist (convert array to newline-separated string)
+      const blacklistItems = profileData.blacklist || [];
+      blacklistInput.value = Array.isArray(blacklistItems) ? blacklistItems.join('\n') : '';
+      
+      console.log('✅ [PROFILES] Form populated with data');
+    } else {
+      console.warn('⚠️ [PROFILES] No profile data provided, using defaults');
+      profileNameInput.value = profileName;
+      profileEnabledInput.checked = false;
+      whitelistInput.value = '';
+      blacklistInput.value = '';
+    }
+    
+    // Add event listeners
+    const closeDialog = () => {
+      this.closeEditDialog();
+    };
+    
+    closeButton.addEventListener('click', closeDialog);
+    cancelButton.addEventListener('click', closeDialog);
+    
+    // Close on overlay click
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        closeDialog();
+      }
+    });
+    
+    // Save button - collect form data
+    saveButton.addEventListener('click', () => {
+      console.log(`💾 [PROFILES] Save clicked for profile: ${profileName}`);
+      
+      // Collect form data
+      const formData = {
+        originalProfileName: profileName,
+        profileName: profileNameInput.value.trim(),
+        isEnabled: profileEnabledInput.checked,
+        whitelist: whitelistInput.value.split('\n').map(item => item.trim()).filter(item => item.length > 0),
+        blacklist: blacklistInput.value.split('\n').map(item => item.trim()).filter(item => item.length > 0)
+      };
+      
+      console.log('📊 [PROFILES] Collected form data:', formData);
+      
+      // Validate form data
+      if (!formData.profileName) {
+        alert('Profile name is required');
+        profileNameInput.focus();
+        return;
+      }
+      
+      // TODO: Emit event to save profile data
+      console.log('📡 [PROFILES] Would emit profile save event with data:', formData);
+      // this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
+      //   action: 'saveProfile',
+      //   profileData: formData
+      // });
+      
+      closeDialog();
+    });
+    
+    // Add to DOM
+    document.body.appendChild(dialogElement);
+    
+    // Store reference for cleanup
+    this.currentDialog = overlay;
+    
+    // Focus on profile name input
+    setTimeout(() => {
+      profileNameInput.focus();
+      profileNameInput.select();
+    }, 100);
+    
+    console.log(`📝 [PROFILES] Edit dialog opened for profile: ${profileName}`);
+  }
+
+  closeEditDialog() {
+    console.log('🔒 [PROFILES] Closing edit dialog');
+    
+    if (this.currentDialog) {
+      this.currentDialog.remove();
+      this.currentDialog = null;
+      console.log('✅ [PROFILES] Edit dialog closed and cleaned up');
+    }
+  }
+
+  // Handler setters for backward compatibility
+  setChipClickHandler(handler) {
+    this.chipClickHandler = handler;
+  }
+
+  setClearConfirmHandler(handler) {
+    this.clearConfirmHandler = handler;
+  }
+} 

@@ -1,7 +1,6 @@
 import EventBus from './EventBus.js';
 import StateManager from '../managers/StateManager.js';
 import TabManager from '../managers/TabManager.js';
-import StatsManager from '../managers/StatsManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import HeartbeatManager from '../managers/HeartbeatManager.js';
 import { EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS } from '../utils/constants.js';
@@ -14,7 +13,6 @@ class BackgroundController {
     this.eventBus = new EventBus();
     this.api = new API();
     this.stateManager = new StateManager(this.eventBus);
-    this.statsManager = new StatsManager(this.eventBus);
     this.tabManager = new TabManager(
       this.eventBus,
       this.stateManager
@@ -26,20 +24,24 @@ class BackgroundController {
     this.setupEventListeners();
     this.registerMessageHandlers();
   }
+
+  /**
+   * Initialize the background script
+   */
   async initialize() {
     try {
-      this.logger.info('Initializing BackgroundController');
+      this.logger.info('Initializing background script...');
       
+      // Initialize state manager
       await this.stateManager.initialize();
       
-      // COMMENTED OUT: Auth functionality disabled
-      // await this.api.init();
+      // Initialize tab manager
+      await this.tabManager.initialize();
       
-      await this.debugStorageState();
-      
-      this.logger.info('BackgroundController initialized successfully');
+      this.logger.info('Background script initialized successfully');
     } catch (error) {
-      this.logger.error('Failed to initialize BackgroundController', error);
+      this.logger.error('Failed to initialize background script', error);
+      throw error;
     }
   }
 
@@ -64,10 +66,6 @@ class BackgroundController {
     // this.eventBus.on(EVENTS.AUTH_STATE_CHANGED, (data) => {
     //   this.logger.info('Auth state changed', data);
     // });
-
-    this.eventBus.on(EVENTS.STATS_UPDATED, (data) => {
-      this.logger.debug('Stats updated', data);
-    });
 
     this.eventBus.on(EVENTS.TAB_READY, (data) => {
       this.logger.debug('Tab ready', data);
@@ -97,9 +95,9 @@ class BackgroundController {
    */
   registerMessageHandlers() {
     const handlers = {
-      // Content handlers
-      [MESSAGE_TYPES.CONTENT_BLOCKED]: this.handleContentBlocked.bind(this),
+      // Extension handlers
       [MESSAGE_TYPES.EXTENSION_TOGGLED]: this.handleExtensionToggled.bind(this),
+      [MESSAGE_TYPES.GET_EXTENSION_STATE]: this.handleGetExtensionState.bind(this),
       // Analysis handlers
       [MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE]: this.handleAnalyzeGridStructure.bind(this),
       // Profile handlers
@@ -153,6 +151,56 @@ class BackgroundController {
     }
   }
 
+  /**
+   * Validate profile data structure
+   */
+  validateProfile(profile) {
+    const errors = [];
+
+    if (!profile.profileName || typeof profile.profileName !== 'string') {
+      errors.push(`Invalid profile name: ${profile.profileName}`);
+    }
+
+    if (!Array.isArray(profile.whitelistTags)) {
+      errors.push(`Invalid whitelistTags for profile: ${profile.profileName}`);
+    } else {
+      // Validate each tag is a string
+      profile.whitelistTags.forEach((tag, index) => {
+        if (typeof tag !== 'string') {
+          errors.push(`Invalid whitelist tag at index ${index} for profile: ${profile.profileName}`);
+        }
+      });
+    }
+
+    if (!Array.isArray(profile.blacklistTags)) {
+      errors.push(`Invalid blacklistTags for profile: ${profile.profileName}`);
+    } else {
+      // Validate each tag is a string
+      profile.blacklistTags.forEach((tag, index) => {
+        if (typeof tag !== 'string') {
+          errors.push(`Invalid blacklist tag at index ${index} for profile: ${profile.profileName}`);
+        }
+      });
+    }
+
+    if (!Array.isArray(profile.allowedWebsites)) {
+      errors.push(`Invalid allowedWebsites for profile: ${profile.profileName}`);
+    } else {
+      // Validate each website is a string
+      profile.allowedWebsites.forEach((website, index) => {
+        if (typeof website !== 'string') {
+          errors.push(`Invalid allowed website at index ${index} for profile: ${profile.profileName}`);
+        }
+      });
+    }
+
+    if (typeof profile.isEnabled !== 'boolean') {
+      errors.push(`Invalid isEnabled for profile: ${profile.profileName}`);
+    }
+
+    return errors;
+  }
+
   async handleAccumulateProfileData(message, sender) {
     this.logger.debug('Accumulate profile data requested', {
       profileCount: message.profiles?.length || 0
@@ -166,22 +214,16 @@ class BackgroundController {
       const { profiles } = message;
 
       // Validate each profile in the array
+      const allErrors = [];
       for (const profile of profiles) {
-        if (!profile.profileName || typeof profile.profileName !== 'string') {
-          throw new Error(`Invalid profile name: ${profile.profileName}`);
+        const errors = this.validateProfile(profile);
+        if (errors.length > 0) {
+          allErrors.push(...errors);
         }
-        if (!Array.isArray(profile.whitelistTags)) {
-          throw new Error(`Invalid whitelistTags for profile: ${profile.profileName}`);
-        }
-        if (!Array.isArray(profile.blacklistTags)) {
-          throw new Error(`Invalid blacklistTags for profile: ${profile.profileName}`);
-        }
-        if (!Array.isArray(profile.allowedWebsites)) {
-          throw new Error(`Invalid allowedWebsites for profile: ${profile.profileName}`);
-        }
-        if (typeof profile.isEnabled !== 'boolean') {
-          throw new Error(`Invalid isEnabled for profile: ${profile.profileName}`);
-        }
+      }
+
+      if (allErrors.length > 0) {
+        throw new Error(`Profile validation failed: ${allErrors.join(', ')}`);
       }
 
       // Replace all profiles with the new data
@@ -371,27 +413,6 @@ class BackgroundController {
     }
   }
 
-  
-  // Content Handler Methods
-  async handleContentBlocked(message, sender) {
-    this.logger.debug('Content blocked', {
-      count: message.blockedCount,
-      url: message.currentUrl
-    });
-
-    if (!message.blockedCount || !message.currentUrl) {
-      throw new Error('Missing required data for stats update');
-    }
-
-    // Update statistics
-    await this.statsManager.updateStats(message.blockedCount, message.currentUrl);
-
-    return {
-      message: 'Stats updated successfully'
-    };
-  }
-
-
   /**
    * Handle extension toggled message
    */
@@ -414,9 +435,37 @@ class BackgroundController {
     this.logger.info(`Extension ${message.enabled ? 'enabled' : 'disabled'} across all tabs`);
 
     return {
+      success: true,
       message: `Extension ${message.enabled ? 'enabled' : 'disabled'}`,
       enabled: message.enabled
     };
+  }
+
+  /**
+   * Handle get extension state message
+   */
+  async handleGetExtensionState(message, sender) {
+    this.logger.debug('Get extension state requested');
+
+    try {
+      const extensionEnabled = this.stateManager.isExtensionEnabled();
+      
+      this.logger.info('Extension state retrieved', {
+        enabled: extensionEnabled
+      });
+
+      return {
+        success: true,
+        enabled: extensionEnabled
+      };
+    } catch (error) {
+      this.logger.error('Failed to get extension state', error);
+      return {
+        success: false,
+        enabled: true, // Default to enabled
+        error: error.message
+      };
+    }
   }
 
   // Analysis Handler Methods
