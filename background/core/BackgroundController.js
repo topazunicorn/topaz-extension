@@ -21,16 +21,11 @@ class BackgroundController {
     );
     this.messageRouter = new MessageRouter(this.eventBus);
     this.heartbeatManager = new HeartbeatManager(
-      this.eventBus,
-      this.stateManager,
-      this.tabManager
+      this.eventBus
     );
-    
     this.setupEventListeners();
     this.registerMessageHandlers();
   }
-
-
   async initialize() {
     try {
       this.logger.info('Initializing BackgroundController');
@@ -91,6 +86,10 @@ class BackgroundController {
         });
       }
     });
+
+    this.eventBus.on(EVENTS.HEARTBEAT_MONITORING_STOPPED, (data) => {
+      this.handleHeartbeatMonitoringStopped(data);
+    });
   }
 
   /**
@@ -103,19 +102,17 @@ class BackgroundController {
       [MESSAGE_TYPES.EXTENSION_TOGGLED]: this.handleExtensionToggled.bind(this),
       // Analysis handlers
       [MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE]: this.handleAnalyzeGridStructure.bind(this),
-      [MESSAGE_TYPES.GET_TAGS_FOR_WEBSITE]: this.handleGetTagsForWebsite.bind(this),
-      [MESSAGE_TYPES.SAVE_WEBSITE_TAGS]: this.handleSaveWebsiteTags.bind(this),
-      [MESSAGE_TYPES.ACCUMULATE_WEBSITE_TAGS]: this.handleAccumulateWebsiteTags.bind(this),
+      // Profile handlers
+      [MESSAGE_TYPES.GET_PROFILE_DATA]: this.handleGetProfileData.bind(this),
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
-
-      
+      [MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA]: this.handleAccumulateProfileData.bind(this),
       // COMMENTED OUT: Auth functionality disabled
       // [MESSAGE_TYPES.GET_AUTH_STATE]: this.handleGetAuthState.bind(this),
       // [MESSAGE_TYPES.LOGIN]: this.handleLogin.bind(this),
       // [MESSAGE_TYPES.LOGOUT]: this.handleLogout.bind(this),
       // [MESSAGE_TYPES.AUTH_STATE_CHANGE]: this.handleAuthStateChange.bind(this),
-      // [MESSAGE_TYPES.MAKE_AUTHENTICATED_REQUEST]: this.handleMakeAuthenticatedRequest.bind(this)
+      // [MESSAGE_TYPES.MAKE_AUTHENTICATED_REQUEST]: this.handleMakeAuthenticatedRequest.bind(this)#
     };
     this.messageRouter.registerDefaultHandlers(handlers);
     this.logger.info('Message handlers registered', {
@@ -124,100 +121,91 @@ class BackgroundController {
     });
   }
 
-  async handleSaveWebsiteTags(message, sender) {
-    this.logger.debug('Save website tags requested (deprecated - use ACCUMULATE_WEBSITE_TAGS)', {
-      whitelist: message.whitelist,
-      blacklist: message.blacklist
-    });
-
-    // For backwards compatibility, fall back to direct save
-    try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      
-      if (!tab || !tab.url) {
-        throw new Error('No active tab found');
-      }
-
-      const hostname = new URL(tab.url).hostname.toLowerCase();
-      const cleanHostname = hostname.replace(/^www\./, '');
-      
-      const currentTags = this.stateManager.getWebsiteTags(cleanHostname);
-      
-      const updatedTags = {
-        whitelist: message.whitelist !== undefined ? message.whitelist : currentTags.whitelist,
-        blacklist: message.blacklist !== undefined ? message.blacklist : currentTags.blacklist
-      };
-      
-      await this.stateManager.setWebsiteTags(cleanHostname, updatedTags);
-      
-      this.logger.info('Website tags saved directly (deprecated path)', {
-        website: cleanHostname,
-        whitelist: updatedTags.whitelist.length,
-        blacklist: updatedTags.blacklist.length
-      });
-
-      if (this.stateManager.isExtensionEnabled()) {
-        await this.refreshTabsForHostname(cleanHostname);
-      }
-
-      return {
-        type: 'SAVE_WEBSITE_TAGS_RESPONSE',
-        success: true,
-        message: 'Website tags saved successfully',
-        website: cleanHostname
-      };
-
-      } catch (error) {
-        this.logger.error('Failed to save website tags', error);
-        return {
-          type: 'SAVE_WEBSITE_TAGS_RESPONSE',
-          success: false,
-          error: error.message
-        };
-      }
-  }
-
-  async handleAccumulateWebsiteTags(message, sender) {
-    this.logger.debug('Accumulate website tags requested', {
-      whitelist: message.whitelist,
-      blacklist: message.blacklist
+  async handleGetProfileData(message, sender) {
+    this.logger.debug('Get profile data requested', {
+      requestType: message.requestType || 'all'
     });
 
     try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      
-      if (!tab || !tab.url) {
-        throw new Error('No active tab found');
-      }
+      // Get all profiles from state manager
+      const profiles = this.stateManager.getProfiles();
 
-      const hostname = new URL(tab.url).hostname.toLowerCase();
-      const cleanHostname = hostname.replace(/^www\./, '');
-      
-      const updatedTags = {
-        whitelist: Array.isArray(message.whitelist) ? message.whitelist : [],
-        blacklist: Array.isArray(message.blacklist) ? message.blacklist : []
-      };
-      
-      // Accumulate changes instead of applying immediately
-      this.heartbeatManager.accumulateWebsiteTagChanges(cleanHostname, updatedTags);
-      
-      this.logger.info('Website tags accumulated for later application', {
-        website: cleanHostname,
-        whitelist: updatedTags.whitelist.length,
-        blacklist: updatedTags.blacklist.length
+      this.logger.info('Profile data retrieved', {
+        profileCount: profiles.length,
+        enabledProfiles: profiles.filter(p => p.isEnabled).map(p => p.profileName)
       });
 
       return {
-        type: 'ACCUMULATE_WEBSITE_TAGS_RESPONSE',
+        type: 'GET_PROFILE_DATA_RESPONSE',
         success: true,
-        message: 'Website tags accumulated successfully',
-        website: cleanHostname
+        data: {
+          profiles: profiles
+        }
       };
 
     } catch (error) {
-      this.logger.error('Failed to accumulate website tags', error);
+      this.logger.error('Failed to get profile data', error);
       return {
-        type: 'ACCUMULATE_WEBSITE_TAGS_RESPONSE',
+        type: 'GET_PROFILE_DATA_RESPONSE',
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  async handleAccumulateProfileData(message, sender) {
+    this.logger.debug('Accumulate profile data requested', {
+      profileCount: message.profiles?.length || 0
+    });
+
+    try {
+      if (!message.profiles || !Array.isArray(message.profiles)) {
+        throw new Error('Profiles array is required');
+      }
+
+      const { profiles } = message;
+
+      // Validate each profile in the array
+      for (const profile of profiles) {
+        if (!profile.profileName || typeof profile.profileName !== 'string') {
+          throw new Error(`Invalid profile name: ${profile.profileName}`);
+        }
+        if (!Array.isArray(profile.whitelistTags)) {
+          throw new Error(`Invalid whitelistTags for profile: ${profile.profileName}`);
+        }
+        if (!Array.isArray(profile.blacklistTags)) {
+          throw new Error(`Invalid blacklistTags for profile: ${profile.profileName}`);
+        }
+        if (!Array.isArray(profile.allowedWebsites)) {
+          throw new Error(`Invalid allowedWebsites for profile: ${profile.profileName}`);
+        }
+        if (typeof profile.isEnabled !== 'boolean') {
+          throw new Error(`Invalid isEnabled for profile: ${profile.profileName}`);
+        }
+      }
+
+      // Replace all profiles with the new data
+      this.stateManager.state.profiles = profiles;
+      await this.stateManager.saveExtensionState();
+
+      this.logger.info('All profile data replaced successfully', {
+        profileCount: profiles.length,
+        enabledProfiles: profiles.filter(p => p.isEnabled).map(p => p.profileName),
+        totalWhitelistTags: profiles.reduce((sum, p) => sum + p.whitelistTags.length, 0),
+        totalBlacklistTags: profiles.reduce((sum, p) => sum + p.blacklistTags.length, 0)
+      });
+
+      return {
+        type: 'ACCUMULATE_PROFILE_DATA_RESPONSE',
+        success: true,
+        message: 'All profile data updated successfully',
+        profileCount: profiles.length
+      };
+
+    } catch (error) {
+      this.logger.error('Failed to accumulate profile data', error);
+      return {
+        type: 'ACCUMULATE_PROFILE_DATA_RESPONSE',
         success: false,
         error: error.message
       };
@@ -225,7 +213,6 @@ class BackgroundController {
   }
 
   async handleHeartbeatPing(message, sender) {
-    // Simple heartbeat response - popup is alive
     return {
       type: MESSAGE_TYPES.HEARTBEAT_PONG,
       timestamp: Date.now()
@@ -248,78 +235,45 @@ class BackgroundController {
     };
   }
 
-  async handleGetTagsForWebsite(message, sender) {
-    console.log('🔍 [BACKGROUND] handleGetTagsForWebsite called');
-    console.log('🔍 [BACKGROUND] Message received:', JSON.stringify(message, null, 2));
-    console.log('🔍 [BACKGROUND] Sender info:', {
-      tab: sender.tab ? {
-        id: sender.tab.id,
-        url: sender.tab.url,
-        title: sender.tab.title
-      } : 'No tab info',
-      frameId: sender.frameId,
-      origin: sender.origin
+  /**
+   * Handle heartbeat monitoring stopped event
+   */
+  async handleHeartbeatMonitoringStopped(data) {
+    this.logger.info('Heartbeat monitoring stopped', {
+      tabId: data.tabId,
+      reason: 'Popup closed or became unresponsive'
     });
-
-    this.logger.debug('Get tags for website requested', {
-      url: message.url
-    });
-
-    if (!message.url) {
-      console.error('❌ [BACKGROUND] URL is required but not provided');
-      throw new Error('URL is required');
-    }
 
     try {
-      console.log('🔍 [BACKGROUND] Processing URL:', message.url);
+      // Get the current active tab to determine which hostname to refresh
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       
-      // Extract hostname from URL
-      const hostname = new URL(message.url).hostname.toLowerCase();
+      if (!tab || !tab.url) {
+        this.logger.warn('No active tab found or tab has no URL');
+        return;
+      }
+
+      // Extract hostname from the active tab's URL
+      const hostname = new URL(tab.url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
       
-      console.log('🔍 [BACKGROUND] Extracted hostname:', hostname);
-      console.log('🔍 [BACKGROUND] Clean hostname:', cleanHostname);
-      
-      // Get tags for this website
-      console.log('🔍 [BACKGROUND] Calling stateManager.getWebsiteTags for:', cleanHostname);
-      const websiteTags = this.stateManager.getWebsiteTags(cleanHostname);
-      
-      console.log('🔍 [BACKGROUND] Raw websiteTags from stateManager:', JSON.stringify(websiteTags, null, 2));
-      
-      this.logger.info('Website tags retrieved', {
-        website: cleanHostname,
-        whitelist: websiteTags.whitelist.length,
-        blacklist: websiteTags.blacklist.length
+      this.logger.info('Refreshing tabs for hostname after popup closed', {
+        hostname: cleanHostname,
+        tabId: tab.id,
+        url: tab.url
       });
 
-      const response = {
-        type: 'GET_TAGS_FOR_WEBSITE',
-        whitelist: websiteTags.whitelist,
-        blacklist: websiteTags.blacklist,
-      };
-
-      console.log('✅ [BACKGROUND] Returning response:', JSON.stringify(response, null, 2));
+      // Refresh tabs for this hostname
+      await this.refreshTabsForHostname(cleanHostname);
       
-      // Return data that will be sent back to popup.js in the specified format
-      return response;
     } catch (error) {
-      console.error('❌ [BACKGROUND] Error in handleGetTagsForWebsite:', error);
-      console.error('❌ [BACKGROUND] Error stack:', error.stack);
-      
-      this.logger.error('Failed to get tags for website', error);
-      
-      const errorResponse = {
-        type: 'GET_TAGS_FOR_WEBSITE',
-        error: error.message,
-        whitelist: [],
-        blacklist: []
-      };
+      this.logger.error('Failed to refresh tabs after heartbeat monitoring stopped', error);
+    }
+    
+    this.logger.debug('Popup session ended, performing cleanup if needed');
+  }
 
-      console.log('❌ [BACKGROUND] Returning error response:', JSON.stringify(errorResponse, null, 2));
-      
-      return errorResponse;
-    }
-    }
+
 
   /**
    * Refresh all tabs with the specified hostname by disabling and re-enabling them
@@ -528,18 +482,43 @@ class BackgroundController {
       //   return;
       // }
 
-      // Get website tags for this URL
+      // Get tags from enabled profiles that are allowed on the current site
+      const allProfiles = this.stateManager.getProfiles();
+      const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+      
+      // Extract hostname from URL
       const hostname = new URL(url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
-      const websiteTags = this.stateManager.getWebsiteTags(cleanHostname);
-
-      // Use the website tags as-is
-      const whitelistToSend = websiteTags.whitelist;
-      const blacklistToSend = websiteTags.blacklist;
+      
+      // Filter enabled profiles by those that are allowed on the current site
+      const applicableProfiles = enabledProfiles.filter(profile => {
+        return profile.allowedWebsites.some(allowedSite => {
+          return cleanHostname === allowedSite || 
+                 cleanHostname.endsWith('.' + allowedSite);
+        });
+      });
+      
+      // Combine tags from all applicable profiles
+      const allWhitelistTags = [];
+      const allBlacklistTags = [];
+      
+      applicableProfiles.forEach(profile => {
+        allWhitelistTags.push(...profile.whitelistTags);
+        allBlacklistTags.push(...profile.blacklistTags);
+      });
+      
+      // Remove duplicates
+      const whitelistToSend = [...new Set(allWhitelistTags)];
+      const blacklistToSend = [...new Set(allBlacklistTags)];
 
       this.logger.info('Sending tags to API', {
         tabId,
         hostname: cleanHostname,
+        totalProfileCount: allProfiles.length,
+        enabledProfileCount: enabledProfiles.length,
+        enabledProfileNames: enabledProfiles.map(p => p.profileName),
+        applicableProfileCount: applicableProfiles.length,
+        applicableProfileNames: applicableProfiles.map(p => p.profileName),
         whitelistCount: whitelistToSend.length,
         blacklistCount: blacklistToSend.length
       });
