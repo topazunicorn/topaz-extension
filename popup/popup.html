@@ -67,15 +67,7 @@
                         </button>
                     </div>
                     
-                    <div class="new-profile-container" id="newProfileContainer" style="display: none;">
-                        <button id="newProfileButton" class="new-profile-button">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="12" y1="5" x2="12" y2="19"></line>
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                            </svg>
-                            Make New Profile
-                        </button>
-                    </div>
+
                     
                     <div class="profiles-grid">
                         <!-- Profile chips will be populated dynamically from background data -->
@@ -103,74 +95,7 @@
                 </div>
             </template>
 
-            <!-- Template for edit profile dialog -->
-            <template id="editProfileDialogTemplate">
-                <div class="dialog-overlay">
-                    <div class="edit-profile-dialog">
-                        <div class="dialog-header">
-                            <h3>Edit Profile</h3>
-                            <button class="dialog-close" title="Close">×</button>
-                        </div>
-                        <div class="dialog-content">
-                            <div class="form-group">
-                                <label for="profileNameInput">Profile Name:</label>
-                                <input type="text" id="profileNameInput" class="form-input" placeholder="Enter profile name">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="profileColorInput">Profile Color:</label>
-                                <input type="color" id="profileColorInput" class="form-input" value="#ff9823">
-                            </div>
-                            
-                            <div class="form-group">
-                                <label for="allowedWebsitesInput">Allowed Websites (one per line):</label>
-                                <textarea id="allowedWebsitesInput" class="form-textarea" placeholder="Enter allowed websites, one per line" rows="3"></textarea>
-                            </div>
-                            
-                            <div class="form-group">
-                                <label>Content Tags:</label>
-                                <div class="dialog-chip-system">
-                                    <div class="tab-buttons">
-                                        <button id="dialogWhitelistTab" class="tab-button active" type="button">Whitelist</button>
-                                        <button id="dialogBlacklistTab" class="tab-button" type="button">Blacklist</button>
-                                    </div>
-                                    
-                                    <div class="tab-content">
-                                        <div id="dialogWhitelistContent" class="tab-panel active">
-                                            <div class="chips-container" id="dialogWhitelistChips">
-                                                <!-- Whitelist chips will be populated here -->
-                                            </div>
-                                        </div>
-                                        
-                                        <div id="dialogBlacklistContent" class="tab-panel">
-                                            <div class="chips-container" id="dialogBlacklistChips">
-                                                <!-- Blacklist chips will be populated here -->
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="add-item-container">
-                                        <input type="text" id="dialogAddItemInput" class="add-item-input" placeholder="Add new item...">
-                                        <button id="dialogClearButton" class="clear-button" type="button" title="Clear current list">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <polyline points="3,6 5,6 21,6"></polyline>
-                                                <path d="M19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"></path>
-                                                <line x1="10" y1="11" x2="10" y2="17"></line>
-                                                <line x1="14" y1="11" x2="14" y2="17"></line>
-                                            </svg>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="dialog-footer">
-                            <button class="dialog-cancel">Cancel</button>
-                            <button class="dialog-delete" id="dialogDeleteButton" title="Delete Profile">Delete</button>
-                            <button class="dialog-save">Save</button>
-                        </div>
-                    </div>
-                </div>
-            </template>
+
 
             <!-- Stats section -->
             <div class="stats-section">
@@ -250,70 +175,74 @@
 
         <!-- Profile Edit Page -->
         <div class="edit-page hidden" id="editPage">
-            <!-- Profile Selection Step -->
-            <div class="edit-step" id="profileSelectionStep">
-                <div class="edit-header">
-                    <button id="backToMainButton" class="back-button" title="Back">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="15 18 9 12 15 6"></polyline>
-                        </svg>
-                    </button>
-                    <h3>Select Profile to Edit</h3>
-                    <div class="header-spacer"></div>
-                </div>
-                
-                <div class="edit-profiles-grid">
-                    <!-- Profile chips will be populated dynamically from background data -->
-                </div>
+            <div class="edit-header">
+                <button id="editBackButton" class="back-button" title="Back">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+                <h3 id="editPageTitle">Edit Profile</h3>
+                <button id="editSaveButton" class="save-button" title="Save">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </button>
             </div>
-
-            <!-- Profile Configuration Step -->
-            <div class="edit-step hidden" id="profileConfigStep">
-                <div class="edit-header">
-                    <button id="backToSelectionButton" class="back-button" title="Back">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="15 18 9 12 15 6"></polyline>
-                        </svg>
-                    </button>
-                    <h3 id="currentProfileTitle">Edit Profile</h3>
-                    <button id="saveProfileButton" class="save-button" title="Save">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                    </button>
+            
+            <div class="edit-form-container">
+                <div class="form-group">
+                    <label for="editProfileNameInput">Profile Name:</label>
+                    <input type="text" id="editProfileNameInput" class="form-input" placeholder="Enter profile name">
                 </div>
                 
-                <div class="profile-config-container">
-                    <div class="tab-buttons">
-                        <button id="editWhitelistTab" class="tab-button active">Whitelist</button>
-                        <button id="editBlacklistTab" class="tab-button">Blacklist</button>
-                    </div>
-                    
-                    <div class="tab-content">
-                        <div id="editWhitelistContent" class="tab-panel active">
-                            <div class="chips-container" id="editWhitelistChips">
-                                <!-- Whitelist chips will be populated here -->
+                <div class="form-group">
+                    <label for="editProfileColorInput">Profile Color:</label>
+                    <input type="color" id="editProfileColorInput" class="form-input" value="#ff9823">
+                </div>
+                
+                <div class="form-group">
+                    <label for="editAllowedWebsitesInput">Allowed Websites (one per line):</label>
+                    <textarea id="editAllowedWebsitesInput" class="form-textarea" placeholder="Enter allowed websites, one per line" rows="3"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Content Tags:</label>
+                    <div class="edit-chip-system">
+                        <div class="tab-buttons">
+                            <button id="editWhitelistTab" class="tab-button active" type="button">Whitelist</button>
+                            <button id="editBlacklistTab" class="tab-button" type="button">Blacklist</button>
+                        </div>
+                        
+                        <div class="tab-content">
+                            <div id="editWhitelistContent" class="tab-panel active">
+                                <div class="chips-container" id="editWhitelistChips">
+                                    <!-- Whitelist chips will be populated here -->
+                                </div>
+                            </div>
+                            
+                            <div id="editBlacklistContent" class="tab-panel">
+                                <div class="chips-container" id="editBlacklistChips">
+                                    <!-- Blacklist chips will be populated here -->
+                                </div>
                             </div>
                         </div>
                         
-                        <div id="editBlacklistContent" class="tab-panel">
-                            <div class="chips-container" id="editBlacklistChips">
-                                <!-- Blacklist chips will be populated here -->
-                            </div>
+                        <div class="add-item-container">
+                            <input type="text" id="editAddItemInput" class="add-item-input" placeholder="Add new item...">
+                            <button id="editClearButton" class="clear-button" type="button" title="Clear current list">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="3,6 5,6 21,6"></polyline>
+                                    <path d="M19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"></path>
+                                    <line x1="10" y1="11" x2="10" y2="17"></line>
+                                    <line x1="14" y1="11" x2="14" y2="17"></line>
+                                </svg>
+                            </button>
                         </div>
                     </div>
-                    
-                    <div class="add-item-container">
-                        <input type="text" id="editAddItemInput" class="add-item-input" placeholder="Add new item...">
-                        <button id="editClearButton" class="clear-button" title="Clear current list">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="3,6 5,6 21,6"></polyline>
-                                <path d="M19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"></path>
-                                <line x1="10" y1="11" x2="10" y2="17"></line>
-                                <line x1="14" y1="11" x2="14" y2="17"></line>
-                            </svg>
-                        </button>
-                    </div>
+                </div>
+                
+                <div class="edit-actions">
+                    <button id="editDeleteButton" class="delete-button" title="Delete Profile">Delete Profile</button>
                 </div>
             </div>
         </div>
