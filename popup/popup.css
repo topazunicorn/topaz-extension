@@ -802,6 +802,54 @@ body {
     transform: scale(0.95);
 }
 
+/* Website Pills */
+.website-pills-container {
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    margin-top: 6px;
+}
+
+.website-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    text-transform: lowercase;
+    letter-spacing: 0.3px;
+    outline: none;
+    flex: 1;
+    min-width: 0;
+}
+
+.website-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+.website-pill:active {
+    transform: translateY(0);
+}
+
+/* Website Pills - Default Orange Theme */
+.website-pill {
+    background: rgba(255, 152, 35, 0.15);
+    color: #ff9823;
+    border-color: rgba(255, 152, 35, 0.3);
+}
+
+.website-pill.active {
+    background: #ff9823;
+    color: #1a1a1a;
+    border-color: #ff9823;
+}
+
 
 
 .edit-step {
@@ -840,8 +888,8 @@ body {
 }
 
 .edit-title-input {
-    background: transparent;
-    border: none;
+    background: #333;
+    border: 1px solid #555;
     color: var(--edit-title-color, white);
     font-size: 14px;
     font-weight: 600;
@@ -853,12 +901,6 @@ body {
     border-radius: 4px;
     transition: all 0.2s ease;
     font-family: inherit;
-}
-
-.edit-title-pencil {
-    color: #666;
-    transition: opacity 0.2s ease;
-    flex-shrink: 0;
 }
 
 .edit-color-picker {
