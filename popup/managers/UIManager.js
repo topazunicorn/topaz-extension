@@ -431,7 +431,6 @@ export class UIManager {
     // Get elements from the cloned template
     const chip = chipElement.querySelector('.chip');
     const chipText = chipElement.querySelector('.chip-text');
-    const chipRemove = chipElement.querySelector('.chip-remove');
     
     // Set the chip state and class
     const chipState = chipStates.get(item) || CHIP_STATES.DEFAULT;
@@ -443,12 +442,9 @@ export class UIManager {
     chip.dataset.item = item;
     chip.dataset.listType = listType;
     
-    // Set text content
+    // Set text content and tooltip
     chipText.textContent = item;
-    
-    // Set remove button data attributes
-    chipRemove.dataset.item = item;
-    chipRemove.dataset.listType = listType;
+    chip.title = item; // Show full text in tooltip
     
     return chipElement;
   }
@@ -457,22 +453,8 @@ export class UIManager {
     const chips = container.querySelectorAll(".chip");
     chips.forEach((chip) => {
       chip.addEventListener("click", (e) => {
-        if (!e.target.classList.contains("chip-remove")) {
-          const item = chip.dataset.item;
-          if (this.chipClickHandler) {
-            this.chipClickHandler(item, listType);
-          }
-        }
-      });
-    });
-
-    const removeButtons = container.querySelectorAll(".chip-remove");
-    removeButtons.forEach((button) => {
-      button.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const item = button.dataset.item;
-        const listType = button.dataset.listType;
-        // Emit event for chip removal
+        const item = chip.dataset.item;
+        // Emit event for chip removal (entire chip is now clickable for deletion)
         this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, { 
           action: 'removeChip',
           item,
@@ -700,6 +682,8 @@ export class UIManager {
       activeTab: 'whitelist',
       whitelistItems: [],
       blacklistItems: [],
+      originalWhitelistItems: [],
+      originalBlacklistItems: [],
       currentEnabledState: false
     };
     
@@ -708,10 +692,14 @@ export class UIManager {
       this.currentEditData.currentEnabledState = profileData.isEnabled || false;
       this.currentEditData.whitelistItems = [...(profileData.whitelistTags || profileData.whitelist || [])];
       this.currentEditData.blacklistItems = [...(profileData.blacklistTags || profileData.blacklist || [])];
+      this.currentEditData.originalWhitelistItems = [...(profileData.whitelistTags || profileData.whitelist || [])];
+      this.currentEditData.originalBlacklistItems = [...(profileData.blacklistTags || profileData.blacklist || [])];
     } else {
       this.currentEditData.currentEnabledState = false;
       this.currentEditData.whitelistItems = [];
       this.currentEditData.blacklistItems = [];
+      this.currentEditData.originalWhitelistItems = [];
+      this.currentEditData.originalBlacklistItems = [];
     }
     
     // Show edit page
@@ -793,17 +781,34 @@ export class UIManager {
     const websitePills = document.querySelectorAll('.website-pill');
     websitePills.forEach(pill => {
       const website = pill.dataset.website;
-      if (allowedWebsites.includes(website)) {
-        pill.classList.add('active');
+      
+      // Special handling for X pill - it's active if either x.com OR twitter.com is allowed
+      if (pill.dataset.site === 'x') {
+        if (allowedWebsites.includes('x.com') || allowedWebsites.includes('twitter.com')) {
+          pill.classList.add('active');
+        } else {
+          pill.classList.remove('active');
+        }
       } else {
-        pill.classList.remove('active');
+        if (allowedWebsites.includes(website)) {
+          pill.classList.add('active');
+        } else {
+          pill.classList.remove('active');
+        }
       }
     });
   }
 
   getSelectedWebsites() {
     const activePills = document.querySelectorAll('.website-pill.active');
-    return Array.from(activePills).map(pill => pill.dataset.website);
+    const websites = Array.from(activePills).map(pill => pill.dataset.website);
+    
+    // If X is selected, also include Twitter (since X pill controls both platforms)
+    if (websites.includes('x.com')) {
+      websites.push('twitter.com');
+    }
+    
+    return websites;
   }
 
   updateEditPageChips() {
@@ -844,9 +849,10 @@ export class UIManager {
     items.forEach((item, index) => {
       const chip = document.createElement('div');
       chip.className = 'chip';
+      chip.dataset.index = index;
+      chip.title = item; // Show full text in tooltip
       chip.innerHTML = `
         <span class="chip-text">${item}</span>
-        <span class="chip-remove" data-index="${index}">×</span>
       `;
       container.appendChild(chip);
     });
@@ -906,11 +912,11 @@ export class UIManager {
       });
     }
     
-    // Clear button
-    const clearButton = document.getElementById('editClearButton');
-    if (clearButton) {
-      clearButton.addEventListener('click', () => {
-        this.clearEditList();
+    // Reset button
+    const resetButton = document.getElementById('editResetButton');
+    if (resetButton) {
+      resetButton.addEventListener('click', () => {
+        this.resetEditList();
       });
     }
 
@@ -919,6 +925,7 @@ export class UIManager {
     websitePills.forEach(pill => {
       pill.addEventListener('click', () => {
         pill.classList.toggle('active');
+        // Note: X pill controls both x.com and twitter.com (handled in getSelectedWebsites)
       });
     });
     
@@ -991,8 +998,9 @@ export class UIManager {
     
     if (whitelistChips) {
       whitelistChips.addEventListener('click', (e) => {
-        if (e.target.classList.contains('chip-remove')) {
-          const index = parseInt(e.target.dataset.index);
+        const chip = e.target.closest('.chip');
+        if (chip && chip.dataset.index !== undefined) {
+          const index = parseInt(chip.dataset.index);
           this.removeEditItem('whitelist', index);
         }
       });
@@ -1000,8 +1008,9 @@ export class UIManager {
     
     if (blacklistChips) {
       blacklistChips.addEventListener('click', (e) => {
-        if (e.target.classList.contains('chip-remove')) {
-          const index = parseInt(e.target.dataset.index);
+        const chip = e.target.closest('.chip');
+        if (chip && chip.dataset.index !== undefined) {
+          const index = parseInt(chip.dataset.index);
           this.removeEditItem('blacklist', index);
         }
       });
@@ -1062,15 +1071,15 @@ export class UIManager {
     this.updateEditPageChips();
   }
 
-  clearEditList() {
+  resetEditList() {
     if (!this.currentEditData) return;
     
     const { activeTab } = this.currentEditData;
     
     if (activeTab === 'whitelist') {
-      this.currentEditData.whitelistItems = [];
+      this.currentEditData.whitelistItems = [...this.currentEditData.originalWhitelistItems];
     } else {
-      this.currentEditData.blacklistItems = [];
+      this.currentEditData.blacklistItems = [...this.currentEditData.originalBlacklistItems];
     }
     
     this.updateEditPageChips();
@@ -1143,15 +1152,18 @@ export class UIManager {
    * @param {boolean} isActive - Whether the profile is active
    */
   applyProfileChipColor(chip, color, isActive) {
+    // Validate and normalize color input
+    const validColor = this.validateHexColor(color) ? color : '#ff9823';
+    
     // Convert hex to RGB for transparency calculations
-    const r = parseInt(color.slice(1, 3), 16);
-    const g = parseInt(color.slice(3, 5), 16);
-    const b = parseInt(color.slice(5, 7), 16);
+    const r = parseInt(validColor.slice(1, 3), 16);
+    const g = parseInt(validColor.slice(3, 5), 16);
+    const b = parseInt(validColor.slice(5, 7), 16);
     
     if (isActive) {
       // Active state: solid background with contrasting text
-      chip.style.backgroundColor = color;
-      chip.style.borderColor = color;
+      chip.style.backgroundColor = validColor;
+      chip.style.borderColor = validColor;
       
       // Calculate contrasting text color (black or white)
       const brightness = (r * 299 + g * 587 + b * 114) / 1000;
@@ -1160,7 +1172,7 @@ export class UIManager {
       // Inactive state: transparent background with colored border
       chip.style.backgroundColor = `rgba(${r}, ${g}, ${b}, 0.15)`;
       chip.style.borderColor = `rgba(${r}, ${g}, ${b}, 0.3)`;
-      chip.style.color = color;
+      chip.style.color = validColor;
     }
     
     // Store original styles for hover effect
@@ -1173,7 +1185,7 @@ export class UIManager {
         chip.style.backgroundColor = `rgba(${r}, ${g}, ${b}, 0.25)`;
       } else {
         // Slightly lighten the color on hover for active chips
-        const lighterColor = this.lightenColor(color, 10);
+        const lighterColor = this.lightenColor(validColor, 10);
         chip.style.backgroundColor = lighterColor;
         chip.style.borderColor = lighterColor;
       }
@@ -1183,6 +1195,17 @@ export class UIManager {
       chip.style.backgroundColor = chip.dataset.originalBg;
       chip.style.borderColor = chip.dataset.originalBorder;
     });
+  }
+
+  /**
+   * Validate if a string is a valid hex color
+   * @param {string} color - Color string to validate
+   * @returns {boolean} - Whether the color is valid
+   */
+  validateHexColor(color) {
+    if (!color || typeof color !== 'string') return false;
+    const hexRegex = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
+    return hexRegex.test(color);
   }
 
   /**
