@@ -4,23 +4,13 @@ export class DialogManager {
     this.pendingSaveRequests = new Map();
   }
 
-  /**
-   * Escape HTML text to prevent XSS attacks
-   * @param {string} text - Text to escape
-   * @returns {string} - Escaped HTML
-   */
+
   static escapeHtml(text) {
     const div = document.createElement("div");
     div.textContent = text;
     return div.innerHTML;
   }
 
-  /**
-   * Create error dialog from template
-   * @param {string} title - Dialog title
-   * @param {string} message - Error message
-   * @returns {DocumentFragment|null} - Dialog element
-   */
   createErrorDialogFromTemplate(title, message) {
     const template = document.getElementById('errorDialogTemplate');
     if (!template) {
@@ -38,14 +28,7 @@ export class DialogManager {
     return dialogElement;
   }
 
-  /**
-   * Create confirmation dialog from template
-   * @param {string} title - Dialog title
-   * @param {string} message - Confirmation message
-   * @param {string} confirmText - Confirm button text
-   * @param {string} cancelText - Cancel button text
-   * @returns {DocumentFragment|null} - Dialog element
-   */
+
   createConfirmationDialogFromTemplate(title, message, confirmText = "OK", cancelText = "Cancel") {
     const template = document.getElementById('confirmationDialogTemplate');
     if (!template) {
