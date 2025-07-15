@@ -781,7 +781,7 @@ export class UIManager {
     
     // Hide delete button for new profiles
     if (deleteButton) {
-      deleteButton.style.display = isNewProfile ? 'none' : 'block';
+      deleteButton.style.display = isNewProfile ? 'none' : 'flex';
     }
     
     // Set up chip system

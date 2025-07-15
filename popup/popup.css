@@ -603,31 +603,29 @@ body {
     border: 1px solid #404040;
 }
 
-.edit-actions {
-    display: flex;
-    justify-content: center;
-    padding: 12px 0 8px 0;
-    margin-top: auto;
-}
-
-.delete-button {
-    background: #dc3545;
+.delete-button-header {
+    background: #555;
     border: none;
-    color: white;
-    padding: 8px 16px;
+    color: #ccc;
+    width: 32px;
+    height: 32px;
     border-radius: 6px;
-    font-size: 12px;
-    font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-right: 8px;
 }
 
-.delete-button:hover {
-    background: #c82333;
+.delete-button-header:hover {
+    background: #dc3545;
+    color: white;
     transform: translateY(-1px);
 }
 
-.delete-button:active {
+.delete-button-header:active {
     transform: translateY(0);
 }
 
