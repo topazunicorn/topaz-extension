@@ -580,6 +580,9 @@ export class UIManager {
   exitEditMode() {
     console.log('🏁 [PROFILES] Exiting edit mode - removing indicators');
     
+    // Reset edit mode state
+    this.isEditMode = false;
+    
     // Remove custom pill
     const customPill = this.elements.profilesGrid?.querySelector('.custom-pill');
     if (customPill) {
