@@ -115,6 +115,10 @@ class PopupController {
 
       // Set initial active tab
       this.state.setActiveTab(LIST_TYPES.WHITELIST);
+      
+      // Load settings from storage
+      console.log('🔄 [SETTINGS] Loading user settings...');
+      await this.loadUserSettings();
 
       this.initializeStateAsync();
       
@@ -128,6 +132,25 @@ class PopupController {
     }
   }
   
+  async loadUserSettings() {
+    try {
+      // Load settings from chrome storage
+      const result = await chrome.storage.local.get(['userSettings']);
+      const settings = result.userSettings || { isPowerUserMode: false };
+      
+      console.log('📦 [SETTINGS] Loaded user settings:', settings);
+      
+      // Update PopupState with loaded settings
+      if (settings.hasOwnProperty('isPowerUserMode')) {
+        this.state.setPowerUserMode(settings.isPowerUserMode);
+      }
+    } catch (error) {
+      console.error('❌ [SETTINGS] Failed to load user settings:', error);
+      // Use defaults if loading fails
+      this.state.setPowerUserMode(false);
+    }
+  }
+
   async initializeStateAsync() {
     try {
       this.eventBus.emit(POPUP_EVENTS.POPUP_READY);
