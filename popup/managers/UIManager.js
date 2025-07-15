@@ -3,6 +3,7 @@ import { ColorUtils } from '../utils/ColorUtils.js';
 import { DialogManager } from './DialogManager.js';
 import { EditProfileManager } from './EditProfileManager.js';
 import { ChipManager } from './ChipManager.js';
+import { SettingsManager } from './SettingsManager.js';
 import { LIST_TYPES, CHIP_STATES, POPUP_EVENTS, UI_ELEMENTS, MESSAGE_TYPES } from '../core/constants.js';
 
 export class UIManager {
@@ -17,10 +18,9 @@ export class UIManager {
     this.dialogManager = new DialogManager();
     this.editProfileManager = new EditProfileManager(eventBus, this.dialogManager);
     this.chipManager = new ChipManager(eventBus);
-    
+    this.settingsManager = new SettingsManager(eventBus);
     this.setupEventListeners();
   }
-
   setupEventListeners() {
     // UI initialization
     this.eventBus.on(POPUP_EVENTS.UI_INITIALIZE, () => {
@@ -39,6 +39,10 @@ export class UIManager {
     
     this.eventBus.on(POPUP_EVENTS.STATE_ACTIVE_TAB_CHANGED, (data) => {
       this.updateTabsUI(data.activeTab);
+    });
+
+    this.eventBus.on(POPUP_EVENTS.STATE_SETTINGS_CHANGED, (data) => {
+      this.updatePowerUserModeUI(data.isPowerUserMode);
     });
 
     // Loading states
@@ -79,6 +83,11 @@ export class UIManager {
       const { title = 'Error', message = 'An error occurred' } = data;
       this.dialogManager.showErrorDialog(title, message);
     });
+
+    // Settings events
+    this.eventBus.on(POPUP_EVENTS.USER_SETTINGS_UPDATED, (data) => {
+      this.handleSettingsUpdated(data.settings);
+    });
   }
 
   initializeStaticUI() {
@@ -98,6 +107,7 @@ export class UIManager {
       toggleStatus: document.getElementById("toggleStatus"),
       versionNumber: document.getElementById("versionNumber"),
       logo: document.querySelector(".logo"),
+      settingsButton: document.getElementById("settingsButton"),
       whitelistTab: document.getElementById("whitelistTab"),
       blacklistTab: document.getElementById("blacklistTab"),
       whitelistContent: document.getElementById("whitelistContent"),
@@ -135,6 +145,11 @@ export class UIManager {
         this.eventBus.emit(POPUP_EVENTS.USER_EXTENSION_TOGGLED, { 
           enabled: !isCurrentlyEnabled 
         });
+      },
+
+      // Settings button
+      settingsButton: () => {
+        this.eventBus.emit(POPUP_EVENTS.UI_SETTINGS_OPEN);
       },
 
       // Tab buttons
@@ -452,6 +467,36 @@ export class UIManager {
     }
     
     return null;
+  }
+
+
+
+  handleSettingsUpdated(settings) {
+    console.log('⚙️ [UI_MANAGER] Settings updated:', settings);
+    
+    // Forward settings to PopupState instead of managing locally
+    if (settings.hasOwnProperty('isPowerUserMode')) {
+      this.eventBus.emit(POPUP_EVENTS.STATE_UPDATE_SETTINGS, { 
+        isPowerUserMode: settings.isPowerUserMode 
+      });
+    }
+  }
+
+  updatePowerUserModeUI(isPowerUserMode) {
+    // Show/hide profile-related sections based on mode
+    const profileSections = [
+      this.elements.profilesGrid?.parentElement, // profiles section container
+      this.elements.editProfilesButton,
+      this.elements.newProfileContainer
+    ];
+
+    profileSections.forEach(element => {
+      if (element) {
+        element.style.display = isPowerUserMode ? 'block' : 'none';
+      }
+    });
+
+    console.log(`🎨 [UI_MANAGER] Updated UI for ${isPowerUserMode ? 'power user' : 'simple'} mode`);
   }
 
   // Backward compatibility methods

@@ -8,6 +8,7 @@ export class PopupState {
     this.whitelist = [];
     this.blacklist = [];
     this.activeTab = LIST_TYPES.WHITELIST;
+    this.isPowerUserMode = false; // Default to simple mode
 
 
     // Track original lists and chip states
@@ -23,6 +24,17 @@ export class PopupState {
 
     // Retry configuration
     this.retryConfig = RETRY_CONFIG;
+    
+    this.setupEventListeners();
+  }
+
+  setupEventListeners() {
+    // Listen for settings updates from UIManager
+    this.eventBus.on(POPUP_EVENTS.STATE_UPDATE_SETTINGS, (data) => {
+      if (data.hasOwnProperty('isPowerUserMode')) {
+        this.setPowerUserMode(data.isPowerUserMode);
+      }
+    });
   }
 
   // State getters
@@ -57,6 +69,11 @@ export class PopupState {
   setExtensionEnabled(enabled) {
     this.isExtensionEnabled = enabled;
     this.eventBus.emit(POPUP_EVENTS.STATE_EXTENSION_ENABLED_CHANGED, { enabled });
+  }
+
+  setPowerUserMode(enabled) {
+    this.isPowerUserMode = enabled;
+    this.eventBus.emit(POPUP_EVENTS.STATE_SETTINGS_CHANGED, { isPowerUserMode: enabled });
   }
 
 
