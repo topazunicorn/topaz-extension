@@ -36,11 +36,15 @@ export const POPUP_EVENTS = {
   UI_EXIT_EDIT_MODE: 'ui:exitEditMode',
   UI_LOADING_START: 'ui:loadingStart',
   UI_LOADING_END: 'ui:loadingEnd',
+  UI_SETTINGS_OPEN: 'ui:settingsOpen',
+  UI_SETTINGS_CLOSE: 'ui:settingsClose',
   
   // State change events (trigger UI updates)
   STATE_EXTENSION_ENABLED_CHANGED: 'state:extensionEnabledChanged',
   STATE_PROFILES_CHANGED: 'state:profilesChanged',
   STATE_ACTIVE_TAB_CHANGED: 'state:activeTabChanged',
+  STATE_SETTINGS_CHANGED: 'state:settingsChanged',
+  STATE_UPDATE_SETTINGS: 'state:updateSettings',
   
   // Data events
   DATA_PROFILES_LOADED: 'data:profilesLoaded',
@@ -60,6 +64,7 @@ export const POPUP_EVENTS = {
   USER_ALL_ITEMS_RESTORED: 'user:allItemsRestored',
   USER_EXPORT_REQUESTED: 'user:exportRequested',
   USER_IMPORT_REQUESTED: 'user:importRequested',
+  USER_SETTINGS_UPDATED: 'user:settingsUpdated',
   
   // Background communication events
   BACKGROUND_CONNECTED: 'background:connected',

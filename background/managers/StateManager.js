@@ -222,14 +222,10 @@ class StateManager {
   }
 
 
-  /**
-   * Add a new profile
-   */
   async addProfile(profileData) {
     if (!profileData.profileName || typeof profileData.profileName !== 'string') {
       throw new Error('Profile name must be a valid string');
     }
-
     // Check if profile already exists
     if (this.state.profiles.some(profile => profile.profileName === profileData.profileName)) {
       throw new Error('Profile with this name already exists');
