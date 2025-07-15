@@ -53,7 +53,8 @@ class StateManager {
           whitelistTags: [],
           blacklistTags: [],
           allowedWebsites: CONFIG.ALLOWED_WEBSITES || [],
-          isEnabled: true
+          isEnabled: true,
+          colour: "#ff9823"
         }];
         
         // Save the default profile to storage
@@ -71,7 +72,8 @@ class StateManager {
         whitelistTags: [],
         blacklistTags: [],
         allowedWebsites: CONFIG.ALLOWED_WEBSITES || [],
-        isEnabled: true
+        isEnabled: true,
+        colour: "#ff9823"
       }];
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = false;
@@ -235,7 +237,8 @@ class StateManager {
       whitelistTags: Array.isArray(profileData.whitelistTags) ? profileData.whitelistTags : [],
       blacklistTags: Array.isArray(profileData.blacklistTags) ? profileData.blacklistTags : [],
       allowedWebsites: Array.isArray(profileData.allowedWebsites) ? profileData.allowedWebsites : [],
-      isEnabled: Boolean(profileData.isEnabled)
+      isEnabled: Boolean(profileData.isEnabled),
+      colour: profileData.colour || "#ff9823"
     };
 
     this.state.profiles.push(newProfile);
@@ -269,6 +272,9 @@ class StateManager {
     }
     if (updates.isEnabled !== undefined) {
       profile.isEnabled = Boolean(updates.isEnabled);
+    }
+    if (updates.colour !== undefined) {
+      profile.colour = updates.colour || "#ff9823";
     }
 
     await this.saveExtensionState();

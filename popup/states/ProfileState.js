@@ -150,7 +150,7 @@ export class ProfileState {
     try {
       console.log('💾 [PROFILES] ProfileState.saveProfileData called with:', profileData);
       
-      const { originalProfileName, profileName, isEnabled, whitelist, blacklist, allowedWebsites } = profileData;
+      const { originalProfileName, profileName, isEnabled, whitelist, blacklist, allowedWebsites, colour } = profileData;
       
       // Validate required fields
       if (!profileName || !profileName.trim()) {
@@ -168,7 +168,8 @@ export class ProfileState {
         isEnabled: Boolean(isEnabled),
         whitelistTags: Array.isArray(whitelist) ? whitelist : [],
         blacklistTags: Array.isArray(blacklist) ? blacklist : [],
-        allowedWebsites: Array.isArray(allowedWebsites) ? allowedWebsites : ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com']
+        allowedWebsites: Array.isArray(allowedWebsites) ? allowedWebsites : ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
+        colour: colour || "#ff9823"
       };
       
       console.log('📝 [PROFILES] Created updated profile object:', updatedProfile);
@@ -264,7 +265,7 @@ export class ProfileState {
     try {
       console.log('➕ [PROFILES] ProfileState.createNewProfile called with:', profileData);
       
-      const { profileName, isEnabled, whitelist, blacklist, allowedWebsites } = profileData;
+      const { profileName, isEnabled, whitelist, blacklist, allowedWebsites, colour } = profileData;
       
       // Validate required fields
       if (!profileName || !profileName.trim()) {
@@ -282,7 +283,8 @@ export class ProfileState {
         isEnabled: Boolean(isEnabled),
         whitelistTags: Array.isArray(whitelist) ? whitelist : [],
         blacklistTags: Array.isArray(blacklist) ? blacklist : [],
-        allowedWebsites: Array.isArray(allowedWebsites) ? allowedWebsites : ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com']
+        allowedWebsites: Array.isArray(allowedWebsites) ? allowedWebsites : ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
+        colour: colour || "#ff9823"
       };
       
       console.log('📝 [PROFILES] Created new profile object:', newProfile);
