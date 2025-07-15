@@ -242,7 +242,7 @@ export class ProfileState {
       
       // Create the updated profile object with correct field names for background script
       const updatedProfile = {
-        profileName: profileName.trim(),
+        profileName: profileName.trim(),  
         isEnabled: Boolean(isEnabled),
         whitelistTags: Array.isArray(whitelist) ? whitelist : [],
         blacklistTags: Array.isArray(blacklist) ? blacklist : [],
