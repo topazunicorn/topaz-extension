@@ -45,52 +45,50 @@ export class HeartbeatResponder {
    */
   async notifyPopupOpened() {
     try {
-      // Get current tab to provide context
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      const currentTab = tabs[0];
-
-      // Send popup opened message to background via event
-      this.eventBus.emit(POPUP_EVENTS.BACKGROUND_MESSAGE_SENT, {
-        message: {
+      console.log('📡 [HEARTBEAT] Notifying background of popup opening');
+      
+      // Get current tab info
+      const currentTab = await this.getCurrentTab();
+      
+      // Send heartbeat via centralized message system
+      this.eventBus.emit(POPUP_EVENTS.BACKGROUND_MESSAGE_SEND, {
+        type: MESSAGE_TYPES.HEARTBEAT_PING,
+        data: {
           type: 'POPUP_OPENED',
           tabId: currentTab?.id,
           url: currentTab?.url,
           timestamp: Date.now()
         }
       });
-      
-      // Actually send the message
-      await chrome.runtime.sendMessage({
-        type: 'POPUP_OPENED',
-        tabId: currentTab?.id,
-        url: currentTab?.url,
-        timestamp: Date.now()
-      });
-      
-      // Emit heartbeat sent event
+
       this.eventBus.emit(POPUP_EVENTS.HEARTBEAT_SENT, {
         type: 'POPUP_OPENED',
         timestamp: Date.now()
       });
     } catch (error) {
       console.warn('Failed to notify background of popup opening:', error);
-      
-      // Emit error event
       this.eventBus.emit(POPUP_EVENTS.BACKGROUND_MESSAGE_ERROR, {
-        error: 'Failed to notify popup opening',
-        details: error
+        error,
+        context: 'notifyPopupOpened'
       });
     }
   }
 
   /**
-   * Cleanup heartbeat responder
+   * Get current active tab
+   * @returns {Promise<Object>} Current tab info
    */
+  async getCurrentTab() {
+    try {
+      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      return tabs[0];
+    } catch (error) {
+      console.warn('Failed to get current tab:', error);
+      return null;
+    }
+  }
   destroy() {
     this.isActive = false;
-    // Note: Chrome runtime message listeners are automatically cleaned up when popup closes
-    
-    // Emit popup closing event
     this.eventBus.emit(POPUP_EVENTS.POPUP_CLOSING);
   }
 }

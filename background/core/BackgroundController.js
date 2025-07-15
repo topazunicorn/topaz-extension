@@ -95,12 +95,9 @@ class BackgroundController {
    */
   registerMessageHandlers() {
     const handlers = {
-      // Extension handlers
       [MESSAGE_TYPES.EXTENSION_TOGGLED]: this.handleExtensionToggled.bind(this),
       [MESSAGE_TYPES.GET_EXTENSION_STATE]: this.handleGetExtensionState.bind(this),
-      // Analysis handlers
       [MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE]: this.handleAnalyzeGridStructure.bind(this),
-      // Profile handlers
       [MESSAGE_TYPES.GET_PROFILE_DATA]: this.handleGetProfileData.bind(this),
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
@@ -295,7 +292,6 @@ class BackgroundController {
         return;
       }
 
-      // Extract hostname from the active tab's URL
       const hostname = new URL(tab.url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
       
@@ -304,7 +300,6 @@ class BackgroundController {
         tabId: tab.id,
         url: tab.url
       });
-
       // Refresh tabs for this hostname
       await this.refreshTabsForHostname(cleanHostname);
       

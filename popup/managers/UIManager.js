@@ -99,6 +99,8 @@ export class UIManager {
       clearButton: document.getElementById("clearButton"),
       profilesGrid: document.querySelector(".profiles-grid"),
       editProfilesButton: document.getElementById("editProfilesButton"),
+      newProfileContainer: document.getElementById("newProfileContainer"),
+      newProfileButton: document.getElementById("newProfileButton"),
     };
 
     console.log('📋 [UI_MANAGER] DOM elements collected:', {
@@ -182,6 +184,11 @@ export class UIManager {
     // Edit profiles button
     this.elements.editProfilesButton?.addEventListener("click", () => {
       this.startEditMode();
+    });
+
+    // New profile button
+    this.elements.newProfileButton?.addEventListener("click", () => {
+      this.createNewProfile();
     });
 
     // Listen for messages from background script
@@ -545,6 +552,11 @@ export class UIManager {
   enterEditMode() {
     console.log('🔧 [PROFILES] Entering edit mode - adding indicators');
     
+    // Show new profile button
+    if (this.elements.newProfileContainer) {
+      this.elements.newProfileContainer.style.display = 'block';
+    }
+    
     // Add edit mode class to profiles grid for styling
     if (this.elements.profilesGrid) {
       this.elements.profilesGrid.classList.add('edit-mode');
@@ -574,6 +586,11 @@ export class UIManager {
 
   exitEditMode() {
     console.log('🏁 [PROFILES] Exiting edit mode - removing indicators');
+    
+    // Hide new profile button
+    if (this.elements.newProfileContainer) {
+      this.elements.newProfileContainer.style.display = 'none';
+    }
     
     // Remove edit mode class from profiles grid
     if (this.elements.profilesGrid) {
@@ -613,8 +630,15 @@ export class UIManager {
     this.pendingEditProfile = profileName;
   }
 
-  openEditDialog(profileName, profileData) {
-    console.log(`🖼️ [PROFILES] Opening edit dialog for: ${profileName}`, profileData);
+  createNewProfile() {
+    console.log('➕ [PROFILES] Creating new profile');
+    
+    // Open edit dialog with blank data for new profile
+    this.openEditDialog(null, null, true); // Third parameter indicates this is a new profile
+  }
+
+  openEditDialog(profileName, profileData, isNewProfile = false) {
+    console.log(`🖼️ [PROFILES] Opening edit dialog for: ${profileName || 'NEW PROFILE'}`, profileData);
     
     // Get the dialog template
     const dialogTemplate = document.getElementById('editProfileDialogTemplate');
@@ -630,48 +654,187 @@ export class UIManager {
     const overlay = dialogElement.querySelector('.dialog-overlay');
     const closeButton = dialogElement.querySelector('.dialog-close');
     const cancelButton = dialogElement.querySelector('.dialog-cancel');
+    const deleteButton = dialogElement.querySelector('.dialog-delete');
     const saveButton = dialogElement.querySelector('.dialog-save');
     
     // Get form elements
     const profileNameInput = dialogElement.querySelector('#profileNameInput');
-    const profileEnabledInput = dialogElement.querySelector('#profileEnabledInput');
-    const whitelistInput = dialogElement.querySelector('#whitelistInput');
-    const blacklistInput = dialogElement.querySelector('#blacklistInput');
+    const allowedWebsitesInput = dialogElement.querySelector('#allowedWebsitesInput');
+    
+    // Get chip system elements
+    const whitelistTab = dialogElement.querySelector('#dialogWhitelistTab');
+    const blacklistTab = dialogElement.querySelector('#dialogBlacklistTab');
+    const whitelistContent = dialogElement.querySelector('#dialogWhitelistContent');
+    const blacklistContent = dialogElement.querySelector('#dialogBlacklistContent');
+    const whitelistChips = dialogElement.querySelector('#dialogWhitelistChips');
+    const blacklistChips = dialogElement.querySelector('#dialogBlacklistChips');
+    const addItemInput = dialogElement.querySelector('#dialogAddItemInput');
+    const clearButton = dialogElement.querySelector('#dialogClearButton');
+    
+    // State for chip system
+    let activeTab = 'whitelist';
+    let whitelistItems = [];
+    let blacklistItems = [];
+    let currentEnabledState = false;
     
     // Populate form fields with profile data
-    if (profileData) {
+    if (profileData && !isNewProfile) {
       console.log('📝 [PROFILES] Populating form with profile data:', profileData);
       
       // Set profile name
       profileNameInput.value = profileData.profileName || profileName;
       
-      // Set enabled state
-      profileEnabledInput.checked = profileData.isEnabled || false;
+      // Store current enabled state (not editable in dialog)
+      currentEnabledState = profileData.isEnabled || false;
       
-      // Set whitelist (convert array to newline-separated string)
-      const whitelistItems = profileData.whitelist || [];
-      whitelistInput.value = Array.isArray(whitelistItems) ? whitelistItems.join('\n') : '';
+      // Set whitelist and blacklist arrays
+      whitelistItems = [...(profileData.whitelistTags || profileData.whitelist || [])];
+      blacklistItems = [...(profileData.blacklistTags || profileData.blacklist || [])];
       
-      // Set blacklist (convert array to newline-separated string)
-      const blacklistItems = profileData.blacklist || [];
-      blacklistInput.value = Array.isArray(blacklistItems) ? blacklistItems.join('\n') : '';
+      // Set allowed websites (convert array to newline-separated string)
+      const allowedWebsitesItems = profileData.allowedWebsites || ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'];
+      allowedWebsitesInput.value = Array.isArray(allowedWebsitesItems) ? allowedWebsitesItems.join('\n') : '';
       
       console.log('✅ [PROFILES] Form populated with data');
     } else {
-      console.warn('⚠️ [PROFILES] No profile data provided, using defaults');
-      profileNameInput.value = profileName;
-      profileEnabledInput.checked = false;
-      whitelistInput.value = '';
-      blacklistInput.value = '';
+      console.warn('⚠️ [PROFILES] Using defaults for new profile or no data provided');
+      profileNameInput.value = isNewProfile ? '' : (profileName || '');
+      currentEnabledState = isNewProfile ? false : false; // New profiles are disabled by default
+      whitelistItems = [];
+      blacklistItems = [];
+      allowedWebsitesInput.value = 'youtube.com\ntwitter.com\nx.com\nlinkedin.com\nreddit.com';
+    }
+    const renderChips = (container, items) => {
+      container.innerHTML = '';
+      items.forEach((item, index) => {
+        const chip = document.createElement('div');
+        chip.className = 'chip';
+        chip.innerHTML = `
+          <span class="chip-text">${item}</span>
+          <span class="chip-remove" data-index="${index}">×</span>
+        `;
+        container.appendChild(chip);
+      });
+    };
+    
+    const updateChipDisplay = () => {
+      renderChips(whitelistChips, whitelistItems);
+      renderChips(blacklistChips, blacklistItems);
+    };
+    
+    const addItem = (item) => {
+      if (!item || item.trim() === '') return;
+      
+      const trimmedItem = item.trim();
+      if (activeTab === 'whitelist') {
+        if (!whitelistItems.includes(trimmedItem)) {
+          whitelistItems.push(trimmedItem);
+        }
+      } else {
+        if (!blacklistItems.includes(trimmedItem)) {
+          blacklistItems.push(trimmedItem);
+        }
+      }
+      updateChipDisplay();
+      addItemInput.value = '';
+    };
+    
+    const removeItem = (index) => {
+      if (activeTab === 'whitelist') {
+        whitelistItems.splice(index, 1);
+      } else {
+        blacklistItems.splice(index, 1);
+      }
+      updateChipDisplay();
+    };
+    
+    const clearCurrentList = () => {
+      if (activeTab === 'whitelist') {
+        whitelistItems = [];
+      } else {
+        blacklistItems = [];
+      }
+      updateChipDisplay();
+    };
+    
+    // Set up chip system event listeners
+    whitelistTab.addEventListener('click', () => {
+      activeTab = 'whitelist';
+      whitelistTab.classList.add('active');
+      blacklistTab.classList.remove('active');
+      whitelistContent.classList.add('active');
+      blacklistContent.classList.remove('active');
+    });
+    
+    blacklistTab.addEventListener('click', () => {
+      activeTab = 'blacklist';
+      blacklistTab.classList.add('active');
+      whitelistTab.classList.remove('active');
+      blacklistContent.classList.add('active');
+      whitelistContent.classList.remove('active');
+    });
+    
+    // Add item on Enter key
+    addItemInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        addItem(addItemInput.value);
+      }
+    });
+    
+    // Clear button
+    clearButton.addEventListener('click', clearCurrentList);
+    
+    // Chip removal (using event delegation)
+    whitelistChips.addEventListener('click', (e) => {
+      if (e.target.classList.contains('chip-remove')) {
+        const index = parseInt(e.target.dataset.index);
+        if (activeTab === 'whitelist') {
+          removeItem(index);
+        }
+      }
+    });
+    
+    blacklistChips.addEventListener('click', (e) => {
+      if (e.target.classList.contains('chip-remove')) {
+        const index = parseInt(e.target.dataset.index);
+        if (activeTab === 'blacklist') {
+          removeItem(index);
+        }
+      }
+    });
+    
+    // Initial render
+    updateChipDisplay();
+    
+    // Hide delete button for new profiles
+    if (isNewProfile) {
+      deleteButton.style.display = 'none';
     }
     
-    // Add event listeners
+    // Dialog control event listeners
     const closeDialog = () => {
       this.closeEditDialog();
     };
     
     closeButton.addEventListener('click', closeDialog);
     cancelButton.addEventListener('click', closeDialog);
+    
+    // Delete button - confirm and delete profile
+    deleteButton.addEventListener('click', () => {
+      if (isNewProfile) return; // Safety check
+      
+      const confirmDelete = confirm(`Are you sure you want to delete the profile "${profileName}"? This action cannot be undone.`);
+      if (confirmDelete) {
+        console.log(`🗑️ [PROFILES] Delete confirmed for profile: ${profileName}`);
+        
+        // Emit delete event
+        this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_DELETED, {
+          profileName: profileName
+        });
+        
+        closeDialog();
+      }
+    });
     
     // Close on overlay click
     overlay.addEventListener('click', (e) => {
@@ -682,15 +845,16 @@ export class UIManager {
     
     // Save button - collect form data
     saveButton.addEventListener('click', () => {
-      console.log(`💾 [PROFILES] Save clicked for profile: ${profileName}`);
+      console.log(`💾 [PROFILES] Save clicked for profile: ${profileName || 'NEW PROFILE'}`);
       
       // Collect form data
       const formData = {
-        originalProfileName: profileName,
+        originalProfileName: isNewProfile ? null : profileName,
         profileName: profileNameInput.value.trim(),
-        isEnabled: profileEnabledInput.checked,
-        whitelist: whitelistInput.value.split('\n').map(item => item.trim()).filter(item => item.length > 0),
-        blacklist: blacklistInput.value.split('\n').map(item => item.trim()).filter(item => item.length > 0)
+        isEnabled: currentEnabledState, // Preserve current enabled state
+        whitelist: [...whitelistItems],
+        blacklist: [...blacklistItems],
+        allowedWebsites: allowedWebsitesInput.value.split('\n').map(item => item.trim()).filter(item => item.length > 0)
       };
       
       console.log('📊 [PROFILES] Collected form data:', formData);
@@ -702,12 +866,13 @@ export class UIManager {
         return;
       }
       
-      // TODO: Emit event to save profile data
-      console.log('📡 [PROFILES] Would emit profile save event with data:', formData);
-      // this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
-      //   action: 'saveProfile',
-      //   profileData: formData
-      // });
+      // Emit event to save profile data
+      const actionType = isNewProfile ? 'createProfile' : 'saveProfile';
+      console.log(`📡 [PROFILES] Emitting ${actionType} event with data:`, formData);
+      this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
+        action: actionType,
+        profileData: formData
+      });
       
       closeDialog();
     });
