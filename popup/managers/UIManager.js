@@ -104,6 +104,7 @@ export class UIManager {
       clearButton: document.getElementById("clearButton"),
       profilesGrid: document.querySelector(".profiles-grid"),
       editProfilesButton: document.getElementById("editProfilesButton"),
+      profilesTitle: document.querySelector(".profiles-header h3"),
       newProfileContainer: document.getElementById("newProfileContainer"),
       newProfileButton: document.getElementById("newProfileButton"),
     };
@@ -252,6 +253,9 @@ export class UIManager {
     
     console.log('✅ [PROFILES] profilesGrid element found');
     
+    // Store current profile data for edit mode access
+    this.currentProfileData = profileData;
+    
     // Clear existing profiles
     console.log('🧹 [PROFILES] Clearing existing profiles...');
     this.elements.profilesGrid.innerHTML = '';
@@ -349,7 +353,9 @@ export class UIManager {
         // Check if we're in edit mode
         if (this.isEditMode) {
           console.log(`✏️ [PROFILES] Profile chip clicked in edit mode: ${profileName}`);
-          this.editProfile(profileName);
+          e.preventDefault();
+          e.stopPropagation();
+          this.editProfileDirectly(profileName);
           return;
         }
         
@@ -568,47 +574,24 @@ export class UIManager {
   enterEditMode() {
     console.log('🔧 [PROFILES] Entering edit mode - adding indicators');
     
-    // Show new profile button
-    if (this.elements.newProfileContainer) {
-      this.elements.newProfileContainer.style.display = 'block';
-    }
-    
     // Add edit mode class to profiles grid for styling
     if (this.elements.profilesGrid) {
       this.elements.profilesGrid.classList.add('edit-mode');
     }
     
-    // Add edit indicators to all profile chips
+    // Add edit mode class to all profile chips
     const profileChips = this.elements.profilesGrid?.querySelectorAll('.profile-chip');
     profileChips?.forEach(chip => {
       chip.classList.add('edit-mode');
-      
-      // Add edit indicator if not already present
-      if (!chip.querySelector('.edit-indicator')) {
-        const editIndicator = document.createElement('span');
-        editIndicator.className = 'edit-indicator';
-        editIndicator.innerHTML = '✏️';
-        editIndicator.title = 'Click to edit';
-        
-        // Get the profile color from the chip's background color
-        const chipBgColor = chip.style.backgroundColor;
-        if (chipBgColor && chipBgColor !== '') {
-          // Extract the main color from the chip
-          const isActive = chip.classList.contains('active');
-          if (isActive) {
-            // For active chips, use the background color directly
-            editIndicator.style.backgroundColor = chipBgColor;
-          } else {
-            // For inactive chips, use the text color (which is the profile color)
-            editIndicator.style.backgroundColor = chip.style.color || '#ff9823';
-          }
-        } else {
-          editIndicator.style.backgroundColor = '#ff9823';
-        }
-        
-        chip.appendChild(editIndicator);
-      }
     });
+    
+    // Add custom pill
+    this.addCustomPill();
+    
+    // Change title to "Edit"
+    if (this.elements.profilesTitle) {
+      this.elements.profilesTitle.textContent = 'Edit';
+    }
     
     // Update button text/icon to show exit edit mode
     if (this.elements.editProfilesButton) {
@@ -620,9 +603,10 @@ export class UIManager {
   exitEditMode() {
     console.log('🏁 [PROFILES] Exiting edit mode - removing indicators');
     
-    // Hide new profile button
-    if (this.elements.newProfileContainer) {
-      this.elements.newProfileContainer.style.display = 'none';
+    // Remove custom pill
+    const customPill = this.elements.profilesGrid?.querySelector('.custom-pill');
+    if (customPill) {
+      customPill.remove();
     }
     
     // Remove edit mode class from profiles grid
@@ -630,22 +614,44 @@ export class UIManager {
       this.elements.profilesGrid.classList.remove('edit-mode');
     }
     
-    // Remove edit indicators from all profile chips
+    // Remove edit mode class from all profile chips
     const profileChips = this.elements.profilesGrid?.querySelectorAll('.profile-chip');
     profileChips?.forEach(chip => {
       chip.classList.remove('edit-mode');
-      
-      // Remove edit indicator
-      const editIndicator = chip.querySelector('.edit-indicator');
-      if (editIndicator) {
-        editIndicator.remove();
-      }
     });
+    
+    // Change title back to "Content Profiles"
+    if (this.elements.profilesTitle) {
+      this.elements.profilesTitle.textContent = 'Content Profiles';
+    }
     
     // Update button text/icon back to normal
     if (this.elements.editProfilesButton) {
       this.elements.editProfilesButton.title = 'Edit profiles';
       this.elements.editProfilesButton.classList.remove('edit-active');
+    }
+  }
+
+  editProfileDirectly(profileName) {
+    console.log(`✏️ [PROFILES] Editing profile directly: ${profileName}`);
+    
+    // Get profile data from stored current data
+    let profileData = null;
+    if (this.currentProfileData?.profiles) {
+      if (Array.isArray(this.currentProfileData.profiles)) {
+        profileData = this.currentProfileData.profiles.find(p => p.profileName === profileName);
+      } else if (typeof this.currentProfileData.profiles === 'object') {
+        profileData = this.currentProfileData.profiles[profileName];
+      }
+    }
+    
+    if (profileData) {
+      console.log(`✅ [PROFILES] Found profile data for: ${profileName}`, profileData);
+      this.openEditDialog(profileName, profileData);
+    } else {
+      console.error(`❌ [PROFILES] Profile data not found for: ${profileName}`);
+      // Fallback to async method
+      this.editProfile(profileName);
     }
   }
 
@@ -663,6 +669,24 @@ export class UIManager {
     this.pendingEditProfile = profileName;
   }
 
+  addCustomPill() {
+    // Create custom pill element
+    const customPill = document.createElement('button');
+    customPill.className = 'profile-chip custom-pill';
+    customPill.innerHTML = '<span class="profile-name">custom</span>';
+    customPill.title = 'Create new custom profile';
+    
+    // Add click event listener
+    customPill.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.createNewProfile();
+    });
+    
+    // Append to profiles grid
+    this.elements.profilesGrid.appendChild(customPill);
+  }
+
   createNewProfile() {
     console.log('➕ [PROFILES] Creating new profile');
     
@@ -671,182 +695,28 @@ export class UIManager {
   }
 
   openEditDialog(profileName, profileData, isNewProfile = false) {
-    console.log(`🖼️ [PROFILES] Opening edit dialog for: ${profileName || 'NEW PROFILE'}`, profileData);
+    console.log(`🖼️ [PROFILES] Opening edit page for: ${profileName || 'NEW PROFILE'}`, profileData);
     
-    // Get the dialog template
-    const dialogTemplate = document.getElementById('editProfileDialogTemplate');
-    if (!dialogTemplate) {
-      console.error('❌ [PROFILES] Edit profile dialog template not found');
-      return;
-    }
+    // Store edit data for the page
+    this.currentEditData = {
+      profileName,
+      profileData,
+      isNewProfile,
+      activeTab: 'whitelist',
+      whitelistItems: [],
+      blacklistItems: [],
+      currentEnabledState: false
+    };
     
-    // Clone the template
-    const dialogElement = dialogTemplate.content.cloneNode(true);
-    
-    // Get dialog elements
-    const overlay = dialogElement.querySelector('.dialog-overlay');
-    const closeButton = dialogElement.querySelector('.dialog-close');
-    const cancelButton = dialogElement.querySelector('.dialog-cancel');
-    const deleteButton = dialogElement.querySelector('.dialog-delete');
-    const saveButton = dialogElement.querySelector('.dialog-save');
-    
-    // Get form elements
-    const profileNameInput = dialogElement.querySelector('#profileNameInput');
-    const profileColorInput = dialogElement.querySelector('#profileColorInput');
-    const allowedWebsitesInput = dialogElement.querySelector('#allowedWebsitesInput');
-    
-    // Get chip system elements
-    const whitelistTab = dialogElement.querySelector('#dialogWhitelistTab');
-    const blacklistTab = dialogElement.querySelector('#dialogBlacklistTab');
-    const whitelistContent = dialogElement.querySelector('#dialogWhitelistContent');
-    const blacklistContent = dialogElement.querySelector('#dialogBlacklistContent');
-    const whitelistChips = dialogElement.querySelector('#dialogWhitelistChips');
-    const blacklistChips = dialogElement.querySelector('#dialogBlacklistChips');
-    const addItemInput = dialogElement.querySelector('#dialogAddItemInput');
-    const clearButton = dialogElement.querySelector('#dialogClearButton');
-    
-    // State for chip system
-    let activeTab = 'whitelist';
-    let whitelistItems = [];
-    let blacklistItems = [];
-    let currentEnabledState = false;
-    
-    // Populate form fields with profile data
+    // Populate edit data
     if (profileData && !isNewProfile) {
-      console.log('📝 [PROFILES] Populating form with profile data:', profileData);
-      
-      // Set profile name
-      profileNameInput.value = profileData.profileName || profileName;
-      
-      // Set profile color
-      profileColorInput.value = profileData.colour || '#ff9823';
-      
-      // Store current enabled state (not editable in dialog)
-      currentEnabledState = profileData.isEnabled || false;
-      
-      // Set whitelist and blacklist arrays
-      whitelistItems = [...(profileData.whitelistTags || profileData.whitelist || [])];
-      blacklistItems = [...(profileData.blacklistTags || profileData.blacklist || [])];
-      
-      // Set allowed websites (convert array to newline-separated string)
-      const allowedWebsitesItems = profileData.allowedWebsites || ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'];
-      allowedWebsitesInput.value = Array.isArray(allowedWebsitesItems) ? allowedWebsitesItems.join('\n') : '';
-      
-      console.log('✅ [PROFILES] Form populated with data');
+      this.currentEditData.currentEnabledState = profileData.isEnabled || false;
+      this.currentEditData.whitelistItems = [...(profileData.whitelistTags || profileData.whitelist || [])];
+      this.currentEditData.blacklistItems = [...(profileData.blacklistTags || profileData.blacklist || [])];
     } else {
-      console.warn('⚠️ [PROFILES] Using defaults for new profile or no data provided');
-      profileNameInput.value = isNewProfile ? '' : (profileName || '');
-      profileColorInput.value = '#ff9823'; // Default color
-      currentEnabledState = isNewProfile ? false : false; // New profiles are disabled by default
-      whitelistItems = [];
-      blacklistItems = [];
-      allowedWebsitesInput.value = 'youtube.com\ntwitter.com\nx.com\nlinkedin.com\nreddit.com';
-    }
-    const renderChips = (container, items) => {
-      container.innerHTML = '';
-      items.forEach((item, index) => {
-        const chip = document.createElement('div');
-        chip.className = 'chip';
-        chip.innerHTML = `
-          <span class="chip-text">${item}</span>
-          <span class="chip-remove" data-index="${index}">×</span>
-        `;
-        container.appendChild(chip);
-      });
-    };
-    
-    const updateChipDisplay = () => {
-      renderChips(whitelistChips, whitelistItems);
-      renderChips(blacklistChips, blacklistItems);
-    };
-    
-    const addItem = (item) => {
-      if (!item || item.trim() === '') return;
-      
-      const trimmedItem = item.trim();
-      if (activeTab === 'whitelist') {
-        if (!whitelistItems.includes(trimmedItem)) {
-          whitelistItems.push(trimmedItem);
-        }
-      } else {
-        if (!blacklistItems.includes(trimmedItem)) {
-          blacklistItems.push(trimmedItem);
-        }
-      }
-      updateChipDisplay();
-      addItemInput.value = '';
-    };
-    
-    const removeItem = (index) => {
-      if (activeTab === 'whitelist') {
-        whitelistItems.splice(index, 1);
-      } else {
-        blacklistItems.splice(index, 1);
-      }
-      updateChipDisplay();
-    };
-    
-    const clearCurrentList = () => {
-      if (activeTab === 'whitelist') {
-        whitelistItems = [];
-      } else {
-        blacklistItems = [];
-      }
-      updateChipDisplay();
-    };
-    
-    // Set up chip system event listeners
-    whitelistTab.addEventListener('click', () => {
-      activeTab = 'whitelist';
-      whitelistTab.classList.add('active');
-      blacklistTab.classList.remove('active');
-      whitelistContent.classList.add('active');
-      blacklistContent.classList.remove('active');
-    });
-    
-    blacklistTab.addEventListener('click', () => {
-      activeTab = 'blacklist';
-      blacklistTab.classList.add('active');
-      whitelistTab.classList.remove('active');
-      blacklistContent.classList.add('active');
-      whitelistContent.classList.remove('active');
-    });
-    
-    // Add item on Enter key
-    addItemInput.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        addItem(addItemInput.value);
-      }
-    });
-    
-    // Clear button
-    clearButton.addEventListener('click', clearCurrentList);
-    
-    // Chip removal (using event delegation)
-    whitelistChips.addEventListener('click', (e) => {
-      if (e.target.classList.contains('chip-remove')) {
-        const index = parseInt(e.target.dataset.index);
-        if (activeTab === 'whitelist') {
-          removeItem(index);
-        }
-      }
-    });
-    
-    blacklistChips.addEventListener('click', (e) => {
-      if (e.target.classList.contains('chip-remove')) {
-        const index = parseInt(e.target.dataset.index);
-        if (activeTab === 'blacklist') {
-          removeItem(index);
-        }
-      }
-    });
-    
-    // Initial render
-    updateChipDisplay();
-    
-    // Hide delete button for new profiles
-    if (isNewProfile) {
-      deleteButton.style.display = 'none';
+      this.currentEditData.currentEnabledState = false;
+      this.currentEditData.whitelistItems = [];
+      this.currentEditData.blacklistItems = [];
     }
     
     // Dialog control event listeners
@@ -962,12 +832,411 @@ export class UIManager {
   }
 
   closeEditDialog() {
-    console.log('🔒 [PROFILES] Closing edit dialog');
+    console.log('🔒 [PROFILES] Closing edit page');
+    this.hideEditPage();
+    this.currentEditData = null;
+    this.editPageListenersSetup = false;
+  }
+
+  showEditPage() {
+    // Hide main page
+    const mainPage = document.getElementById('mainPage');
+    if (mainPage) {
+      mainPage.style.display = 'none';
+    }
     
-    if (this.currentDialog) {
-      this.currentDialog.remove();
-      this.currentDialog = null;
-      console.log('✅ [PROFILES] Edit dialog closed and cleaned up');
+    // Show edit page
+    const editPage = document.getElementById('editPage');
+    if (editPage) {
+      editPage.style.display = 'flex';
+      this.populateEditPage();
+    }
+  }
+
+  hideEditPage() {
+    // Show main page
+    const mainPage = document.getElementById('mainPage');
+    if (mainPage) {
+      mainPage.style.display = 'flex';
+    }
+    
+    // Hide edit page
+    const editPage = document.getElementById('editPage');
+    if (editPage) {
+      editPage.style.display = 'none';
+    }
+  }
+
+  populateEditPage() {
+    if (!this.currentEditData) return;
+    
+    const { profileName, profileData, isNewProfile } = this.currentEditData;
+    
+    // Get edit page elements
+    const editPageTitle = document.getElementById('editPageTitle');
+    const profileColorInput = document.getElementById('editProfileColorInput');
+    const deleteButton = document.getElementById('editDeleteButton');
+    
+    // Populate form fields
+    if (editPageTitle) {
+      editPageTitle.value = isNewProfile ? '' : (profileData?.profileName || profileName || '');
+      editPageTitle.placeholder = isNewProfile ? 'New Profile Name' : 'Profile Name';
+    }
+    
+    if (profileColorInput) {
+      const profileColor = profileData?.colour || '#ff9823';
+      profileColorInput.value = profileColor;
+      this.updateTitleColorTheme(profileColor);
+    }
+    
+    // Set website pills state
+    this.setWebsitePillsState(profileData?.allowedWebsites || ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com']);
+    
+    // Hide delete button for new profiles
+    if (deleteButton) {
+      deleteButton.style.display = isNewProfile ? 'none' : 'block';
+    }
+    
+    // Set up chip system
+    this.updateEditPageChips();
+    this.setupEditPageEventListeners();
+  }
+
+  setWebsitePillsState(allowedWebsites) {
+    const websitePills = document.querySelectorAll('.website-pill');
+    websitePills.forEach(pill => {
+      const website = pill.dataset.website;
+      if (allowedWebsites.includes(website)) {
+        pill.classList.add('active');
+      } else {
+        pill.classList.remove('active');
+      }
+    });
+  }
+
+  getSelectedWebsites() {
+    const activePills = document.querySelectorAll('.website-pill.active');
+    return Array.from(activePills).map(pill => pill.dataset.website);
+  }
+
+  updateEditPageChips() {
+    if (!this.currentEditData) return;
+    
+    const whitelistChips = document.getElementById('editWhitelistChips');
+    const blacklistChips = document.getElementById('editBlacklistChips');
+    
+    if (whitelistChips) {
+      this.renderEditChips(whitelistChips, this.currentEditData.whitelistItems);
+    }
+    
+    if (blacklistChips) {
+      this.renderEditChips(blacklistChips, this.currentEditData.blacklistItems);
+    }
+  }
+
+  updateTitleColorTheme(color) {
+    const editPageTitle = document.getElementById('editPageTitle');
+    if (!editPageTitle) return;
+    
+    // Set title text color
+    editPageTitle.style.color = color;
+    
+    // Update CSS custom properties for focus styling
+    document.documentElement.style.setProperty('--edit-title-color', color);
+    
+    // Convert hex to RGB for transparent background
+    const r = parseInt(color.slice(1, 3), 16);
+    const g = parseInt(color.slice(3, 5), 16);
+    const b = parseInt(color.slice(5, 7), 16);
+    
+    document.documentElement.style.setProperty('--edit-title-color-transparent', `rgba(${r}, ${g}, ${b}, 0.1)`);
+  }
+
+  renderEditChips(container, items) {
+    container.innerHTML = '';
+    items.forEach((item, index) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = `
+        <span class="chip-text">${item}</span>
+        <span class="chip-remove" data-index="${index}">×</span>
+      `;
+      container.appendChild(chip);
+    });
+  }
+
+  setupEditPageEventListeners() {
+    // Remove existing listeners to avoid duplicates
+    if (this.editPageListenersSetup) return;
+    this.editPageListenersSetup = true;
+    
+    // Back button
+    const backButton = document.getElementById('editBackButton');
+    if (backButton) {
+      backButton.addEventListener('click', () => {
+        this.closeEditDialog();
+      });
+    }
+    
+    // Save button
+    const saveButton = document.getElementById('editSaveButton');
+    if (saveButton) {
+      saveButton.addEventListener('click', () => {
+        this.saveEditProfile();
+      });
+    }
+    
+    // Delete button
+    const deleteButton = document.getElementById('editDeleteButton');
+    if (deleteButton) {
+      deleteButton.addEventListener('click', () => {
+        this.deleteEditProfile();
+      });
+    }
+    
+    // Tab switching
+    const whitelistTab = document.getElementById('editWhitelistTab');
+    const blacklistTab = document.getElementById('editBlacklistTab');
+    
+    if (whitelistTab && blacklistTab) {
+      whitelistTab.addEventListener('click', () => {
+        this.switchEditTab('whitelist');
+      });
+      
+      blacklistTab.addEventListener('click', () => {
+        this.switchEditTab('blacklist');
+      });
+    }
+    
+    // Add item input
+    const addItemInput = document.getElementById('editAddItemInput');
+    if (addItemInput) {
+      addItemInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          this.addEditItem(addItemInput.value);
+          addItemInput.value = '';
+        }
+      });
+    }
+    
+    // Clear button
+    const clearButton = document.getElementById('editClearButton');
+    if (clearButton) {
+      clearButton.addEventListener('click', () => {
+        this.clearEditList();
+      });
+    }
+
+    // Website pills click handlers
+    const websitePills = document.querySelectorAll('.website-pill');
+    websitePills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        pill.classList.toggle('active');
+      });
+    });
+    
+    // Title input focus/blur for color picker toggle
+    const editPageTitle = document.getElementById('editPageTitle');
+    const editProfileColorInput = document.getElementById('editProfileColorInput');
+    
+    if (editPageTitle && editProfileColorInput) {
+      let hideTimeout;
+      const titleContainer = document.querySelector('.edit-title-container');
+      
+      const showColorPicker = () => {
+        clearTimeout(hideTimeout);
+        editProfileColorInput.style.display = 'block';
+      };
+      
+      const hideColorPickerImmediate = () => {
+        clearTimeout(hideTimeout);
+        editProfileColorInput.style.display = 'none';
+      };
+      
+      const hideColorPicker = () => {
+        hideTimeout = setTimeout(() => {
+          editProfileColorInput.style.display = 'none';
+        }, 150);
+      };
+      
+      let colorPickerOpen = false;
+      
+      editPageTitle.addEventListener('focus', showColorPicker);
+      editPageTitle.addEventListener('blur', hideColorPicker);
+      
+      // Keep color picker visible when it's being used
+      editProfileColorInput.addEventListener('focus', () => {
+        clearTimeout(hideTimeout);
+        colorPickerOpen = true;
+      });
+      
+      // Hide when color is selected
+      editProfileColorInput.addEventListener('change', () => {
+        colorPickerOpen = false;
+        this.updateTitleColorTheme(editProfileColorInput.value);
+        hideColorPickerImmediate();
+      });
+      
+      // Detect when native color picker dialog closes
+      window.addEventListener('focus', () => {
+        if (colorPickerOpen && editProfileColorInput.style.display !== 'none') {
+          setTimeout(() => {
+            if (!document.activeElement || document.activeElement !== editProfileColorInput) {
+              colorPickerOpen = false;
+              hideColorPickerImmediate();
+            }
+          }, 50);
+        }
+      });
+      
+      // Hide color picker when clicking outside the title container
+      document.addEventListener('click', (e) => {
+        if (titleContainer && !titleContainer.contains(e.target) && 
+            editProfileColorInput.style.display !== 'none' && !colorPickerOpen) {
+          hideColorPickerImmediate();
+        }
+      });
+    }
+    
+    // Chip removal (using event delegation)</text>
+    const whitelistChips = document.getElementById('editWhitelistChips');
+    const blacklistChips = document.getElementById('editBlacklistChips');
+    
+    if (whitelistChips) {
+      whitelistChips.addEventListener('click', (e) => {
+        if (e.target.classList.contains('chip-remove')) {
+          const index = parseInt(e.target.dataset.index);
+          this.removeEditItem('whitelist', index);
+        }
+      });
+    }
+    
+    if (blacklistChips) {
+      blacklistChips.addEventListener('click', (e) => {
+        if (e.target.classList.contains('chip-remove')) {
+          const index = parseInt(e.target.dataset.index);
+          this.removeEditItem('blacklist', index);
+        }
+      });
+    }
+  }
+
+  switchEditTab(tab) {
+    if (!this.currentEditData) return;
+    
+    this.currentEditData.activeTab = tab;
+    
+    const whitelistTab = document.getElementById('editWhitelistTab');
+    const blacklistTab = document.getElementById('editBlacklistTab');
+    const whitelistContent = document.getElementById('editWhitelistContent');
+    const blacklistContent = document.getElementById('editBlacklistContent');
+    
+    if (tab === 'whitelist') {
+      whitelistTab?.classList.add('active');
+      blacklistTab?.classList.remove('active');
+      whitelistContent?.classList.add('active');
+      blacklistContent?.classList.remove('active');
+    } else {
+      blacklistTab?.classList.add('active');
+      whitelistTab?.classList.remove('active');
+      blacklistContent?.classList.add('active');
+      whitelistContent?.classList.remove('active');
+    }
+  }
+
+  addEditItem(item) {
+    if (!this.currentEditData || !item || item.trim() === '') return;
+    
+    const trimmedItem = item.trim();
+    const { activeTab } = this.currentEditData;
+    
+    if (activeTab === 'whitelist') {
+      if (!this.currentEditData.whitelistItems.includes(trimmedItem)) {
+        this.currentEditData.whitelistItems.push(trimmedItem);
+      }
+    } else {
+      if (!this.currentEditData.blacklistItems.includes(trimmedItem)) {
+        this.currentEditData.blacklistItems.push(trimmedItem);
+      }
+    }
+    
+    this.updateEditPageChips();
+  }
+
+  removeEditItem(listType, index) {
+    if (!this.currentEditData) return;
+    
+    if (listType === 'whitelist') {
+      this.currentEditData.whitelistItems.splice(index, 1);
+    } else {
+      this.currentEditData.blacklistItems.splice(index, 1);
+    }
+    
+    this.updateEditPageChips();
+  }
+
+  clearEditList() {
+    if (!this.currentEditData) return;
+    
+    const { activeTab } = this.currentEditData;
+    
+    if (activeTab === 'whitelist') {
+      this.currentEditData.whitelistItems = [];
+    } else {
+      this.currentEditData.blacklistItems = [];
+    }
+    
+    this.updateEditPageChips();
+  }
+
+  saveEditProfile() {
+    if (!this.currentEditData) return;
+    
+    const { profileName, isNewProfile, currentEnabledState } = this.currentEditData;
+    
+    // Get form data
+    const editPageTitle = document.getElementById('editPageTitle');
+    const profileColorInput = document.getElementById('editProfileColorInput');
+    
+    const formData = {
+      originalProfileName: isNewProfile ? null : profileName,
+      profileName: editPageTitle?.value.trim() || '',
+      colour: profileColorInput?.value || '#ff9823',
+      isEnabled: currentEnabledState,
+      whitelist: [...this.currentEditData.whitelistItems],
+      blacklist: [...this.currentEditData.blacklistItems],
+      allowedWebsites: this.getSelectedWebsites()
+    };
+    
+    // Validate form data
+    if (!formData.profileName) {
+      alert('Profile name is required');
+      editPageTitle?.focus();
+      return;
+    }
+    
+    // Emit event to save profile data
+    const actionType = isNewProfile ? 'createProfile' : 'saveProfile';
+    this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
+      action: actionType,
+      profileData: formData
+    });
+    
+    this.closeEditDialog();
+  }
+
+  deleteEditProfile() {
+    if (!this.currentEditData || this.currentEditData.isNewProfile) return;
+    
+    const { profileName } = this.currentEditData;
+    const confirmDelete = confirm(`Are you sure you want to delete the profile "${profileName}"? This action cannot be undone.`);
+    
+    if (confirmDelete) {
+      this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_DELETED, {
+        profileName: profileName
+      });
+      
+      this.closeEditDialog();
     }
   }
 
