@@ -762,7 +762,6 @@ export class UIManager {
     // Get edit page elements
     const editPageTitle = document.getElementById('editPageTitle');
     const profileColorInput = document.getElementById('editProfileColorInput');
-    const allowedWebsitesInput = document.getElementById('editAllowedWebsitesInput');
     const deleteButton = document.getElementById('editDeleteButton');
     
     // Populate form fields
@@ -777,10 +776,8 @@ export class UIManager {
       this.updateTitleColorTheme(profileColor);
     }
     
-    if (allowedWebsitesInput) {
-      const allowedWebsitesItems = profileData?.allowedWebsites || ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'];
-      allowedWebsitesInput.value = Array.isArray(allowedWebsitesItems) ? allowedWebsitesItems.join('\n') : '';
-    }
+    // Set website pills state
+    this.setWebsitePillsState(profileData?.allowedWebsites || ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com']);
     
     // Hide delete button for new profiles
     if (deleteButton) {
@@ -790,6 +787,23 @@ export class UIManager {
     // Set up chip system
     this.updateEditPageChips();
     this.setupEditPageEventListeners();
+  }
+
+  setWebsitePillsState(allowedWebsites) {
+    const websitePills = document.querySelectorAll('.website-pill');
+    websitePills.forEach(pill => {
+      const website = pill.dataset.website;
+      if (allowedWebsites.includes(website)) {
+        pill.classList.add('active');
+      } else {
+        pill.classList.remove('active');
+      }
+    });
+  }
+
+  getSelectedWebsites() {
+    const activePills = document.querySelectorAll('.website-pill.active');
+    return Array.from(activePills).map(pill => pill.dataset.website);
   }
 
   updateEditPageChips() {
@@ -899,33 +913,37 @@ export class UIManager {
         this.clearEditList();
       });
     }
+
+    // Website pills click handlers
+    const websitePills = document.querySelectorAll('.website-pill');
+    websitePills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        pill.classList.toggle('active');
+      });
+    });
     
-    // Title input focus/blur for pencil icon and color picker toggle
+    // Title input focus/blur for color picker toggle
     const editPageTitle = document.getElementById('editPageTitle');
-    const editTitlePencil = document.getElementById('editTitlePencil');
     const editProfileColorInput = document.getElementById('editProfileColorInput');
     
-    if (editPageTitle && editTitlePencil && editProfileColorInput) {
+    if (editPageTitle && editProfileColorInput) {
       let hideTimeout;
       const titleContainer = document.querySelector('.edit-title-container');
       
       const showColorPicker = () => {
         clearTimeout(hideTimeout);
-        editTitlePencil.style.display = 'none';
         editProfileColorInput.style.display = 'block';
-      };
-      
-      const hideColorPicker = () => {
-        hideTimeout = setTimeout(() => {
-          editTitlePencil.style.display = 'block';
-          editProfileColorInput.style.display = 'none';
-        }, 150);
       };
       
       const hideColorPickerImmediate = () => {
         clearTimeout(hideTimeout);
-        editTitlePencil.style.display = 'block';
         editProfileColorInput.style.display = 'none';
+      };
+      
+      const hideColorPicker = () => {
+        hideTimeout = setTimeout(() => {
+          editProfileColorInput.style.display = 'none';
+        }, 150);
       };
       
       let colorPickerOpen = false;
@@ -1066,7 +1084,6 @@ export class UIManager {
     // Get form data
     const editPageTitle = document.getElementById('editPageTitle');
     const profileColorInput = document.getElementById('editProfileColorInput');
-    const allowedWebsitesInput = document.getElementById('editAllowedWebsitesInput');
     
     const formData = {
       originalProfileName: isNewProfile ? null : profileName,
@@ -1075,7 +1092,7 @@ export class UIManager {
       isEnabled: currentEnabledState,
       whitelist: [...this.currentEditData.whitelistItems],
       blacklist: [...this.currentEditData.blacklistItems],
-      allowedWebsites: (allowedWebsitesInput?.value || '').split('\n').map(item => item.trim()).filter(item => item.length > 0)
+      allowedWebsites: this.getSelectedWebsites()
     };
     
     // Validate form data
