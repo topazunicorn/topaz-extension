@@ -65,7 +65,7 @@ function initialize() {
         { once: true },
       );
       return;
-    }
+    } 
     console.time("🧠 TOPAZ INITIAL: Controller Enable Time");
     console.log("🧠 TOPAZ INITIAL: Starting controller.enable()");
 

@@ -98,6 +98,7 @@ class BackgroundController {
       [MESSAGE_TYPES.EXTENSION_TOGGLED]: this.handleExtensionToggled.bind(this),
       [MESSAGE_TYPES.GET_EXTENSION_STATE]: this.handleGetExtensionState.bind(this),
       [MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE]: this.handleAnalyzeGridStructure.bind(this),
+      [MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED]: this.handleCheckAnalysisRequired.bind(this),
       [MESSAGE_TYPES.GET_PROFILE_DATA]: this.handleGetProfileData.bind(this),
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
@@ -282,11 +283,8 @@ class BackgroundController {
       tabId: data.tabId,
       reason: 'Popup closed or became unresponsive'
     });
-
     try {
-      // Get the current active tab to determine which hostname to refresh
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      
       if (!tab || !tab.url) {
         this.logger.warn('No active tab found or tab has no URL');
         return;
@@ -300,7 +298,7 @@ class BackgroundController {
         tabId: tab.id,
         url: tab.url
       });
-      // Refresh tabs for this hostname
+
       await this.refreshTabsForHostname(cleanHostname);
       
     } catch (error) {
@@ -322,8 +320,7 @@ class BackgroundController {
       // Get all tabs
       const allTabs = await this.tabManager.getAllTabs();
       console.log('🔍 [BACKGROUND] Total tabs found:', allTabs.length);
-      
-      // Filter tabs that match the hostname
+
       const matchingTabs = allTabs.filter(tab => {
         if (!tab.url) return false;
         
@@ -407,7 +404,6 @@ class BackgroundController {
       });
     }
   }
-
   /**
    * Handle extension toggled message
    */
@@ -463,7 +459,28 @@ class BackgroundController {
     }
   }
 
-  // Analysis Handler Methods
+
+  async handleCheckAnalysisRequired(message, sender) {
+    this.logger.debug('Analysis requirement check requested', {
+      tabId: sender.tab?.id,
+      url: sender.tab?.url
+    });
+
+    // Check if there are any enabled profiles
+    const allProfiles = this.stateManager.getProfiles();
+    const hasActiveProfiles = allProfiles.some(profile => profile.isEnabled);
+
+    this.logger.debug('Analysis requirement check result', {
+      tabId: sender.tab?.id,
+      totalProfiles: allProfiles.length,
+      hasActiveProfiles
+    });
+
+    return {
+      analysisRequired: hasActiveProfiles
+    };
+  }
+
   /**
    * Handle analyze grid structure message
    */
@@ -525,7 +542,7 @@ class BackgroundController {
       //   });
       //   return;
       // }
-
+      
       // Get tags from enabled profiles that are allowed on the current site
       const allProfiles = this.stateManager.getProfiles();
       const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
