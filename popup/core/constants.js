@@ -32,6 +32,8 @@ export const POPUP_EVENTS = {
   UI_RENDERED: 'ui:rendered',
   UI_REFRESHED: 'ui:refreshed',
   UI_ERROR: 'ui:error',
+  UI_SHOW_ERROR_DIALOG: 'ui:showErrorDialog',
+  UI_EXIT_EDIT_MODE: 'ui:exitEditMode',
   UI_LOADING_START: 'ui:loadingStart',
   UI_LOADING_END: 'ui:loadingEnd',
   
