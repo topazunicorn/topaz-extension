@@ -363,15 +363,18 @@ body {
     background: #333;
     border: 1px solid #444;
     color: #999;
-    width: 28px;
     height: 28px;
-    border-radius: 50%;
+    padding: 0 8px;
+    border-radius: 14px;
     cursor: pointer;
     transition: all 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 4px;
     flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 500;
 }
 
 .edit-profiles-button:hover {

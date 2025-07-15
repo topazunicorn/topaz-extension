@@ -650,7 +650,7 @@ export class UIManager {
     // Create custom pill element
     const customPill = document.createElement('button');
     customPill.className = 'profile-chip custom-pill';
-    customPill.innerHTML = '<span class="profile-name">custom</span>';
+    customPill.innerHTML = '<span class="profile-name">add</span>';
     customPill.title = 'Create new custom profile';
     
     // Add click event listener
@@ -1119,6 +1119,7 @@ export class UIManager {
     });
     
     this.closeEditDialog();
+    this.exitEditMode();
   }
 
   deleteEditProfile() {
@@ -1133,6 +1134,7 @@ export class UIManager {
       });
       
       this.closeEditDialog();
+      this.exitEditMode();
     }
   }
 
