@@ -413,7 +413,6 @@ body {
 
 .profile-chip:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
 }
 
 .profile-chip:active {
@@ -442,7 +441,6 @@ body {
 .profile-chip.edit-mode:hover {
     border-style: solid;
     transform: scale(1.05);
-    box-shadow: 0 6px 12px rgba(255, 152, 35, 0.3);
 }
 
 .custom-pill {
@@ -729,34 +727,27 @@ body {
     align-items: center;
     background: #333;
     color: white;
-    padding: 3px 8px;
-    border-radius: 12px;
-    font-size: 10px;
-    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 600;
     transition: all 0.2s ease;
     cursor: pointer;
-    gap: 4px;
 }
 
 .edit-chip-system .chip:hover {
-    background: #444;
+    background: #cc4444;
+    transform: scale(0.95);
 }
 
 .edit-chip-system .chip-text {
     white-space: nowrap;
+    max-width: 30ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.edit-chip-system .chip-remove {
-    font-size: 12px;
-    font-weight: bold;
-    cursor: pointer;
-    opacity: 0.7;
-    transition: opacity 0.2s ease;
-}
 
-.edit-chip-system .chip-remove:hover {
-    opacity: 1;
-}
 
 .edit-chip-system .add-item-container {
     display: flex;
@@ -785,7 +776,7 @@ body {
     color: #666;
 }
 
-.edit-chip-system .clear-button {
+.edit-chip-system .reset-button {
     background: #333;
     border: 1px solid #444;
     color: #999;
@@ -800,13 +791,13 @@ body {
     flex-shrink: 0;
 }
 
-.edit-chip-system .clear-button:hover {
+.edit-chip-system .reset-button:hover {
     background: #444;
-    color: #ff6b6b;
-    border-color: #ff6b6b;
+    color: #4a9eff;
+    border-color: #4a9eff;
 }
 
-.edit-chip-system .clear-button:active {
+.edit-chip-system .reset-button:active {
     transform: scale(0.95);
 }
 
@@ -822,15 +813,11 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 6px 12px;
+    padding: 8px 12px;
     border-radius: 14px;
-    font-size: 11px;
-    font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
     border: 2px solid transparent;
-    text-transform: lowercase;
-    letter-spacing: 0.3px;
     outline: none;
     flex: 1;
     min-width: 0;
@@ -856,6 +843,13 @@ body {
     background: #ff9823;
     color: #1a1a1a;
     border-color: #ff9823;
+}
+
+.website-pill svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    transition: all 0.2s ease;
 }
 
 
