@@ -27,6 +27,9 @@ class MessageHandler {
       case MESSAGE_TYPES.ENABLE:
         this.handleEnable(message, sendResponse);
         break;
+      case MESSAGE_TYPES.ERROR:
+        this.handleError(message, sendResponse);
+        break;
       case MESSAGE_TYPES.HIDE_GRID_CHILDREN:
         this.handleHideGridChildren(message, sendResponse);
         break;
@@ -71,6 +74,18 @@ class MessageHandler {
       config: message.config, 
       sendResponse 
     });
+  }
+
+  /**
+   * Handle ERROR message
+   */
+  handleError(message, sendResponse) {
+    this.eventBus.emit('message:error', { 
+      errorMessage: message.errorMessage,
+      errorType: message.errorType || 'general',
+      sendResponse 
+    });
+    sendResponse(this.createResponse(true, 'Error message received'));
   }
 
   /**

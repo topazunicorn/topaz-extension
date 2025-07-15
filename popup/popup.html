@@ -163,10 +163,52 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="error-message" style="display: none; color: #ff4444; background: rgba(255, 68, 68, 0.1); border: 1px solid #ff4444; padding: 8px; margin: 12px 0; border-radius: 4px; font-size: 13px;"></div>
                         <div class="dialog-footer">
                             <button class="dialog-cancel">Cancel</button>
                             <button class="dialog-delete" id="dialogDeleteButton" title="Delete Profile">Delete</button>
                             <button class="dialog-save">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Error Dialog Template -->
+            <template id="errorDialogTemplate">
+                <div class="confirmation-overlay">
+                    <div class="confirmation-popup">
+                        <div class="confirmation-icon" style="color: #ff6b6b;">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="8" x2="12" y2="12"></line>
+                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                            </svg>
+                        </div>
+                        <h3 class="confirmation-title error-dialog-title"></h3>
+                        <p class="confirmation-message error-dialog-message"></p>
+                        <div class="confirmation-buttons">
+                            <button class="confirmation-button confirm error-dialog-ok">OK</button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- Confirmation Dialog Template -->
+            <template id="confirmationDialogTemplate">
+                <div class="confirmation-overlay">
+                    <div class="confirmation-popup">
+                        <div class="confirmation-icon">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="8" x2="12" y2="12"></line>
+                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                            </svg>
+                        </div>
+                        <h3 class="confirmation-title confirmation-dialog-title"></h3>
+                        <p class="confirmation-message confirmation-dialog-message"></p>
+                        <div class="confirmation-buttons">
+                            <button class="confirmation-button cancel confirmation-dialog-cancel">Cancel</button>
+                            <button class="confirmation-button confirm confirmation-dialog-confirm">OK</button>
                         </div>
                     </div>
                 </div>

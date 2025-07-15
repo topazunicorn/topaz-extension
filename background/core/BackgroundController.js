@@ -490,18 +490,47 @@ class BackgroundController {
       url: sender.tab?.url
     });
 
-    // Check if there are any enabled profiles
     const allProfiles = this.stateManager.getProfiles();
-    const hasActiveProfiles = allProfiles.some(profile => profile.isEnabled);
+    const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+    if (enabledProfiles.length === 0) {
+      this.logger.debug('No enabled profiles found');
+      return {
+        analysisRequired: false
+      };
+    }
+    const url = sender.tab?.url;
+    if (!url) {
+      this.logger.warn('No URL available for analysis requirement check');
+      return {
+        analysisRequired: false
+      };
+    }
+
+    const hostname = new URL(url).hostname.toLowerCase();
+    const cleanHostname = hostname.replace(/^www\./, '');
+    
+    const applicableProfiles = enabledProfiles.filter(profile => {
+      return profile.allowedWebsites.some(allowedSite => {
+        return cleanHostname === allowedSite || 
+               cleanHostname.endsWith('.' + allowedSite);
+      });
+    });
+
+    const hasApplicableProfiles = applicableProfiles.length > 0;
 
     this.logger.debug('Analysis requirement check result', {
       tabId: sender.tab?.id,
+      hostname: cleanHostname,
       totalProfiles: allProfiles.length,
-      hasActiveProfiles
+      enabledProfiles: enabledProfiles.length,
+      enabledProfileNames: enabledProfiles.map(p => p.profileName),
+      applicableProfiles: applicableProfiles.length,
+      applicableProfileNames: applicableProfiles.map(p => p.profileName),
+      hasApplicableProfiles
     });
 
     return {
-      analysisRequired: hasActiveProfiles
+      analysisRequired: hasApplicableProfiles
     };
   }
 
@@ -608,7 +637,6 @@ class BackgroundController {
         blacklistCount: blacklistToSend.length
       });
 
-      // Call API to analyze grid structure with tags
       const result = await this.api.fetchDistractingChunks(gridStructure, url, whitelistToSend, blacklistToSend);
 
       if (result.success && result.data && Array.isArray(result.data)) {
@@ -637,7 +665,15 @@ class BackgroundController {
           error: result.error
         });
 
-        // Emit analysis complete event with failure
+        // Send error message to the tab if API failed
+        if (result.error) {
+          await this.tabManager.sendMessageToTab(tabId, {
+            type: MESSAGE_TYPES.ERROR,
+            errorMessage: result.error,
+            errorType: 'api_error'
+          });
+        }
+
         this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
           tabId,
           url,
@@ -651,7 +687,13 @@ class BackgroundController {
         error: error.message
       });
 
-      // Emit analysis complete event with error
+      // Send error message to the tab
+      await this.tabManager.sendMessageToTab(tabId, {
+        type: MESSAGE_TYPES.ERROR,
+        errorMessage: error.message,
+        errorType: 'analysis_error'
+      });
+
       this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
         tabId,
         url,
@@ -660,7 +702,6 @@ class BackgroundController {
       });
     }
   }
-
   // COMMENTED OUT: Auth Handler Methods (functionality disabled)
   // async handleGetAuthState(message, sender) {
   //   this.logger.debug('Get auth state requested');

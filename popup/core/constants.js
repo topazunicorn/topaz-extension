@@ -45,6 +45,7 @@ export const POPUP_EVENTS = {
   DATA_PROFILES_UPDATED: 'data:profilesUpdated',
   DATA_PROFILE_REQUESTED: 'data:profileRequested',
   DATA_PROFILE_RECEIVED: 'data:profileReceived',
+  DATA_PROFILE_SAVE_RESULT: 'data:profileSaveResult',
   
   // User interaction events
   USER_PROFILE_TOGGLED: 'user:profileToggled',

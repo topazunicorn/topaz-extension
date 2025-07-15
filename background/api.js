@@ -245,7 +245,19 @@ class API {
 
       if (!response.ok) {
         console.error(`🌐 API: Request failed - HTTP ${response.status}: ${response.statusText}`);
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        
+        // Try to get the actual error message from the response body
+        let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+        try {
+          const errorData = await response.json();
+          if (errorData && errorData.detail) {
+            errorMessage = errorData.detail;
+          }
+        } catch (parseError) {
+          console.warn('🌐 API: Could not parse error response, using default message');
+        }
+        
+        throw new Error(errorMessage);
       }
 
       console.log(`🌐 API: Request successful - Status: ${response.status}`);

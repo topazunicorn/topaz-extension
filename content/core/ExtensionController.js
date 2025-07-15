@@ -58,6 +58,10 @@ class ExtensionController {
       this.handleUrlChanged(url);
     });
 
+    this.eventBus.on("message:error", ({ errorMessage, errorType, sendResponse }) => {
+      this.handleError(errorMessage, errorType, sendResponse);
+    });
+
     this.eventBus.on(EVENTS.CONFIG_UPDATED, (config) => {
       this.handleConfigUpdate(config);
     });
@@ -715,6 +719,17 @@ class ExtensionController {
       sendResponse(
         this.messageHandler.createResponse(false, `Error restoring elements: ${error.message}`),
       );
+    }
+  }
+
+  handleError(errorMessage, errorType, sendResponse) {
+    console.log(`🚨 TOPAZ ERROR: ${errorType}:`, errorMessage);
+    
+    // Show error notification using the notification manager
+    this.notificationManager.showError(errorMessage, errorType);
+    
+    if (sendResponse) {
+      sendResponse(this.messageHandler.createResponse(true, "Error notification displayed"));
     }
   }
 

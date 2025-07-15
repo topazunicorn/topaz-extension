@@ -5,6 +5,7 @@ const MESSAGE_TYPES = {
   CONTENT_BLOCKED: "CONTENT_BLOCKED",
   DISABLE: "DISABLE",
   ENABLE: "ENABLE",
+  ERROR: "ERROR",
   GET_CONFIG: "GET_CONFIG",
   HIDE_GRID_CHILDREN: "HIDE_GRID_CHILDREN",
   STOP_OBSERVING: "STOP_OBSERVING",
@@ -31,7 +32,10 @@ const CSS_CLASSES = {
   NOTIFICATION_VISIBLE: "topaz-notification-visible",
   NOTIFICATION_HIDING: "topaz-notification-hiding",
   NOTIFICATION_FADED: "topaz-notification-faded",
-  NOTIFICATION_COUNTER_POP: "topaz-notification-counter-pop"
+  NOTIFICATION_COUNTER_POP: "topaz-notification-counter-pop",
+  NOTIFICATION_ERROR: "topaz-notification-error",
+  NOTIFICATION_ERROR_TITLE: "topaz-notification-error-title",
+  NOTIFICATION_ERROR_MESSAGE: "topaz-notification-error-message"
 };
 
 const DATA_ATTRIBUTES = {
