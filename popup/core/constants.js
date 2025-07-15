@@ -18,7 +18,10 @@ export const MESSAGE_TYPES = {
   
   // Content script communication
   UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
-  RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS'
+  RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
+  
+  // Grid analysis
+  CHECK_ANALYSIS_REQUIRED: 'CHECK_ANALYSIS_REQUIRED'
 };
 
 // Internal EventBus events for popup

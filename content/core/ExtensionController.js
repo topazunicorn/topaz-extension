@@ -16,8 +16,8 @@ class ExtensionController {
   }
 
   setupEventListeners() {
-    this.eventBus.on(EVENTS.DOM_MUTATED, (data) => {
-      this.handleDOMMutation(data);
+    this.eventBus.on(EVENTS.DOM_MUTATED, async (data) => {
+      await this.handleDOMMutation(data);
     });
 
     this.eventBus.on("message:disable", ({ sendResponse }) => {
@@ -109,7 +109,7 @@ class ExtensionController {
     
     if (!shouldSkip) {
       console.time("🧠 TOPAZ INITIAL: Grid Detection");
-      this.performInitialExtraction();
+      await this.performInitialExtraction();
       console.timeEnd("🧠 TOPAZ INITIAL: Grid Detection");
     } else {
       console.log('🚫 TOPAZ INITIAL: Skipping extraction due to config');
@@ -129,11 +129,19 @@ class ExtensionController {
     this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
   }
 
-  performInitialExtraction() {
+  async performInitialExtraction() {
     if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
       return;
     }
     console.log("🧠 TOPAZ INITIAL: Performing initial extraction");
+    
+    // Check if analysis is required before doing any work
+    const analysisRequired = await this.checkAnalysisRequired();
+    if (!analysisRequired) {
+      console.log("🚫 TOPAZ INITIAL: No active profiles, skipping extraction");
+      return;
+    }
+    
     this.gridManager.findAllGridContainers();
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
@@ -260,7 +268,7 @@ class ExtensionController {
     await this.configManager.setConfigFromUrl(url);
   }
 
-  handleDOMMutation(data) {
+  async handleDOMMutation(data) {
     // Log detailed mutation information with actual DOM objects
     console.group(`🔄 DOM MUTATION DETECTED - ${data.mutations?.length || 0} mutations`);
     console.log('Full mutation data:', data);
@@ -314,6 +322,14 @@ class ExtensionController {
       console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extraction should be skipped (likely due to URL filtering or configuration)`);
       return;
     }
+    
+    // Check if analysis is required before doing any work
+    const analysisRequired = await this.checkAnalysisRequired();
+    if (!analysisRequired) {
+      console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: No active profiles`);
+      return;
+    }
+    
     console.log(`[Topaz mutation] ✅ Processing DOM mutation - URL: ${window.location.href}`);
     const previousGrids = this.gridManager.getAllGrids().map((grid) => ({
       id: grid.id,
@@ -469,7 +485,23 @@ class ExtensionController {
       }
     }
   }
-  sendGridStructureForAnalysis(gridStructure) {
+  async checkAnalysisRequired() {
+    try {
+      const response = await this.messageHandler
+        .sendMessageToBackground({
+          type: MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED,
+          gridStructure: null, // Not needed for the check
+        });
+
+      return response.analysisRequired;
+    } catch (error) {
+      // If check fails, assume analysis is required and continue
+      console.warn('Failed to check if analysis is required, assuming analysis is needed:', error);
+      return true;
+    }
+  }
+
+  async sendGridStructureForAnalysis(gridStructure) {
     if (this.isDisabled || !gridStructure || gridStructure.totalGrids === 0) {
       return;
     }
@@ -480,6 +512,12 @@ class ExtensionController {
       }
       this.analysisTimeout = null;
     }, TIMINGS.ANALYSIS_TIMEOUT);
+
+    // Check if analysis is required
+    const analysisRequired = await this.checkAnalysisRequired();
+    if (!analysisRequired) {
+      return;
+    }
 
     console.groupCollapsed(
       "%c📡 API REQUEST SENT - Grid Analysis",
@@ -509,7 +547,6 @@ class ExtensionController {
       });
     }
     console.groupEnd();
-
     this.messageHandler
       .sendMessageToBackground({
         type: MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE,
