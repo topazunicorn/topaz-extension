@@ -47,13 +47,13 @@ class PopupController {
     });
     
     this.eventBus.on(POPUP_EVENTS.USER_PROFILE_TOGGLED, async (data) => {
-      const activeProfiles = await this.profileState.handleProfileToggle(data.profileName);
-      const result = await this.messageManager.saveProfileToggleToBackground(activeProfiles);
+      const toggleResult = await this.profileState.handleProfileToggle(data.profileName);
+      const result = await this.messageManager.saveProfileToggleToBackground(toggleResult.activeProfiles, toggleResult.profileConfigs);
       if (result.success) {
         this.eventBus.emit(POPUP_EVENTS.DATA_PROFILES_UPDATED, {
           action: 'profileToggled',
           profileName: data.profileName,
-          activeProfiles: activeProfiles
+          activeProfiles: toggleResult.activeProfiles
         });
       } else {
         this.eventBus.emit(POPUP_EVENTS.STATE_ERROR, { 

@@ -61,6 +61,8 @@ export const POPUP_EVENTS = {
   BACKGROUND_MESSAGE_RECEIVED: 'background:messageReceived',
   BACKGROUND_MESSAGE_SENT: 'background:messageSent',
   BACKGROUND_MESSAGE_ERROR: 'background:messageError',
+  BACKGROUND_MESSAGE_SEND: 'background:messageSend',
+  BACKGROUND_MESSAGE_RESPONSE: 'background:messageResponse',
   
   // State events
   STATE_CHANGED: 'state:changed',

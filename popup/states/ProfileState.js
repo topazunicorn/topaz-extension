@@ -24,16 +24,89 @@ export class ProfileState {
       whitelist: [],
       blacklist: []
     };
-
-    // Setup event listeners
     this.setupEventListeners();
   }
-
   setupEventListeners() {
-    // Listen for profile data requests
     this.eventBus.on(POPUP_EVENTS.DATA_PROFILE_REQUESTED, (data) => {
       console.log('📥 [PROFILES] ProfileState received DATA_PROFILE_REQUESTED:', data);
       this.handleProfileDataRequest(data);
+    });
+    this.eventBus.on(POPUP_EVENTS.USER_PROFILE_UPDATED, async (data) => {
+      console.log('📥 [PROFILES] ProfileState received USER_PROFILE_UPDATED:', data);
+      
+      if (data.action === 'saveProfile') {
+        console.log('💾 [PROFILES] Handling profile save action:', data.profileData);
+        // Save the profile data
+        const result = await this.saveProfileData(data.profileData);
+        
+        if (result.success) {
+          console.log('✅ [PROFILES] Profile saved successfully');
+          
+          // Emit success event for UI feedback
+          this.eventBus.emit(POPUP_EVENTS.DATA_PROFILES_UPDATED, {
+            action: 'profileSaved',
+            profileName: data.profileData.profileName,
+            originalProfileName: data.profileData.originalProfileName
+          });
+        } else {
+          console.error('❌ [PROFILES] Failed to save profile:', result.error);
+          
+          // Emit error event
+          this.eventBus.emit(POPUP_EVENTS.STATE_ERROR, {
+            error: 'Failed to save profile',
+            details: result.error
+          });
+        }
+      } else if (data.action === 'createProfile') {
+        console.log('➕ [PROFILES] Handling profile create action:', data.profileData);
+        // Create the new profile
+        const result = await this.createNewProfile(data.profileData);
+        
+        if (result.success) {
+          console.log('✅ [PROFILES] Profile created successfully');
+          
+          // Emit success event for UI feedback
+          this.eventBus.emit(POPUP_EVENTS.DATA_PROFILES_UPDATED, {
+            action: 'profileCreated',
+            profileName: data.profileData.profileName
+          });
+        } else {
+          console.error('❌ [PROFILES] Failed to create profile:', result.error);
+          
+          // Emit error event
+          this.eventBus.emit(POPUP_EVENTS.STATE_ERROR, {
+            error: 'Failed to create profile',
+            details: result.error
+          });
+        }
+      } else {
+        console.log('❓ [PROFILES] Unknown profile update action:', data.action);
+      }
+    });
+
+    this.eventBus.on(POPUP_EVENTS.USER_PROFILE_DELETED, async (data) => {
+      console.log('📥 [PROFILES] ProfileState received USER_PROFILE_DELETED:', data);
+      
+      // Delete the profile
+      const result = await this.deleteProfile(data.profileName);
+      
+      if (result.success) {
+        console.log('✅ [PROFILES] Profile deleted successfully');
+        
+        // Emit success event for UI feedback
+        this.eventBus.emit(POPUP_EVENTS.DATA_PROFILES_UPDATED, {
+          action: 'profileDeleted',
+          profileName: data.profileName
+        });
+      } else {
+        console.error('❌ [PROFILES] Failed to delete profile:', result.error);
+        
+        // Emit error event
+        this.eventBus.emit(POPUP_EVENTS.STATE_ERROR, {
+          error: 'Failed to delete profile',
+          details: result.error
+        });
+      }
     });
   }
 
@@ -65,6 +138,302 @@ export class ProfileState {
         error: `Profile '${profileName}' not found`,
         requestId
       });
+    }
+  }
+
+  /**
+   * Save profile data and update the state
+   * @param {Object} profileData - The profile data to save
+   * @returns {Object} { success: boolean, error?: string }
+   */
+  async saveProfileData(profileData) {
+    try {
+      console.log('💾 [PROFILES] ProfileState.saveProfileData called with:', profileData);
+      
+      const { originalProfileName, profileName, isEnabled, whitelist, blacklist, allowedWebsites } = profileData;
+      
+      // Validate required fields
+      if (!profileName || !profileName.trim()) {
+        return { success: false, error: 'Profile name is required' };
+      }
+      
+      // Check if profile name changed and if new name already exists
+      if (originalProfileName !== profileName && this.profileConfigs[profileName]) {
+        return { success: false, error: 'Profile name already exists' };
+      }
+      
+      // Create the updated profile object with correct field names for background script
+      const updatedProfile = {
+        profileName: profileName.trim(),
+        isEnabled: Boolean(isEnabled),
+        whitelistTags: Array.isArray(whitelist) ? whitelist : [],
+        blacklistTags: Array.isArray(blacklist) ? blacklist : [],
+        allowedWebsites: Array.isArray(allowedWebsites) ? allowedWebsites : ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com']
+      };
+      
+      console.log('📝 [PROFILES] Created updated profile object:', updatedProfile);
+      
+      // If profile name changed, remove old profile and add new one
+      if (originalProfileName !== profileName) {
+        console.log(`🔄 [PROFILES] Profile name changed from "${originalProfileName}" to "${profileName}"`);
+        
+        // Remove old profile
+        delete this.profileConfigs[originalProfileName];
+        
+        // Update active profiles if the original was active
+        if (this.activeProfiles.has(originalProfileName)) {
+          this.activeProfiles.delete(originalProfileName);
+          if (updatedProfile.isEnabled) {
+            this.activeProfiles.add(profileName);
+          }
+        }
+      } else {
+        // Update active profiles based on enabled state
+        if (updatedProfile.isEnabled) {
+          this.activeProfiles.add(profileName);
+        } else {
+          this.activeProfiles.delete(profileName);
+        }
+      }
+      
+      // Update the profile in the configs
+      this.profileConfigs[profileName] = updatedProfile;
+      
+      console.log('📊 [PROFILES] Updated profileConfigs:', this.profileConfigs);
+      console.log('📊 [PROFILES] Updated activeProfiles:', Array.from(this.activeProfiles));
+      
+      // Emit state change event to update UI
+      const eventData = {
+        profiles: this.profileConfigs,
+        activeProfiles: Array.from(this.activeProfiles)
+      };
+      
+      console.log('📡 [PROFILES] Emitting STATE_PROFILES_CHANGED event after save');
+      this.eventBus.emit(POPUP_EVENTS.STATE_PROFILES_CHANGED, eventData);
+      
+      // Send updated profile configs to background script via MessageManager
+      console.log('📤 [PROFILES] Sending updated profile configs to background script');
+      
+      return new Promise((resolve) => {
+        const requestId = `profile-save-${Date.now()}`;
+        
+        // Listen for the response
+        const responseHandler = (responseData) => {
+          if (responseData.originalMessage?.requestId === requestId) {
+            // Remove the listener after handling
+            this.eventBus.off(POPUP_EVENTS.BACKGROUND_MESSAGE_RESPONSE, responseHandler);
+            
+            if (responseData.success) {
+              console.log('✅ [PROFILES] Profile data successfully saved to background');
+              resolve({ success: true });
+            } else {
+              console.error('❌ [PROFILES] Background save failed:', responseData.error);
+              resolve({ 
+                success: false, 
+                error: 'Failed to save to background: ' + (responseData.error || 'Unknown error') 
+              });
+            }
+          }
+        };
+        
+        // Set up response listener
+        this.eventBus.on(POPUP_EVENTS.BACKGROUND_MESSAGE_RESPONSE, responseHandler);
+        
+        // Send the message
+        this.eventBus.emit(POPUP_EVENTS.BACKGROUND_MESSAGE_SEND, {
+          type: MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
+          data: {
+            profiles: Object.values(this.profileConfigs)
+          },
+          requestId
+        });
+      });
+      
+    } catch (error) {
+      console.error('❌ [PROFILES] Error saving profile data:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Create a new profile
+   * @param {Object} profileData - The profile data to create
+   * @returns {Object} { success: boolean, error?: string }
+   */
+  async createNewProfile(profileData) {
+    try {
+      console.log('➕ [PROFILES] ProfileState.createNewProfile called with:', profileData);
+      
+      const { profileName, isEnabled, whitelist, blacklist, allowedWebsites } = profileData;
+      
+      // Validate required fields
+      if (!profileName || !profileName.trim()) {
+        return { success: false, error: 'Profile name is required' };
+      }
+      
+      // Check if profile name already exists
+      if (this.profileConfigs[profileName]) {
+        return { success: false, error: 'Profile name already exists' };
+      }
+      
+      // Create the new profile object with correct field names for background script
+      const newProfile = {
+        profileName: profileName.trim(),
+        isEnabled: Boolean(isEnabled),
+        whitelistTags: Array.isArray(whitelist) ? whitelist : [],
+        blacklistTags: Array.isArray(blacklist) ? blacklist : [],
+        allowedWebsites: Array.isArray(allowedWebsites) ? allowedWebsites : ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com']
+      };
+      
+      console.log('📝 [PROFILES] Created new profile object:', newProfile);
+      
+      // Add the new profile to the configs
+      this.profileConfigs[profileName] = newProfile;
+      
+      // Add to active profiles if enabled
+      if (newProfile.isEnabled) {
+        this.activeProfiles.add(profileName);
+      }
+      
+      console.log('📊 [PROFILES] Updated profileConfigs:', this.profileConfigs);
+      console.log('📊 [PROFILES] Updated activeProfiles:', Array.from(this.activeProfiles));
+      
+      // Emit state change event to update UI
+      const eventData = {
+        profiles: this.profileConfigs,
+        activeProfiles: Array.from(this.activeProfiles)
+      };
+      
+      console.log('📡 [PROFILES] Emitting STATE_PROFILES_CHANGED event after create');
+      this.eventBus.emit(POPUP_EVENTS.STATE_PROFILES_CHANGED, eventData);
+      
+      // Send updated profile configs to background script via MessageManager
+      console.log('📤 [PROFILES] Sending updated profile configs to background script');
+      
+      return new Promise((resolve) => {
+        const requestId = `profile-create-${Date.now()}`;
+        
+        // Listen for the response
+        const responseHandler = (responseData) => {
+          if (responseData.originalMessage?.requestId === requestId) {
+            // Remove the listener after handling
+            this.eventBus.off(POPUP_EVENTS.BACKGROUND_MESSAGE_RESPONSE, responseHandler);
+            
+            if (responseData.success) {
+              console.log('✅ [PROFILES] Profile data successfully created in background');
+              resolve({ success: true });
+            } else {
+              console.error('❌ [PROFILES] Background create failed:', responseData.error);
+              resolve({ 
+                success: false, 
+                error: 'Failed to create in background: ' + (responseData.error || 'Unknown error') 
+              });
+            }
+          }
+        };
+        
+        // Set up response listener
+        this.eventBus.on(POPUP_EVENTS.BACKGROUND_MESSAGE_RESPONSE, responseHandler);
+        
+        // Send the message
+        this.eventBus.emit(POPUP_EVENTS.BACKGROUND_MESSAGE_SEND, {
+          type: MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
+          data: {
+            profiles: Object.values(this.profileConfigs)
+          },
+          requestId
+        });
+      });
+      
+    } catch (error) {
+      console.error('❌ [PROFILES] Error creating profile:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  async deleteProfile(profileName) {
+    try {
+      console.log('🗑️ [PROFILES] ProfileState.deleteProfile called with:', profileName);
+      
+      if (!profileName || !profileName.trim()) {
+        return { success: false, error: 'Profile name is required' };
+      }
+      
+      // Check if profile exists
+      if (!this.profileConfigs[profileName]) {
+        return { success: false, error: 'Profile not found' };
+      }
+      
+      // Prevent deletion of the last profile
+      const profileCount = Object.keys(this.profileConfigs).length;
+      if (profileCount <= 1) {
+        return { success: false, error: 'Cannot delete the last profile' };
+      }
+      
+      // Optional: Prevent deletion of the default profile (uncomment if needed)
+      // if (profileName.toLowerCase() === 'default') {
+      //   return { success: false, error: 'Cannot delete the default profile' };
+      // }
+      
+      // Remove the profile from configs
+      delete this.profileConfigs[profileName];
+      
+      // Remove from active profiles if it was active
+      this.activeProfiles.delete(profileName);
+      
+      console.log('📊 [PROFILES] Updated profileConfigs after deletion:', this.profileConfigs);
+      console.log('📊 [PROFILES] Updated activeProfiles after deletion:', Array.from(this.activeProfiles));
+      
+      // Emit state change event to update UI
+      const eventData = {
+        profiles: this.profileConfigs,
+        activeProfiles: Array.from(this.activeProfiles)
+      };
+      
+      console.log('📡 [PROFILES] Emitting STATE_PROFILES_CHANGED event after delete');
+      this.eventBus.emit(POPUP_EVENTS.STATE_PROFILES_CHANGED, eventData);
+      
+      // Send updated profile configs to background script via MessageManager
+      console.log('📤 [PROFILES] Sending updated profile configs to background script');
+      
+      return new Promise((resolve) => {
+        const requestId = `profile-delete-${Date.now()}`;
+        
+        // Listen for the response
+        const responseHandler = (responseData) => {
+          if (responseData.originalMessage?.requestId === requestId) {
+            // Remove the listener after handling
+            this.eventBus.off(POPUP_EVENTS.BACKGROUND_MESSAGE_RESPONSE, responseHandler);
+            
+            if (responseData.success) {
+              console.log('✅ [PROFILES] Profile data successfully deleted from background');
+              resolve({ success: true });
+            } else {
+              console.error('❌ [PROFILES] Background delete failed:', responseData.error);
+              resolve({ 
+                success: false, 
+                error: 'Failed to delete from background: ' + (responseData.error || 'Unknown error') 
+              });
+            }
+          }
+        };
+        
+        // Set up response listener
+        this.eventBus.on(POPUP_EVENTS.BACKGROUND_MESSAGE_RESPONSE, responseHandler);
+        
+        // Send the message
+        this.eventBus.emit(POPUP_EVENTS.BACKGROUND_MESSAGE_SEND, {
+          type: MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
+          data: {
+            profiles: Object.values(this.profileConfigs)
+          },
+          requestId
+        });
+      });
+      
+    } catch (error) {
+      console.error('❌ [PROFILES] Error deleting profile:', error);
+      return { success: false, error: error.message };
     }
   }
 
@@ -129,8 +498,11 @@ export class ProfileState {
       this.activateProfile(profileName);
     }
     
-    // Return the new active profiles array for saving to background
-    return Array.from(this.activeProfiles);
+    // Return both active profiles and profile configs for saving to background
+    return {
+      activeProfiles: Array.from(this.activeProfiles),
+      profileConfigs: this.profileConfigs
+    };
   }
 
   /**
@@ -138,6 +510,12 @@ export class ProfileState {
    */
   activateProfile(profileName) {
     this.activeProfiles.add(profileName);
+    
+    // Update the profile object's isEnabled property
+    if (this.profileConfigs[profileName]) {
+      this.profileConfigs[profileName].isEnabled = true;
+    }
+    
     console.log(`✅ [PROFILE] Activated profile: ${profileName}`);
     this.eventBus.emit(POPUP_EVENTS.STATE_PROFILES_CHANGED, {
       profiles: this.profileConfigs,
@@ -150,6 +528,12 @@ export class ProfileState {
    */
   deactivateProfile(profileName) {
     this.activeProfiles.delete(profileName);
+    
+    // Update the profile object's isEnabled property
+    if (this.profileConfigs[profileName]) {
+      this.profileConfigs[profileName].isEnabled = false;
+    }
+    
     console.log(`❌ [PROFILE] Deactivated profile: ${profileName}`);
     this.eventBus.emit(POPUP_EVENTS.STATE_PROFILES_CHANGED, {
       profiles: this.profileConfigs,
@@ -167,8 +551,8 @@ export class ProfileState {
     // Initialize edit state
     const profile = this.profileConfigs[profileName];
     if (profile) {
-      this.originalEditLists.whitelist = [...(profile.whitelist || [])];
-      this.originalEditLists.blacklist = [...(profile.blacklist || [])];
+      this.originalEditLists.whitelist = [...(profile.whitelistTags || profile.whitelist || [])];
+      this.originalEditLists.blacklist = [...(profile.blacklistTags || profile.blacklist || [])];
       
       // Initialize chip states
       this.editChipStates.whitelist.clear();
@@ -189,14 +573,12 @@ export class ProfileState {
   isProfileActive(profileName) {
     return this.activeProfiles.has(profileName);
   }
-
   /**
    * Get profile configuration
    */
   getProfileConfig(profileName) {
     return this.profileConfigs[profileName];
   }
-
   /**
    * Get all profile configurations
    */
