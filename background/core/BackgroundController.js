@@ -31,13 +31,13 @@ class BackgroundController {
   async initialize() {
     try {
       this.logger.info('Initializing background script...');
-      
+
       // Initialize state manager
       await this.stateManager.initialize();
-      
+
       // Initialize tab manager
       await this.tabManager.initialize();
-      
+
       this.logger.info('Background script initialized successfully');
     } catch (error) {
       this.logger.error('Failed to initialize background script', error);
@@ -57,11 +57,11 @@ class BackgroundController {
         }
       }
     });
-    
+
     this.eventBus.on(EVENTS.EXTENSION_DISABLED, async () => {
       await this.tabManager.sendMessageToAllTabs({ type: 'DISABLE' });
     });
-  
+
     // COMMENTED OUT: Auth functionality disabled
     // this.eventBus.on(EVENTS.AUTH_STATE_CHANGED, (data) => {
     //   this.logger.info('Auth state changed', data);
@@ -233,6 +233,8 @@ class BackgroundController {
       this.stateManager.state.profiles = profiles;
       await this.stateManager.saveExtensionState();
 
+
+
       this.logger.info('All profile data replaced successfully', {
         profileCount: profiles.length,
         enabledProfiles: profiles.filter(p => p.isEnabled).map(p => p.profileName),
@@ -270,6 +272,9 @@ class BackgroundController {
       url: message.url
     });
 
+    // Take a snapshot of current profile state
+    this.stateManager.takeProfileSnapshot();
+
     // Start heartbeat monitoring for this popup session
     this.heartbeatManager.startHeartbeatMonitoring(message.tabId);
 
@@ -288,8 +293,22 @@ class BackgroundController {
       tabId: data.tabId,
       reason: 'Popup closed or became unresponsive'
     });
+
     try {
+      // Check if there were relevant changes during the popup session
+      const hasRelevantChanges = this.stateManager.hasRelevantProfileChanges();
+
+      if (!hasRelevantChanges) {
+        this.logger.info('No relevant profile changes detected, skipping refresh');
+        return;
+      }
+
+
+      this.logger.info('Relevant profile changes detected, proceeding with refresh');
+
+      // Get the current active tab to determine which hostname to refresh
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
       if (!tab || !tab.url) {
         this.logger.warn('No active tab found or tab has no URL');
         return;
@@ -297,19 +316,19 @@ class BackgroundController {
 
       const hostname = new URL(tab.url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
-      
+
       this.logger.info('Refreshing tabs for hostname after popup closed', {
         hostname: cleanHostname,
         tabId: tab.id,
         url: tab.url
       });
-
+      // Refresh tabs for this hostname
       await this.refreshTabsForHostname(cleanHostname);
-      
+
     } catch (error) {
       this.logger.error('Failed to refresh tabs after heartbeat monitoring stopped', error);
     }
-    
+
     this.logger.debug('Popup session ended, performing cleanup if needed');
   }
 
@@ -320,7 +339,7 @@ class BackgroundController {
    */
   async refreshTabsForHostname(hostname) {
     console.log('🔍 [BACKGROUND] refreshTabsForHostname called for:', hostname);
-    
+
     try {
       // Get all tabs
       const allTabs = await this.tabManager.getAllTabs();
@@ -328,12 +347,12 @@ class BackgroundController {
 
       const matchingTabs = allTabs.filter(tab => {
         if (!tab.url) return false;
-        
+
         try {
           const tabHostname = new URL(tab.url).hostname.toLowerCase();
           const cleanTabHostname = tabHostname.replace(/^www\./, '');
           const matches = cleanTabHostname === hostname;
-          
+
           if (matches) {
             console.log('🔍 [BACKGROUND] Found matching tab:', {
               id: tab.id,
@@ -341,24 +360,24 @@ class BackgroundController {
               hostname: cleanTabHostname
             });
           }
-          
+
           return matches;
         } catch (error) {
           console.warn('🔍 [BACKGROUND] Failed to parse tab URL:', tab.url, error);
           return false;
         }
       });
-      
+
       console.log('🔍 [BACKGROUND] Matching tabs for hostname', hostname, ':', matchingTabs.length);
-      
+
       if (matchingTabs.length === 0) {
         console.log('🔍 [BACKGROUND] No matching tabs found for hostname:', hostname);
         return;
       }
-      
+
       // Step 1: Send DISABLE message to all matching tabs
       console.log('🔍 [BACKGROUND] Step 1: Sending DISABLE message to', matchingTabs.length, 'tabs');
-      
+
       const disablePromises = matchingTabs.map(async (tab) => {
         try {
           console.log('🔍 [BACKGROUND] Sending DISABLE to tab:', tab.id);
@@ -370,16 +389,16 @@ class BackgroundController {
           console.warn('❌ [BACKGROUND] Failed to send DISABLE to tab:', tab.id, error);
         }
       });
-      
+
       await Promise.all(disablePromises);
       console.log('✅ [BACKGROUND] All DISABLE messages sent');
-      
+
       // Small delay to ensure disable messages are processed
       await new Promise(resolve => setTimeout(resolve, 100));
-      
+
       // Step 2: Send ENABLE message to all matching tabs
       console.log('🔍 [BACKGROUND] Step 2: Sending ENABLE message to', matchingTabs.length, 'tabs');
-      
+
       const enablePromises = matchingTabs.map(async (tab) => {
         try {
           console.log('🔍 [BACKGROUND] Sending ENABLE to tab:', tab.id);
@@ -391,16 +410,16 @@ class BackgroundController {
           console.warn('❌ [BACKGROUND] Failed to send ENABLE to tab:', tab.id, error);
         }
       });
-      
+
       await Promise.all(enablePromises);
       console.log('✅ [BACKGROUND] All ENABLE messages sent');
-      
+
       this.logger.info('Tabs refreshed for hostname', {
         hostname,
         tabCount: matchingTabs.length,
         tabIds: matchingTabs.map(tab => tab.id)
       });
-      
+
     } catch (error) {
       console.error('❌ [BACKGROUND] Error in refreshTabsForHostname:', error);
       this.logger.error('Failed to refresh tabs for hostname', {
@@ -445,7 +464,7 @@ class BackgroundController {
 
     try {
       const extensionEnabled = this.stateManager.isExtensionEnabled();
-      
+
       this.logger.info('Extension state retrieved', {
         enabled: extensionEnabled
       });
@@ -499,7 +518,7 @@ class BackgroundController {
     if (!message.gridStructure) {
       throw new Error('No grid structure provided');
     }
-  
+
     if (!sender.tab?.id || !sender.tab?.url) {
       throw new Error('No tab information available');
     }
@@ -537,7 +556,7 @@ class BackgroundController {
       // const authState = this.api.getAuthState();
       // if (!authState.isAuthenticated) {
       //   this.logger.warn('User not authenticated, skipping grid analysis', { tabId });
-      //   
+      //
       //   // Emit analysis complete event with auth error
       //   this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
       //     tabId,
@@ -547,32 +566,32 @@ class BackgroundController {
       //   });
       //   return;
       // }
-      
+
       // Get tags from enabled profiles that are allowed on the current site
       const allProfiles = this.stateManager.getProfiles();
       const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
-      
+
       // Extract hostname from URL
       const hostname = new URL(url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
-      
+
       // Filter enabled profiles by those that are allowed on the current site
       const applicableProfiles = enabledProfiles.filter(profile => {
         return profile.allowedWebsites.some(allowedSite => {
-          return cleanHostname === allowedSite || 
+          return cleanHostname === allowedSite ||
                  cleanHostname.endsWith('.' + allowedSite);
         });
       });
-      
+
       // Combine tags from all applicable profiles
       const allWhitelistTags = [];
       const allBlacklistTags = [];
-      
+
       applicableProfiles.forEach(profile => {
         allWhitelistTags.push(...profile.whitelistTags);
         allBlacklistTags.push(...profile.blacklistTags);
       });
-      
+
       // Remove duplicates
       const whitelistToSend = [...new Set(allWhitelistTags)];
       const blacklistToSend = [...new Set(allBlacklistTags)];
@@ -591,7 +610,7 @@ class BackgroundController {
 
       // Call API to analyze grid structure with tags
       const result = await this.api.fetchDistractingChunks(gridStructure, url, whitelistToSend, blacklistToSend);
-      
+
       if (result.success && result.data && Array.isArray(result.data)) {
         this.logger.info('Grid analysis complete', {
           tabId,
@@ -807,10 +826,10 @@ class BackgroundController {
 
       const testKey = 'topaz_storage_test';
       const testValue = { test: true, timestamp: Date.now() };
-      
+
       await chrome.storage.local.set({ [testKey]: testValue });
       const testResult = await chrome.storage.local.get([testKey]);
-      
+
       if (JSON.stringify(testResult[testKey]) === JSON.stringify(testValue)) {
         await chrome.storage.local.remove([testKey]);
         this.logger.debug('Storage test passed');
@@ -852,4 +871,4 @@ class BackgroundController {
   }
 }
 
-export default BackgroundController; 
+export default BackgroundController;

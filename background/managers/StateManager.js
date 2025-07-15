@@ -16,6 +16,9 @@ class StateManager {
       tabCooldownMap: new Map(),
       profiles: []
     };
+    
+    // Profile snapshot for change detection
+    this.profileSnapshot = null;
     this.logger.info('StateManager initialized');
   }
 
@@ -357,6 +360,44 @@ class StateManager {
       trackedTabs: this.state.tabUrls.size,
       profiles: this.state.profiles
     };
+  }
+
+  /**
+   * Take a snapshot of current profile state for comparison
+   */
+  takeProfileSnapshot() {
+    this.profileSnapshot = JSON.parse(JSON.stringify(this.state.profiles));
+  }
+
+  /**
+   * Check if there have been relevant changes since the snapshot
+   * Returns true if refresh is needed
+   */
+  hasRelevantProfileChanges() {
+    if (!this.profileSnapshot) return false;
+
+    const current = this.state.profiles;
+    const snapshot = this.profileSnapshot;
+    
+    // Different number of profiles
+    if (current.length !== snapshot.length) return true;
+
+    // Check each profile
+    for (let i = 0; i < current.length; i++) {
+      const curr = current[i];
+      const snap = snapshot.find(p => p.profileName === curr.profileName);
+      
+      // Profile deleted
+      if (!snap) return true;
+      
+      // Check relevant fields only
+      if (curr.isEnabled !== snap.isEnabled) return true;
+      if (JSON.stringify(curr.whitelistTags?.sort()) !== JSON.stringify(snap.whitelistTags?.sort())) return true;
+      if (JSON.stringify(curr.blacklistTags?.sort()) !== JSON.stringify(snap.blacklistTags?.sort())) return true;
+      if (JSON.stringify(curr.allowedWebsites?.sort()) !== JSON.stringify(snap.allowedWebsites?.sort())) return true;
+    }
+    
+    return false;
   }
 }
 
