@@ -761,23 +761,20 @@ export class UIManager {
     
     // Get edit page elements
     const editPageTitle = document.getElementById('editPageTitle');
-    const profileNameInput = document.getElementById('editProfileNameInput');
     const profileColorInput = document.getElementById('editProfileColorInput');
     const allowedWebsitesInput = document.getElementById('editAllowedWebsitesInput');
     const deleteButton = document.getElementById('editDeleteButton');
     
-    // Set title
-    if (editPageTitle) {
-      editPageTitle.textContent = isNewProfile ? 'Create Profile' : `Edit ${profileName}`;
-    }
-    
     // Populate form fields
-    if (profileNameInput) {
-      profileNameInput.value = isNewProfile ? '' : (profileData?.profileName || profileName || '');
+    if (editPageTitle) {
+      editPageTitle.value = isNewProfile ? '' : (profileData?.profileName || profileName || '');
+      editPageTitle.placeholder = isNewProfile ? 'New Profile Name' : 'Profile Name';
     }
     
     if (profileColorInput) {
-      profileColorInput.value = profileData?.colour || '#ff9823';
+      const profileColor = profileData?.colour || '#ff9823';
+      profileColorInput.value = profileColor;
+      this.updateTitleColorTheme(profileColor);
     }
     
     if (allowedWebsitesInput) {
@@ -808,6 +805,24 @@ export class UIManager {
     if (blacklistChips) {
       this.renderEditChips(blacklistChips, this.currentEditData.blacklistItems);
     }
+  }
+
+  updateTitleColorTheme(color) {
+    const editPageTitle = document.getElementById('editPageTitle');
+    if (!editPageTitle) return;
+    
+    // Set title text color
+    editPageTitle.style.color = color;
+    
+    // Update CSS custom properties for focus styling
+    document.documentElement.style.setProperty('--edit-title-color', color);
+    
+    // Convert hex to RGB for transparent background
+    const r = parseInt(color.slice(1, 3), 16);
+    const g = parseInt(color.slice(3, 5), 16);
+    const b = parseInt(color.slice(5, 7), 16);
+    
+    document.documentElement.style.setProperty('--edit-title-color-transparent', `rgba(${r}, ${g}, ${b}, 0.1)`);
   }
 
   renderEditChips(container, items) {
@@ -885,7 +900,74 @@ export class UIManager {
       });
     }
     
-    // Chip removal (using event delegation)
+    // Title input focus/blur for pencil icon and color picker toggle
+    const editPageTitle = document.getElementById('editPageTitle');
+    const editTitlePencil = document.getElementById('editTitlePencil');
+    const editProfileColorInput = document.getElementById('editProfileColorInput');
+    
+    if (editPageTitle && editTitlePencil && editProfileColorInput) {
+      let hideTimeout;
+      const titleContainer = document.querySelector('.edit-title-container');
+      
+      const showColorPicker = () => {
+        clearTimeout(hideTimeout);
+        editTitlePencil.style.display = 'none';
+        editProfileColorInput.style.display = 'block';
+      };
+      
+      const hideColorPicker = () => {
+        hideTimeout = setTimeout(() => {
+          editTitlePencil.style.display = 'block';
+          editProfileColorInput.style.display = 'none';
+        }, 150);
+      };
+      
+      const hideColorPickerImmediate = () => {
+        clearTimeout(hideTimeout);
+        editTitlePencil.style.display = 'block';
+        editProfileColorInput.style.display = 'none';
+      };
+      
+      let colorPickerOpen = false;
+      
+      editPageTitle.addEventListener('focus', showColorPicker);
+      editPageTitle.addEventListener('blur', hideColorPicker);
+      
+      // Keep color picker visible when it's being used
+      editProfileColorInput.addEventListener('focus', () => {
+        clearTimeout(hideTimeout);
+        colorPickerOpen = true;
+      });
+      
+      // Hide when color is selected
+      editProfileColorInput.addEventListener('change', () => {
+        colorPickerOpen = false;
+        this.updateTitleColorTheme(editProfileColorInput.value);
+        hideColorPickerImmediate();
+      });
+      
+      // Detect when native color picker dialog closes
+      window.addEventListener('focus', () => {
+        if (colorPickerOpen && editProfileColorInput.style.display !== 'none') {
+          setTimeout(() => {
+            if (!document.activeElement || document.activeElement !== editProfileColorInput) {
+              colorPickerOpen = false;
+              hideColorPickerImmediate();
+            }
+          }, 50);
+        }
+      });
+      
+      // Hide color picker when clicking outside the title container
+      document.addEventListener('click', (e) => {
+        if (titleContainer && !titleContainer.contains(e.target) && 
+            editProfileColorInput.style.display !== 'none' && !colorPickerOpen) {
+          hideColorPickerImmediate();
+        }
+      });
+    }
+    
+    // Chip removal (using event delegation)</text>
     const whitelistChips = document.getElementById('editWhitelistChips');
     const blacklistChips = document.getElementById('editBlacklistChips');
     
@@ -982,13 +1064,13 @@ export class UIManager {
     const { profileName, isNewProfile, currentEnabledState } = this.currentEditData;
     
     // Get form data
-    const profileNameInput = document.getElementById('editProfileNameInput');
+    const editPageTitle = document.getElementById('editPageTitle');
     const profileColorInput = document.getElementById('editProfileColorInput');
     const allowedWebsitesInput = document.getElementById('editAllowedWebsitesInput');
     
     const formData = {
       originalProfileName: isNewProfile ? null : profileName,
-      profileName: profileNameInput?.value.trim() || '',
+      profileName: editPageTitle?.value.trim() || '',
       colour: profileColorInput?.value || '#ff9823',
       isEnabled: currentEnabledState,
       whitelist: [...this.currentEditData.whitelistItems],
@@ -999,7 +1081,7 @@ export class UIManager {
     // Validate form data
     if (!formData.profileName) {
       alert('Profile name is required');
-      profileNameInput?.focus();
+      editPageTitle?.focus();
       return;
     }
     

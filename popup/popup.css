@@ -831,6 +831,75 @@ body {
     flex: 1;
 }
 
+.edit-title-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 1;
+}
+
+.edit-title-input {
+    background: transparent;
+    border: none;
+    color: var(--edit-title-color, white);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    width: 33%;
+    margin: 0;
+    padding: 4px 8px;
+    outline: none;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.edit-title-pencil {
+    color: #666;
+    transition: opacity 0.2s ease;
+    flex-shrink: 0;
+}
+
+.edit-color-picker {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #333;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+    background: none;
+    padding: 0;
+    overflow: hidden;
+    display: none;
+}
+
+.edit-color-picker:hover {
+    border-color: #666;
+    transform: scale(1.1);
+}
+
+.edit-color-picker::-webkit-color-swatch-wrapper {
+    padding: 0;
+    border: none;
+}
+
+.edit-color-picker::-webkit-color-swatch {
+    border: none;
+    border-radius: 2px;
+}
+
+.edit-title-input:focus {
+    background: var(--edit-title-color-transparent, rgba(255, 152, 35, 0.1));
+    border: 1px solid var(--edit-title-color, #ff9823);
+}
+
+.edit-title-input::placeholder {
+    color: #666;
+    font-weight: 500;
+}
+
 .back-button {
     background: none;
     border: none;
