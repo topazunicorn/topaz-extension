@@ -681,7 +681,6 @@ export class UIManager {
 
   openEditDialog(profileName, profileData, isNewProfile = false) {
     console.log(`🖼️ [PROFILES] Opening edit page for: ${profileName || 'NEW PROFILE'}`, profileData);
-    
     // Store edit data for the page
     this.currentEditData = {
       profileName,
@@ -709,117 +708,9 @@ export class UIManager {
       this.currentEditData.originalWhitelistItems = [];
       this.currentEditData.originalBlacklistItems = [];
     }
-    
-    // Dialog control event listeners
-    const closeDialog = () => {
-      this.closeEditDialog();
-    };
-    
-    closeButton.addEventListener('click', closeDialog);
-    cancelButton.addEventListener('click', closeDialog);
-    
-    // Delete button - confirm and delete profile
-    deleteButton.addEventListener('click', async () => {
-      if (isNewProfile) return; // Safety check
-      
-      const confirmDelete = await this.showConfirmationDialog(
-        'Delete Profile',
-        `Are you sure you want to delete the profile "${profileName}"? This action cannot be undone.`,
-        'Delete',
-        'Cancel'
-      );
-      
-      if (confirmDelete) {
-        console.log(`🗑️ [PROFILES] Delete confirmed for profile: ${profileName}`);
-        
-        // Emit delete event
-        this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_DELETED, {
-          profileName: profileName
-        });
-        
-        closeDialog();
-      }
-    });
-    
-    // Close on overlay click
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) {
-        closeDialog();
-      }
-    });
-    
-    // Save button - collect form data
-    saveButton.addEventListener('click', () => {
-      console.log(`💾 [PROFILES] Save clicked for profile: ${profileName || 'NEW PROFILE'}`);
-      
-      // Collect form data
-      const formData = {
-        originalProfileName: isNewProfile ? null : profileName,
-        profileName: profileNameInput.value.trim(),
-        colour: profileColorInput.value,
-        isEnabled: currentEnabledState, // Preserve current enabled state
-        whitelist: [...whitelistItems],
-        blacklist: [...blacklistItems],
-        allowedWebsites: allowedWebsitesInput.value.split('\n').map(item => item.trim()).filter(item => item.length > 0)
-      };
-      
-      console.log('📊 [PROFILES] Collected form data:', formData);
-      
-      // Basic client-side validation (comprehensive validation happens in ProfileState)
-      if (!formData.profileName.trim()) {
-        const errorElement = dialogElement.querySelector('.error-message');
-        if (errorElement) {
-          errorElement.style.display = 'block';
-          errorElement.textContent = 'Profile name is required';
-        }
-        profileNameInput.focus();
-        return;
-      }
-      
-      // Generate unique request ID
-      const requestId = `profile-save-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      
-      // Disable save button and show loading state
-      saveButton.disabled = true;
-      saveButton.textContent = 'Saving...';
-      
-      // Store request info for later handling
-      const errorElement = dialogElement.querySelector('.error-message');
-      this.pendingSaveRequests.set(requestId, {
-        closeCallback: closeDialog,
-        errorElement: errorElement,
-        saveButton: saveButton
-      });
-      
-      // Clear any existing error
-      if (errorElement) {
-        errorElement.style.display = 'none';
-        errorElement.textContent = '';
-      }
-      
-      // Emit event to save profile data with request ID
-      const actionType = isNewProfile ? 'createProfile' : 'saveProfile';
-      console.log(`📡 [PROFILES] Emitting ${actionType} event with data:`, formData);
-      this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
-        action: actionType,
-        profileData: formData,
-        requestId: requestId
-      });
-    });
-    
-    // Add to DOM
-    document.body.appendChild(dialogElement);
-    
-    // Store reference for cleanup
-    this.currentDialog = overlay;
-    
-    // Focus on profile name input
-    setTimeout(() => {
-      profileNameInput.focus();
-      profileNameInput.select();
-    }, 100);
-    
-    console.log(`📝 [PROFILES] Edit dialog opened for profile: ${profileName}`);
+    // Show the edit page instead of creating a modal dialog
+    this.showEditPage();
+    console.log(`📝 [PROFILES] Edit page opened for profile: ${profileName}`);
   }
 
   closeEditDialog() {
@@ -839,6 +730,7 @@ export class UIManager {
     // Show edit page
     const editPage = document.getElementById('editPage');
     if (editPage) {
+      editPage.classList.remove('hidden');
       editPage.style.display = 'flex';
       this.populateEditPage();
     }
@@ -854,6 +746,7 @@ export class UIManager {
     // Hide edit page
     const editPage = document.getElementById('editPage');
     if (editPage) {
+      editPage.classList.add('hidden');
       editPage.style.display = 'none';
     }
   }
@@ -987,7 +880,6 @@ export class UIManager {
       });
     }
     
-    // Save button
     const saveButton = document.getElementById('editSaveButton');
     if (saveButton) {
       saveButton.addEventListener('click', () => {
@@ -995,15 +887,13 @@ export class UIManager {
       });
     }
     
-    // Delete button
     const deleteButton = document.getElementById('editDeleteButton');
     if (deleteButton) {
-      deleteButton.addEventListener('click', () => {
-        this.deleteEditProfile();
+      deleteButton.addEventListener('click', async () => {
+        await this.deleteEditProfile();
       });
     }
     
-    // Tab switching
     const whitelistTab = document.getElementById('editWhitelistTab');
     const blacklistTab = document.getElementById('editBlacklistTab');
     
@@ -1016,8 +906,7 @@ export class UIManager {
         this.switchEditTab('blacklist');
       });
     }
-    
-    // Add item input
+
     const addItemInput = document.getElementById('editAddItemInput');
     if (addItemInput) {
       addItemInput.addEventListener('keypress', (e) => {
@@ -1209,6 +1098,7 @@ export class UIManager {
     // Get form data
     const editPageTitle = document.getElementById('editPageTitle');
     const profileColorInput = document.getElementById('editProfileColorInput');
+    const saveButton = document.getElementById('editSaveButton');
     
     const formData = {
       originalProfileName: isNewProfile ? null : profileName,
@@ -1227,24 +1117,52 @@ export class UIManager {
       return;
     }
     
-    // Emit event to save profile data
-    const actionType = isNewProfile ? 'createProfile' : 'saveProfile';
-    this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
-      action: actionType,
-      profileData: formData
+    // Generate unique request ID for tracking
+    const requestId = `profile-save-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    
+    // Disable save button and show loading state
+    if (saveButton) {
+      saveButton.disabled = true;
+      saveButton.textContent = 'Saving...';
+    }
+    
+    // Store request info for later handling
+    this.pendingSaveRequests.set(requestId, {
+      closeCallback: () => {
+        this.closeEditDialog();
+        this.exitEditMode();
+      },
+      errorElement: null, // Edit page doesn't have inline error element
+      saveButton: saveButton
     });
     
-    this.closeEditDialog();
-    this.exitEditMode();
+    // Emit event to save profile data with request ID
+    const actionType = isNewProfile ? 'createProfile' : 'saveProfile';
+    console.log(`📡 [PROFILES] Emitting ${actionType} event with data:`, formData);
+    this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
+      action: actionType,
+      profileData: formData,
+      requestId: requestId
+    });
+    
+    // Don't close dialog immediately - wait for result in handleProfileSaveResult
   }
 
-  deleteEditProfile() {
+  async deleteEditProfile() {
     if (!this.currentEditData || this.currentEditData.isNewProfile) return;
     
     const { profileName } = this.currentEditData;
-    const confirmDelete = confirm(`Are you sure you want to delete the profile "${profileName}"? This action cannot be undone.`);
+    
+    const confirmDelete = await this.showConfirmationDialog(
+      'Delete Profile',
+      `Are you sure you want to delete the profile "${profileName}"? This action cannot be undone.`,
+      'Delete',
+      'Cancel'
+    );
     
     if (confirmDelete) {
+      console.log(`🗑️ [PROFILES] Delete confirmed for profile: ${profileName}`);
+      
       this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_DELETED, {
         profileName: profileName
       });
@@ -1489,6 +1407,7 @@ export class UIManager {
       }, 10);
     });
   }
+
   /**
    * Validate if a string is a valid hex color
    * @param {string} color - Color string to validate
