@@ -11,7 +11,7 @@ class ConfigManager {
   getDefaultConfig() {
     return {
       tagsToIgnore: [],
-      skipExtraction: false,
+      skipExtraction: true,
       hidingMethod: HIDING_METHODS.DISPLAY
     };
   }
