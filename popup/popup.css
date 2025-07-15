@@ -37,8 +37,8 @@ body {
     align-items: center;
     position: absolute;
     top: 4px;
-    left: 8px;
-    right: 8px;
+    left: 10px;
+    right: 10px;
     z-index: 10;
 }
 
@@ -146,6 +146,7 @@ body {
     align-items: center;
     gap: 6px;
     padding: 12px 0 6px 0;
+    margin: 0 6px;
 }
 
 /* COMMENTED OUT: Auth functionality disabled
@@ -233,8 +234,7 @@ body {
     font-family: inherit;
     font-size: 14px;
     font-weight: 600;
-    width: calc(100% - 20px);
-    margin: 0 10px;
+    width: 100%;
     outline: none;
     display: flex;
     align-items: center;
@@ -329,9 +329,9 @@ body {
     background: #252525;
     border-radius: 10px;
     padding: 12px;
-    margin: 0 10px;
     flex: 1;
     min-height: 0;
+    margin: 0 6px;
 }
 
 .profiles-container {
@@ -1331,6 +1331,8 @@ body {
 .stats-section {
     display: block;
     margin-top: auto;
+    margin-left: 6px;
+    margin-right: 6px;
     flex-shrink: 0;
 }
 
