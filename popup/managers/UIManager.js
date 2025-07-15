@@ -323,6 +323,10 @@ export class UIManager {
         console.log('  - [PROFILES] Added active class to profile chip');
       }
       
+      // Apply profile color styling
+      const profileColor = profile.colour || '#ff9823';
+      this.applyProfileChipColor(profileChip, profileColor, isActive);
+      
       profileName.textContent = profile.profileName;
       
       console.log('  - [PROFILES] Profile chip configured');
@@ -357,6 +361,13 @@ export class UIManager {
           chipButton.classList.remove('active');
         }
         console.log(`  - [PROFILES] Updated visual state for ${profileName}`);
+        
+        // Reapply color styling with new active state
+        // Get profile from current state to access color
+        const profilesData = profileData.profiles;
+        const profile = profilesData[profileName];
+        const profileColor = profile?.colour || '#ff9823';
+        this.applyProfileChipColor(chipButton, profileColor, enabled);
         
         // Emit user action event
         console.log(`📡 [PROFILES] Emitting USER_PROFILE_TOGGLED event for ${profileName}`);
@@ -573,6 +584,23 @@ export class UIManager {
         editIndicator.className = 'edit-indicator';
         editIndicator.innerHTML = '✏️';
         editIndicator.title = 'Click to edit';
+        
+        // Get the profile color from the chip's background color
+        const chipBgColor = chip.style.backgroundColor;
+        if (chipBgColor && chipBgColor !== '') {
+          // Extract the main color from the chip
+          const isActive = chip.classList.contains('active');
+          if (isActive) {
+            // For active chips, use the background color directly
+            editIndicator.style.backgroundColor = chipBgColor;
+          } else {
+            // For inactive chips, use the text color (which is the profile color)
+            editIndicator.style.backgroundColor = chip.style.color || '#ff9823';
+          }
+        } else {
+          editIndicator.style.backgroundColor = '#ff9823';
+        }
+        
         chip.appendChild(editIndicator);
       }
     });
@@ -659,6 +687,7 @@ export class UIManager {
     
     // Get form elements
     const profileNameInput = dialogElement.querySelector('#profileNameInput');
+    const profileColorInput = dialogElement.querySelector('#profileColorInput');
     const allowedWebsitesInput = dialogElement.querySelector('#allowedWebsitesInput');
     
     // Get chip system elements
@@ -684,6 +713,9 @@ export class UIManager {
       // Set profile name
       profileNameInput.value = profileData.profileName || profileName;
       
+      // Set profile color
+      profileColorInput.value = profileData.colour || '#ff9823';
+      
       // Store current enabled state (not editable in dialog)
       currentEnabledState = profileData.isEnabled || false;
       
@@ -699,6 +731,7 @@ export class UIManager {
     } else {
       console.warn('⚠️ [PROFILES] Using defaults for new profile or no data provided');
       profileNameInput.value = isNewProfile ? '' : (profileName || '');
+      profileColorInput.value = '#ff9823'; // Default color
       currentEnabledState = isNewProfile ? false : false; // New profiles are disabled by default
       whitelistItems = [];
       blacklistItems = [];
@@ -851,6 +884,7 @@ export class UIManager {
       const formData = {
         originalProfileName: isNewProfile ? null : profileName,
         profileName: profileNameInput.value.trim(),
+        colour: profileColorInput.value,
         isEnabled: currentEnabledState, // Preserve current enabled state
         whitelist: [...whitelistItems],
         blacklist: [...blacklistItems],
@@ -910,4 +944,70 @@ export class UIManager {
   setClearConfirmHandler(handler) {
     this.clearConfirmHandler = handler;
   }
-} 
+
+  /**
+   * Apply color styling to a profile chip
+   * @param {HTMLElement} chip - The profile chip element
+   * @param {string} color - The color hex value
+   * @param {boolean} isActive - Whether the profile is active
+   */
+  applyProfileChipColor(chip, color, isActive) {
+    // Convert hex to RGB for transparency calculations
+    const r = parseInt(color.slice(1, 3), 16);
+    const g = parseInt(color.slice(3, 5), 16);
+    const b = parseInt(color.slice(5, 7), 16);
+    
+    if (isActive) {
+      // Active state: solid background with contrasting text
+      chip.style.backgroundColor = color;
+      chip.style.borderColor = color;
+      
+      // Calculate contrasting text color (black or white)
+      const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+      chip.style.color = brightness > 128 ? '#1a1a1a' : '#ffffff';
+    } else {
+      // Inactive state: transparent background with colored border
+      chip.style.backgroundColor = `rgba(${r}, ${g}, ${b}, 0.15)`;
+      chip.style.borderColor = `rgba(${r}, ${g}, ${b}, 0.3)`;
+      chip.style.color = color;
+    }
+    
+    // Store original styles for hover effect
+    chip.dataset.originalBg = chip.style.backgroundColor;
+    chip.dataset.originalBorder = chip.style.borderColor;
+    
+    // Add hover effect
+    chip.addEventListener('mouseenter', () => {
+      if (!isActive) {
+        chip.style.backgroundColor = `rgba(${r}, ${g}, ${b}, 0.25)`;
+      } else {
+        // Slightly lighten the color on hover for active chips
+        const lighterColor = this.lightenColor(color, 10);
+        chip.style.backgroundColor = lighterColor;
+        chip.style.borderColor = lighterColor;
+      }
+    });
+    
+    chip.addEventListener('mouseleave', () => {
+      chip.style.backgroundColor = chip.dataset.originalBg;
+      chip.style.borderColor = chip.dataset.originalBorder;
+    });
+  }
+
+  /**
+   * Lighten a hex color by a percentage
+   * @param {string} color - Hex color
+   * @param {number} percent - Percentage to lighten
+   * @returns {string} - Lightened hex color
+   */
+  lightenColor(color, percent) {
+    const num = parseInt(color.slice(1), 16);
+    const amt = Math.round(2.55 * percent);
+    const R = (num >> 16) + amt;
+    const G = (num >> 8 & 0x00FF) + amt;
+    const B = (num & 0x0000FF) + amt;
+    return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 +
+      (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 +
+      (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1);
+  }
+}

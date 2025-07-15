@@ -196,6 +196,11 @@ class BackgroundController {
       errors.push(`Invalid isEnabled for profile: ${profile.profileName}`);
     }
 
+    // Validate colour field if present
+    if (profile.colour !== undefined && typeof profile.colour !== 'string') {
+      errors.push(`Invalid colour for profile: ${profile.profileName}`);
+    }
+
     return errors;
   }
 
