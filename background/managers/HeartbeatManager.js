@@ -22,17 +22,14 @@ class HeartbeatManager {
     this.HEARTBEAT_TIMEOUT = 300; // 300ms timeout for response
     this.MAX_MISSED_BEATS = 3; // Allow 3 missed beats before considering popup closed
     this.missedBeats = 0;
-    
     this.setupEventListeners();
   }
 
   setupEventListeners() {
-    // Listen for popup open events
     this.eventBus.on(EVENTS.POPUP_OPENED, (data) => {
       this.startHeartbeatMonitoring(data.tabId);
     });
 
-    // Listen for popup close events (backup)
     this.eventBus.on(EVENTS.POPUP_CLOSED, () => {
       this.stopHeartbeatMonitoring();
     });

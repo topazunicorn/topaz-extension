@@ -428,3 +428,73 @@
 .topaz-notification-hiding {
     animation: topaz-notification-fadeout 0.5s forwards;
 }
+
+/* Error notification styles */
+.topaz-notification-error {
+    border-left: 4px solid #ff4444 !important;
+    border-color: rgba(255, 68, 68, 0.3) !important;
+    min-width: 280px;
+    max-width: min(85vw, 400px);
+    width: auto;
+}
+
+.topaz-notification-error:hover {
+    background-color: #252525;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    border-color: rgba(255, 68, 68, 0.5) !important;
+}
+
+.topaz-notification-error-title {
+    color: #ff6b6b !important;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.topaz-notification-error-message {
+    font-size: 12px;
+    color: #cccccc;
+    margin-top: 4px;
+    line-height: 1.5;
+    word-wrap: break-word;
+    word-break: normal;
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    text-align: left;
+}
+
+/* Responsive design for smaller screens */
+@media (max-width: 768px) {
+    .topaz-notification-error {
+        min-width: 260px;
+        max-width: min(90vw, 350px);
+        right: 10px;
+        top: 10px;
+    }
+    
+    .topaz-notification-error-message {
+        font-size: 11px;
+        line-height: 1.4;
+    }
+}
+
+@media (max-width: 480px) {
+    .topaz-notification-error {
+        min-width: 240px;
+        max-width: calc(100vw - 20px);
+        right: 10px;
+        top: 10px;
+        left: 10px;
+        width: auto;
+    }
+    
+    .topaz-notification-error-title {
+        font-size: 13px;
+    }
+    
+    .topaz-notification-error-message {
+        font-size: 11px;
+        line-height: 1.4;
+    }
+}

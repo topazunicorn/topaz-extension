@@ -12,6 +12,7 @@ export class UIManager {
     this.isEditMode = false; // Track edit mode state
     this.currentDialog = null; // Track current dialog instance
     this.pendingEditProfile = null; // Track profile being edited
+    this.pendingSaveRequests = new Map(); // Track pending save operations by request ID
     this.setupEventListeners();
   }
 
@@ -20,7 +21,6 @@ export class UIManager {
     this.eventBus.on(POPUP_EVENTS.UI_INITIALIZE, () => {
       this.initializeStaticUI();
     });
-    
     // State change events that trigger UI updates
     this.eventBus.on(POPUP_EVENTS.STATE_EXTENSION_ENABLED_CHANGED, (data) => {
       this.updateToggleUI(data.enabled);
@@ -65,6 +65,11 @@ export class UIManager {
       } else {
         console.log('❓ [PROFILES] Unknown loading end target:', data.target);
       }
+    });
+
+    // Listen for profile save results to handle dialog closing
+    this.eventBus.on(POPUP_EVENTS.DATA_PROFILE_SAVE_RESULT, (data) => {
+      this.handleProfileSaveResult(data);
     });
 
     // Profile data response
@@ -853,10 +858,16 @@ export class UIManager {
     cancelButton.addEventListener('click', closeDialog);
     
     // Delete button - confirm and delete profile
-    deleteButton.addEventListener('click', () => {
+    deleteButton.addEventListener('click', async () => {
       if (isNewProfile) return; // Safety check
       
-      const confirmDelete = confirm(`Are you sure you want to delete the profile "${profileName}"? This action cannot be undone.`);
+      const confirmDelete = await this.showConfirmationDialog(
+        'Delete Profile',
+        `Are you sure you want to delete the profile "${profileName}"? This action cannot be undone.`,
+        'Delete',
+        'Cancel'
+      );
+      
       if (confirmDelete) {
         console.log(`🗑️ [PROFILES] Delete confirmed for profile: ${profileName}`);
         
@@ -893,22 +904,46 @@ export class UIManager {
       
       console.log('📊 [PROFILES] Collected form data:', formData);
       
-      // Validate form data
-      if (!formData.profileName) {
-        alert('Profile name is required');
+      // Basic client-side validation (comprehensive validation happens in ProfileState)
+      if (!formData.profileName.trim()) {
+        const errorElement = dialogElement.querySelector('.error-message');
+        if (errorElement) {
+          errorElement.style.display = 'block';
+          errorElement.textContent = 'Profile name is required';
+        }
         profileNameInput.focus();
         return;
       }
       
-      // Emit event to save profile data
+      // Generate unique request ID
+      const requestId = `profile-save-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      
+      // Disable save button and show loading state
+      saveButton.disabled = true;
+      saveButton.textContent = 'Saving...';
+      
+      // Store request info for later handling
+      const errorElement = dialogElement.querySelector('.error-message');
+      this.pendingSaveRequests.set(requestId, {
+        closeCallback: closeDialog,
+        errorElement: errorElement,
+        saveButton: saveButton
+      });
+      
+      // Clear any existing error
+      if (errorElement) {
+        errorElement.style.display = 'none';
+        errorElement.textContent = '';
+      }
+      
+      // Emit event to save profile data with request ID
       const actionType = isNewProfile ? 'createProfile' : 'saveProfile';
       console.log(`📡 [PROFILES] Emitting ${actionType} event with data:`, formData);
       this.eventBus.emit(POPUP_EVENTS.USER_PROFILE_UPDATED, {
         action: actionType,
-        profileData: formData
+        profileData: formData,
+        requestId: requestId
       });
-      
-      closeDialog();
     });
     
     // Add to DOM
@@ -991,6 +1026,181 @@ export class UIManager {
     chip.addEventListener('mouseleave', () => {
       chip.style.backgroundColor = chip.dataset.originalBg;
       chip.style.borderColor = chip.dataset.originalBorder;
+    });
+  }
+
+  /**
+   * Handle profile save result and manage dialog closing
+   * @param {Object} data - Save result data with requestId, success, error
+   */
+  handleProfileSaveResult(data) {
+    const { requestId, success, error, action } = data;
+    
+    if (!this.pendingSaveRequests.has(requestId)) {
+      console.log('🤔 [PROFILES] Received save result for unknown request:', requestId);
+      return;
+    }
+    
+    const requestInfo = this.pendingSaveRequests.get(requestId);
+    const { closeCallback, errorElement, saveButton } = requestInfo;
+    
+    // Re-enable the save button
+    if (saveButton) {
+      saveButton.disabled = false;
+      saveButton.textContent = action === 'createProfile' ? 'Create' : 'Save';
+    }
+
+    
+    if (success) {
+      console.log('✅ [PROFILES] Profile save successful, closing dialog');
+      // Clear any existing error
+      if (errorElement) {
+        errorElement.style.display = 'none';
+        errorElement.textContent = '';
+      }
+      // Close the dialog
+      closeCallback();
+    } else {
+      console.log('❌ [PROFILES] Profile save failed:', error);
+      // Show error dialog instead of inline error
+      this.showErrorDialog('Profile Save Error', error || 'An error occurred while saving the profile');
+    }
+    // Clean up the pending request
+    this.pendingSaveRequests.delete(requestId);
+  }
+
+  /**
+   * Show an error dialog using the HTML template
+   * @param {string} title - The error dialog title
+   * @param {string} message - The error message to display
+   */
+  showErrorDialog(title, message) {
+    // Remove any existing error dialog
+    const existingDialog = document.querySelector('.confirmation-overlay.error-dialog');
+    if (existingDialog) {
+      existingDialog.remove();
+    }
+    
+    // Create new error dialog from template
+    const errorDialog = DOMUtils.createErrorDialogFromTemplate(title, message);
+    if (!errorDialog) {
+      console.error('Failed to create error dialog from template');
+      return;
+    }
+    
+    // Add error-dialog class for identification
+    const overlay = errorDialog.querySelector('.confirmation-overlay');
+    if (overlay) {
+      overlay.classList.add('error-dialog');
+    }
+    
+    // Add to DOM
+    document.body.appendChild(errorDialog);
+    
+    // Find elements after adding to DOM
+    const addedOverlay = document.querySelector('.confirmation-overlay.error-dialog');
+    const okButton = addedOverlay?.querySelector('.error-dialog-ok');
+    
+    // Set up event handlers
+    if (okButton && addedOverlay) {
+      okButton.addEventListener('click', () => {
+        addedOverlay.classList.remove('visible');
+        setTimeout(() => addedOverlay.remove(), 300);
+      });
+    }
+    
+    // Set up overlay click handler
+    if (addedOverlay) {
+      addedOverlay.addEventListener('click', (e) => {
+        if (e.target === addedOverlay) {
+          addedOverlay.classList.remove('visible');
+          setTimeout(() => addedOverlay.remove(), 300);
+        }
+      });
+    }
+    
+    // Show the dialog with animation
+    setTimeout(() => {
+      if (addedOverlay) {
+        addedOverlay.classList.add('visible');
+      }
+    }, 10);
+  }
+
+  /**
+   * Show a confirmation dialog using the HTML template
+   * @param {string} title - The confirmation dialog title
+   * @param {string} message - The confirmation message to display
+   * @param {string} confirmText - Text for the confirm button
+   * @param {string} cancelText - Text for the cancel button
+   * @returns {Promise<boolean>} Promise that resolves to true if confirmed, false if cancelled
+   */
+  showConfirmationDialog(title, message, confirmText = "OK", cancelText = "Cancel") {
+    return new Promise((resolve) => {
+      // Remove any existing confirmation dialog
+      const existingDialog = document.querySelector('.confirmation-overlay.confirmation-dialog');
+      if (existingDialog) {
+        existingDialog.remove();
+      }
+      
+      // Create new confirmation dialog from template
+      const confirmationDialog = DOMUtils.createConfirmationDialogFromTemplate(title, message, confirmText, cancelText);
+      if (!confirmationDialog) {
+        console.error('Failed to create confirmation dialog from template');
+        resolve(false);
+        return;
+      }
+      
+      // Add confirmation-dialog class for identification
+      const overlay = confirmationDialog.querySelector('.confirmation-overlay');
+      if (overlay) {
+        overlay.classList.add('confirmation-dialog');
+      }
+      
+      // Add to DOM
+      document.body.appendChild(confirmationDialog);
+      
+      // Find elements after adding to DOM
+      const addedOverlay = document.querySelector('.confirmation-overlay.confirmation-dialog');
+      const confirmButton = addedOverlay?.querySelector('.confirmation-dialog-confirm');
+      const cancelButton = addedOverlay?.querySelector('.confirmation-dialog-cancel');
+      
+      const closeDialog = (result) => {
+        if (addedOverlay) {
+          addedOverlay.classList.remove('visible');
+          setTimeout(() => {
+            addedOverlay.remove();
+            resolve(result);
+          }, 300);
+        } else {
+          resolve(result);
+        }
+      };
+      
+      // Set up event handlers
+      if (confirmButton) {
+        confirmButton.addEventListener('click', () => closeDialog(true));
+      }
+      
+      if (cancelButton) {
+        cancelButton.addEventListener('click', () => closeDialog(false));
+      }
+      
+      // Set up overlay click handler (acts as cancel)
+      if (addedOverlay) {
+        addedOverlay.addEventListener('click', (e) => {
+          if (e.target === addedOverlay) {
+            closeDialog(false);
+          }
+        });
+      }
+      
+      // Show the dialog with animation
+      setTimeout(() => {
+        if (addedOverlay) {
+          addedOverlay.classList.add('visible');
+        }
+      }, 10);
     });
   }
 

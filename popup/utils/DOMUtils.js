@@ -60,4 +60,44 @@ export class DOMUtils {
       });
     }
   }
+
+  static createErrorDialogFromTemplate(title, message) {
+    const template = document.getElementById('errorDialogTemplate');
+    if (!template) {
+      console.error('Error dialog template not found');
+      return null;
+    }
+    
+    const dialogElement = template.content.cloneNode(true);
+    const overlay = dialogElement.querySelector('.confirmation-overlay');
+    const titleElement = dialogElement.querySelector('.error-dialog-title');
+    const messageElement = dialogElement.querySelector('.error-dialog-message');
+    
+    if (titleElement) titleElement.textContent = title;
+    if (messageElement) messageElement.textContent = message;
+    
+    return dialogElement;
+  }
+
+  static createConfirmationDialogFromTemplate(title, message, confirmText = "OK", cancelText = "Cancel") {
+    const template = document.getElementById('confirmationDialogTemplate');
+    if (!template) {
+      console.error('Confirmation dialog template not found');
+      return null;
+    }
+    
+    const dialogElement = template.content.cloneNode(true);
+    const overlay = dialogElement.querySelector('.confirmation-overlay');
+    const titleElement = dialogElement.querySelector('.confirmation-dialog-title');
+    const messageElement = dialogElement.querySelector('.confirmation-dialog-message');
+    const confirmButton = dialogElement.querySelector('.confirmation-dialog-confirm');
+    const cancelButton = dialogElement.querySelector('.confirmation-dialog-cancel');
+    
+    if (titleElement) titleElement.textContent = title;
+    if (messageElement) messageElement.textContent = message;
+    if (confirmButton) confirmButton.textContent = confirmText;
+    if (cancelButton) cancelButton.textContent = cancelText;
+    
+    return dialogElement;
+  }
 } 

@@ -39,10 +39,20 @@ export class ProfileState {
         // Save the profile data
         const result = await this.saveProfileData(data.profileData);
         
+        // Emit result event with request ID for UI feedback
+        this.eventBus.emit(POPUP_EVENTS.DATA_PROFILE_SAVE_RESULT, {
+          requestId: data.requestId,
+          action: 'saveProfile',
+          success: result.success,
+          error: result.error,
+          profileName: data.profileData.profileName,
+          originalProfileName: data.profileData.originalProfileName
+        });
+        
         if (result.success) {
           console.log('✅ [PROFILES] Profile saved successfully');
           
-          // Emit success event for UI feedback
+          // Emit success event for other UI components
           this.eventBus.emit(POPUP_EVENTS.DATA_PROFILES_UPDATED, {
             action: 'profileSaved',
             profileName: data.profileData.profileName,
@@ -50,34 +60,30 @@ export class ProfileState {
           });
         } else {
           console.error('❌ [PROFILES] Failed to save profile:', result.error);
-          
-          // Emit error event
-          this.eventBus.emit(POPUP_EVENTS.STATE_ERROR, {
-            error: 'Failed to save profile',
-            details: result.error
-          });
         }
       } else if (data.action === 'createProfile') {
         console.log('➕ [PROFILES] Handling profile create action:', data.profileData);
-        // Create the new profile
         const result = await this.createNewProfile(data.profileData);
+      
+        // Emit result event with request ID for UI feedback
+        this.eventBus.emit(POPUP_EVENTS.DATA_PROFILE_SAVE_RESULT, {
+          requestId: data.requestId,
+          action: 'createProfile',
+          success: result.success,
+          error: result.error,
+          profileName: data.profileData.profileName
+        });
         
         if (result.success) {
           console.log('✅ [PROFILES] Profile created successfully');
           
-          // Emit success event for UI feedback
+          // Emit success event for other UI components
           this.eventBus.emit(POPUP_EVENTS.DATA_PROFILES_UPDATED, {
             action: 'profileCreated',
             profileName: data.profileData.profileName
           });
         } else {
           console.error('❌ [PROFILES] Failed to create profile:', result.error);
-          
-          // Emit error event
-          this.eventBus.emit(POPUP_EVENTS.STATE_ERROR, {
-            error: 'Failed to create profile',
-            details: result.error
-          });
         }
       } else {
         console.log('❓ [PROFILES] Unknown profile update action:', data.action);
@@ -142,6 +148,82 @@ export class ProfileState {
   }
 
   /**
+   * Validate profile data
+   * @param {Object} profileData - The profile data to validate
+   * @param {boolean} isNewProfile - Whether this is a new profile (affects duplicate name checking)
+   * @returns {Object} { success: boolean, error?: string }
+   */
+  validateProfileData(profileData, isNewProfile = false) {
+    const { originalProfileName, profileName, whitelist, blacklist, allowedWebsites, colour } = profileData;
+    
+    // Validate required fields
+    if (!profileName || !profileName.trim()) {
+      return { success: false, error: 'Profile name is required' };
+    }
+    
+    // Validate profile name length
+    if (profileName.trim().length > 50) {
+      return { success: false, error: 'Profile name cannot exceed 50 characters' };
+    }
+    
+    // Check for invalid characters in profile name
+    const invalidChars = /[<>:"/\\|?*]/g;
+    if (invalidChars.test(profileName.trim())) {
+      return { success: false, error: 'Profile name contains invalid characters' };
+    }
+    
+    // Check for duplicate profile names
+    if (isNewProfile) {
+      // For new profiles, check if name already exists
+      if (this.profileConfigs[profileName.trim()]) {
+        return { success: false, error: 'Profile name already exists' };
+      }
+    } else {
+      // For existing profiles, check if the new name conflicts with other profiles
+      if (originalProfileName !== profileName.trim() && this.profileConfigs[profileName.trim()]) {
+        return { success: false, error: 'Profile name already exists' };
+      }
+    }
+    
+    // Validate whitelist and blacklist character limit
+    const whitelistArray = Array.isArray(whitelist) ? whitelist : [];
+    const blacklistArray = Array.isArray(blacklist) ? blacklist : [];
+    
+    // Check total character length of whitelist and blacklist combined
+    const totalCharacters = [...whitelistArray, ...blacklistArray]
+      .filter(tag => typeof tag === 'string')
+      .reduce((sum, tag) => sum + tag.length, 0);
+    
+    if (totalCharacters > 10000) {
+      return { success: false, error: `Combined whitelist and blacklist exceed 10,000 characters (current: ${totalCharacters})` };
+    }
+    
+    // Validate allowed websites
+    const websitesArray = Array.isArray(allowedWebsites) ? allowedWebsites : [];
+    if (websitesArray.length === 0) {
+      return { success: false, error: 'At least one allowed website is required' };
+    }
+    
+    // Validate website format (basic check)
+    for (const website of websitesArray) {
+      if (typeof website === 'string' && website.trim()) {
+        const trimmedWebsite = website.trim();
+        // Basic domain validation
+        if (!/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmedWebsite) && !trimmedWebsite.includes('.')) {
+          return { success: false, error: `Invalid website format: ${trimmedWebsite}` };
+        }
+      }
+    }
+    
+    // Validate colour format
+    if (colour && !/^#[0-9A-Fa-f]{6}$/.test(colour)) {
+      return { success: false, error: 'Invalid color format. Please use hex format (#RRGGBB)' };
+    }
+    
+    return { success: true };
+  }
+
+  /**
    * Save profile data and update the state
    * @param {Object} profileData - The profile data to save
    * @returns {Object} { success: boolean, error?: string }
@@ -150,17 +232,13 @@ export class ProfileState {
     try {
       console.log('💾 [PROFILES] ProfileState.saveProfileData called with:', profileData);
       
+      // Validate profile data using centralized validation
+      const validationResult = this.validateProfileData(profileData, false);
+      if (!validationResult.success) {
+        return validationResult;
+      }
+      
       const { originalProfileName, profileName, isEnabled, whitelist, blacklist, allowedWebsites, colour } = profileData;
-      
-      // Validate required fields
-      if (!profileName || !profileName.trim()) {
-        return { success: false, error: 'Profile name is required' };
-      }
-      
-      // Check if profile name changed and if new name already exists
-      if (originalProfileName !== profileName && this.profileConfigs[profileName]) {
-        return { success: false, error: 'Profile name already exists' };
-      }
       
       // Create the updated profile object with correct field names for background script
       const updatedProfile = {
@@ -265,17 +343,13 @@ export class ProfileState {
     try {
       console.log('➕ [PROFILES] ProfileState.createNewProfile called with:', profileData);
       
+      // Validate profile data using centralized validation
+      const validationResult = this.validateProfileData(profileData, true);
+      if (!validationResult.success) {
+        return validationResult;
+      }
+      
       const { profileName, isEnabled, whitelist, blacklist, allowedWebsites, colour } = profileData;
-      
-      // Validate required fields
-      if (!profileName || !profileName.trim()) {
-        return { success: false, error: 'Profile name is required' };
-      }
-      
-      // Check if profile name already exists
-      if (this.profileConfigs[profileName]) {
-        return { success: false, error: 'Profile name already exists' };
-      }
       
       // Create the new profile object with correct field names for background script
       const newProfile = {
