@@ -11,7 +11,7 @@ class ConfigManager {
   getDefaultConfig() {
     return {
       tagsToIgnore: [],
-      skipExtraction: false,
+      skipExtraction: true,
       hidingMethod: HIDING_METHODS.DISPLAY
     };
   }
@@ -22,9 +22,9 @@ class ConfigManager {
       await this.loadConfig();
       let matchedConfig = null;
       let matchedSiteName = null;
-      
+
       console.log('🔧 CONFIG: Available site configs:', Object.keys(this.siteConfigs));
-      
+
       for (const [siteName, siteConfig] of Object.entries(this.siteConfigs)) {
         if (siteConfig.urlPattern) {
           try {
@@ -43,13 +43,13 @@ class ConfigManager {
           }
         }
       }
-      
+
       if (matchedConfig) {
         console.log('🔧 CONFIG: Applying matched config:', matchedSiteName, matchedConfig);
         this.applyConfig(matchedConfig);
         return;
       }
-      
+
       // No specific config found, use defaults
       console.log('🔧 CONFIG: No config matched, using defaults');
       this.resetToDefaults();
@@ -69,7 +69,7 @@ class ConfigManager {
     if (!config || typeof config !== 'object') {
       return;
     }
-    
+
     this.config = { ...this.config, ...config };
     this.eventBus.emit(EVENTS.CONFIG_UPDATED, this.config);
   }
@@ -77,7 +77,7 @@ class ConfigManager {
   resetConfig() {
     const oldConfig = { ...this.config };
     this.config = this.getDefaultConfig();
-    
+
     if (JSON.stringify(oldConfig) !== JSON.stringify(this.config)) {
       this.eventBus.emit(EVENTS.CONFIG_RESET, this.config);
     }
@@ -121,7 +121,7 @@ class ConfigManager {
     if (key in this.config) {
       const oldValue = this.config[key];
       this.config[key] = value;
-      
+
       if (oldValue !== value) {
         this.eventBus.emit(EVENTS.CONFIG_UPDATED, this.config);
       }
@@ -135,14 +135,14 @@ class ConfigManager {
   async loadConfig() {
     try {
       const response = await fetch(chrome.runtime.getURL('content/config.json'));
-      
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
-      
+
       const config = await response.json();
       this.siteConfigs = config; // The config.json has site configs at root level
-      
+
       return config;
     } catch (error) {
       this.siteConfigs = {};
@@ -153,4 +153,4 @@ class ConfigManager {
   resetToDefaults() {
     this.resetConfig();
   }
-} 
+}
