@@ -727,7 +727,7 @@ body {
 /* Stats Section */
 .stats-section {
     display: block;
-    margin-top: auto;
+    margin: auto 10px 0 10px;
     flex-shrink: 0;
 }
 

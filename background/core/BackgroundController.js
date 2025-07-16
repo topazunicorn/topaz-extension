@@ -582,19 +582,22 @@ class BackgroundController {
         defaultBlacklist: []
       };
 
-      let whitelistToSend = [...(defaultTags.defaultWhitelist || [])];
-      let blacklistToSend = [...(defaultTags.defaultBlacklist || [])];
+      let whitelistToSend = [];
+      let blacklistToSend = [];
 
-      // Only add custom tags if customization is enabled
+      // Use custom tags if customization is enabled, otherwise use default tags
       if (isCustomizationEnabled) {
         const websiteTags = this.stateManager.getWebsiteTags(cleanHostname);
-        console.log('🏷️ [BACKGROUND] Custom tags for', cleanHostname, ':', JSON.stringify(websiteTags, null, 2));
+        console.log('🏷️ [BACKGROUND] Customization enabled - using only custom tags for', cleanHostname, ':', JSON.stringify(websiteTags, null, 2));
         
-        // Add custom tags to default tags
-        whitelistToSend = [...(websiteTags.whitelist || []), ...whitelistToSend];
-        blacklistToSend = [...(websiteTags.blacklist || []), ...blacklistToSend];
+        // Use only custom tags when customization is enabled
+        whitelistToSend = [...(websiteTags.whitelist || [])];
+        blacklistToSend = [...(websiteTags.blacklist || [])];
       } else {
         console.log('🚫 [BACKGROUND] Customization disabled - using only default tags');
+        // Use only default tags when customization is disabled
+        whitelistToSend = [...(defaultTags.defaultWhitelist || [])];
+        blacklistToSend = [...(defaultTags.defaultBlacklist || [])];
       }
       console.log('🏷️ [BACKGROUND] Default tags for', cleanHostname, ':', JSON.stringify(defaultTags, null, 2));
       console.log('🚀 [BACKGROUND] Final tags to send to API:', {
