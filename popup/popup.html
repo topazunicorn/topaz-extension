@@ -24,7 +24,7 @@
                     <div class="button-content">
                         <img src="" alt="Topaz Logo" class="logo" />
                         <div class="button-text">
-                            <span class="title">topaz</span>
+                            <span class="title">Clean up</span>
                             <span id="toggleStatus" class="status"
                                 >enabled</span
                             >
@@ -53,21 +53,19 @@
 
             </div>
 
-            <!-- Website indicator -->
-            <div class="website-indicator" id="websiteIndicator">
-                <div class="indicator-content">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
-                        <path d="M2 12h20"></path>
-                    </svg>
-                    <span class="indicator-text">Lists for <span id="currentWebsite">loading...</span></span>
-                </div>
-            </div>
+
 
             <!-- Lists section -->
             <div class="lists-section">
-                <div class="tabs-container">
+                <!-- Customization toggle -->
+                <div class="customization-toggle-container">
+                    <span class="toggle-label">Enable Customization</span>
+                    <div class="customization-toggle" id="customizationToggle">
+                        <div class="toggle-slider"></div>
+                    </div>
+                </div>
+                
+                <div class="tabs-container" id="tabsContainer">
                     <div class="tab-buttons">
                         <button id="whitelistTab" class="tab-button active">Whitelist</button>
                         <button id="blacklistTab" class="tab-button">Blacklist</button>

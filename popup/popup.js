@@ -36,6 +36,7 @@ class PopupController {
     // Load critical state (extension enabled/disabled) first
     await this.storageManager.loadExtensionState();
     this.uiManager.updateToggleUI();
+    this.uiManager.updateCustomizationToggleUI();
 
     // Load other state asynchronously without blocking UI
     this.initializeStateAsync();
@@ -48,23 +49,21 @@ class PopupController {
   async initializeStateAsync() {
     try {
       // Load stats and lists in parallel without blocking
-      await Promise.all([
+        await Promise.all([
         this.statsManager.loadInitialStats(),
         this.storageManager.loadListsFromStorage()
-      ]);
+        ]);
 
       // Update UI with loaded state
       this.uiManager.updateStatsUI();
       this.uiManager.updateBlockedItemsUI();
       this.uiManager.updateTabsUI();
-      this.uiManager.updateWebsiteIndicator();
     } catch (error) {
-      console.error('Error loading popup state:', error);
-      // Set default values if loading fails
+        console.error('Error loading popup state:', error);
+        // Set default values if loading fails
       this.uiManager.updateStatsUI();
       this.uiManager.updateBlockedItemsUI();
       this.uiManager.updateTabsUI();
-      this.uiManager.updateWebsiteIndicator();
     }
   }
 

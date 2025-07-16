@@ -6,9 +6,8 @@ export class UIManager {
   constructor(state) {
     this.state = state;
   }
-
+  
   async initializeUI() {
-    // Get all DOM elements
     this.state.elements = {
       enableToggle: document.getElementById("enableToggle"),
       toggleStatus: document.getElementById("toggleStatus"),
@@ -25,10 +24,10 @@ export class UIManager {
       whitelistChips: document.getElementById("whitelistChips"),
       blacklistChips: document.getElementById("blacklistChips"),
       addItemInput: document.getElementById("addItemInput"),
+      customizationToggle: document.getElementById("customizationToggle"),
+      tabsContainer: document.getElementById("tabsContainer"),
 
       clearButton: document.getElementById("clearButton"),
-      websiteIndicator: document.getElementById("websiteIndicator"),
-      currentWebsite: document.getElementById("currentWebsite"),
     };
 
     // Set version number from manifest
@@ -44,8 +43,8 @@ export class UIManager {
 
     // Set initial UI state
     this.updateToggleUI();
+    this.updateCustomizationToggleUI();
     this.updateTabsUI();
-    this.updateWebsiteIndicator();
   }
 
   updateToggleUI() {
@@ -57,6 +56,21 @@ export class UIManager {
     } else {
       this.state.elements.enableToggle.className = "toggle-button disabled";
       this.state.elements.toggleStatus.textContent = "disabled";
+    }
+  }
+
+  updateCustomizationToggleUI() {
+    if (!this.state.elements.customizationToggle || !this.state.elements.tabsContainer) return;
+
+    // Default to enabled if not set
+    const isCustomizationEnabled = this.state.isCustomizationEnabled !== false;
+
+    if (isCustomizationEnabled) {
+      this.state.elements.customizationToggle.classList.add("enabled");
+      this.state.elements.tabsContainer.classList.remove("disabled");
+    } else {
+      this.state.elements.customizationToggle.classList.remove("enabled");
+      this.state.elements.tabsContainer.classList.add("disabled");
     }
   }
 
@@ -132,15 +146,7 @@ export class UIManager {
     }
   }
 
-  updateWebsiteIndicator() {
-    if (!this.state.elements.currentWebsite) return;
 
-    if (this.state.currentHostname && this.state.currentHostname.trim()) {
-      this.state.elements.currentWebsite.textContent = this.state.currentHostname;
-    } else {
-      this.state.elements.currentWebsite.textContent = "loading...";
-    }
-  }
 
   updateChips() {
     const whitelistContainer = this.state.elements.whitelistChips;
@@ -243,10 +249,10 @@ export class UIManager {
 
   updateAllUI() {
     this.updateToggleUI();
+    this.updateCustomizationToggleUI();
     this.updateStatsUI();
     this.updateBlockedItemsUI();
     this.updateTabsUI();
-    this.updateWebsiteIndicator();
   }
 
   // Callback setters for external handlers
@@ -254,8 +260,11 @@ export class UIManager {
     this.onChipClick = handler;
   }
 
-
   setClearConfirmHandler(handler) {
     this.onClearConfirm = handler;
+  }
+
+  setCustomizationToggleHandler(handler) {
+    this.onCustomizationToggle = handler;
   }
 } 

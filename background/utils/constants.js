@@ -24,6 +24,7 @@ export const MESSAGE_TYPES = {
   GET_TAGS_FOR_WEBSITE: 'GET_TAGS_FOR_WEBSITE',
   SAVE_WEBSITE_TAGS: 'SAVE_WEBSITE_TAGS',
   ACCUMULATE_WEBSITE_TAGS: 'ACCUMULATE_WEBSITE_TAGS',
+  CUSTOMIZATION_TOGGLED: 'CUSTOMIZATION_TOGGLED',
 
   // Heartbeat
   HEARTBEAT_PING: 'HEARTBEAT_PING',
@@ -44,6 +45,7 @@ export const EVENTS = {
   STATE_CHANGED: 'state:changed',
   EXTENSION_ENABLED: 'extension:enabled',
   EXTENSION_DISABLED: 'extension:disabled',
+  CUSTOMIZATION_STATE_CHANGED: 'customization:stateChanged',
 
   // Tab events
   TAB_UPDATED: 'tab:updated',
@@ -86,6 +88,7 @@ export const EVENTS = {
 // Storage keys
 export const STORAGE_KEYS = {
   EXTENSION_ENABLED: 'extensionEnabled',
+  CUSTOMIZATION_ENABLED: 'customizationEnabled',
   // COMMENTED OUT: Auth functionality disabled
   // IS_AUTHENTICATED: 'isAuthenticated',
   SITE_STATS_PREFIX: 'topaz_stats_',
@@ -98,7 +101,7 @@ export const STORAGE_KEYS = {
 
 // Configuration
 export const CONFIG = {
-  STAGING_WEBSITE: 'https://preview.topazblock.com',
+  STAGING_WEBSITE: 'https://topazblock.com',
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
   TAB_ENABLE_MAX_RETRIES: 10,
   TAB_ENABLE_RETRY_DELAY: 500
@@ -107,30 +110,26 @@ export const CONFIG = {
 // Default tags for websites
 export const DEFAULT_TAGS = {
   'youtube.com': {
-    defaultWhitelist: ['educational', 'tutorial', 'news', 'documentary'],
-    defaultBlacklist: ['clickbait', 'gossip', 'drama', 'reaction', 'youtube shorts', 'youtube playables']
-  },
-  'twitter.com': {
-    defaultWhitelist: ['news', 'professional', 'educational'],
-    defaultBlacklist: ['drama', 'controversy', 'spam']
+    defaultWhitelist: ['educational', 'tutorial', 'documentary', 'how-to', 'science', 'technology', 'productivity'],
+    defaultBlacklist: ['clickbait', 'gossip', 'drama', 'tv/movies clips', 'anything that provides little long term value to a user', 'shorts', 'playables', 'trending', 'essential navigation for youtube']
   },
   'x.com': {
-    defaultWhitelist: ['news', 'professional', 'educational'],
-    defaultBlacklist: ['drama', 'controversy', 'spam']
+    defaultWhitelist: ['science', 'education', 'professional', 'informative', 'tech'],
+    defaultBlacklist: ['drama', 'hate speech', 'racism', 'controversy', 'politics', 'outrage', 'trending', 'viral', 'gossip', 'celebrity', 'essential navigation for twitter (e.g messages)']
   },
   'linkedin.com': {
-    defaultWhitelist: ['professional', 'career', 'networking', 'industry'],
-    defaultBlacklist: ['personal', 'political', 'controversial']
+    defaultWhitelist: ['career', 'professional','networking', 'skills', 'learning', 'business'],
+    defaultBlacklist: ['personal', 'political', 'controversial', 'motivational quotes', 'self-promotion', 'humble brag', 'all suggested posts']
   },
   'reddit.com': {
-    defaultWhitelist: ['educational', 'informative', 'discussion'],
-    defaultBlacklist: ['memes', 'drama', 'toxic', 'nsfw']
+    defaultWhitelist: ['educational', 'informative', 'discussion', 'science', 'technology', 'learning', 'advice'],
+    defaultBlacklist: ['memes', 'all promoted posts', 'drama', 'toxic', 'nsfw', 'shitpost', 'cringe', 'controversial']
   }
 };
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
+  BASE_URL: 'https://topazblock.com',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };

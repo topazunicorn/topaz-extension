@@ -99,11 +99,17 @@ export class ListManager {
   }
 
   switchTab(tabName) {
+    // Don't allow tab switching if customization is disabled
+    if (!this.state.isCustomizationEnabled) return;
+    
     this.state.activeTab = tabName;
     this.uiManager.updateTabsUI();
   }
 
   handleAddItem() {
+    // Don't allow adding items if customization is disabled
+    if (!this.state.isCustomizationEnabled) return;
+    
     const input = this.state.elements.addItemInput;
     if (!input) return;
 
@@ -117,12 +123,14 @@ export class ListManager {
   // Initialize event handlers for UI callbacks
   initializeUICallbacks() {
     this.uiManager.setChipClickHandler((item, listType) => {
+      // Don't allow removing items if customization is disabled
+      if (!this.state.isCustomizationEnabled) return;
       this.removeFromList(item, listType);
     });
 
-
-
     this.uiManager.setClearConfirmHandler(() => {
+      // Don't allow clearing if customization is disabled
+      if (!this.state.isCustomizationEnabled) return;
       this.clearCurrentList();
       this.uiManager.hideClearConfirmation();
     });

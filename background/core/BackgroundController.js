@@ -106,6 +106,7 @@ class BackgroundController {
       [MESSAGE_TYPES.GET_TAGS_FOR_WEBSITE]: this.handleGetTagsForWebsite.bind(this),
       [MESSAGE_TYPES.SAVE_WEBSITE_TAGS]: this.handleSaveWebsiteTags.bind(this),
       [MESSAGE_TYPES.ACCUMULATE_WEBSITE_TAGS]: this.handleAccumulateWebsiteTags.bind(this),
+      [MESSAGE_TYPES.CUSTOMIZATION_TOGGLED]: this.handleCustomizationToggled.bind(this),
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
 
@@ -246,6 +247,45 @@ class BackgroundController {
       success: true,
       message: 'Heartbeat monitoring started'
     };
+  }
+
+  async handleCustomizationToggled(message, sender) {
+    this.logger.debug('Customization toggle notification received', {
+      enabled: message.enabled,
+      timestamp: message.timestamp,
+      tabId: sender.tab?.id,
+      url: sender.tab?.url
+    });
+
+    console.log('🎛️ [BACKGROUND] Customization toggled:', {
+      enabled: message.enabled,
+      timestamp: new Date(message.timestamp).toISOString(),
+      tab: sender.tab?.id
+    });
+
+    try {
+      // Store the customization state in StateManager
+      await this.stateManager.setCustomizationEnabled(message.enabled);
+      
+      console.log('✅ [BACKGROUND] Customization state saved successfully:', message.enabled);
+
+      return {
+        type: 'CUSTOMIZATION_TOGGLED_RESPONSE',
+        success: true,
+        message: 'Customization toggle acknowledged and saved',
+        enabled: message.enabled
+      };
+    } catch (error) {
+      this.logger.error('Failed to save customization state', error);
+      
+      return {
+        type: 'CUSTOMIZATION_TOGGLED_RESPONSE',
+        success: false,
+        message: 'Failed to save customization state',
+        error: error.message,
+        enabled: message.enabled
+      };
+    }
   }
 
   async handleGetTagsForWebsite(message, sender) {
@@ -531,11 +571,41 @@ class BackgroundController {
       // Get website tags for this URL
       const hostname = new URL(url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
-      const websiteTags = this.stateManager.getWebsiteTags(cleanHostname);
+      
+      // Check if customization is enabled
+      const isCustomizationEnabled = this.stateManager.isCustomizationEnabled();
+      console.log('🎛️ [BACKGROUND] Customization enabled:', isCustomizationEnabled);
+      
+      // Get default tags for this website
+      const defaultTags = DEFAULT_TAGS[cleanHostname] || {
+        defaultWhitelist: [],
+        defaultBlacklist: []
+      };
 
-      // Use the website tags as-is
-      const whitelistToSend = websiteTags.whitelist;
-      const blacklistToSend = websiteTags.blacklist;
+      let whitelistToSend = [...(defaultTags.defaultWhitelist || [])];
+      let blacklistToSend = [...(defaultTags.defaultBlacklist || [])];
+
+      // Only add custom tags if customization is enabled
+      if (isCustomizationEnabled) {
+        const websiteTags = this.stateManager.getWebsiteTags(cleanHostname);
+        console.log('🏷️ [BACKGROUND] Custom tags for', cleanHostname, ':', JSON.stringify(websiteTags, null, 2));
+        
+        // Add custom tags to default tags
+        whitelistToSend = [...(websiteTags.whitelist || []), ...whitelistToSend];
+        blacklistToSend = [...(websiteTags.blacklist || []), ...blacklistToSend];
+      } else {
+        console.log('🚫 [BACKGROUND] Customization disabled - using only default tags');
+      }
+      console.log('🏷️ [BACKGROUND] Default tags for', cleanHostname, ':', JSON.stringify(defaultTags, null, 2));
+      console.log('🚀 [BACKGROUND] Final tags to send to API:', {
+        whitelist: whitelistToSend,
+        blacklist: blacklistToSend,
+        whitelistCount: whitelistToSend.length,
+        blacklistCount: blacklistToSend.length,
+        customizationEnabled: isCustomizationEnabled,
+        defaultWhitelistCount: (defaultTags.defaultWhitelist || []).length,
+        defaultBlacklistCount: (defaultTags.defaultBlacklist || []).length
+      });
 
       this.logger.info('Sending tags to API', {
         tabId,
@@ -552,7 +622,6 @@ class BackgroundController {
           tabId,
           instructionCount: result.data.length
         });
-
         // Send results back to the tab
         await this.tabManager.sendMessageToTab(tabId, {
           type: MESSAGE_TYPES.HIDE_GRID_CHILDREN,

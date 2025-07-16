@@ -12,7 +12,7 @@
       "ytd-popup-container"
     ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "youtube-results": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/results\\?.*search_query=.*$",
@@ -26,7 +26,7 @@
       "ytd-popup-container"
     ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "youtubeChannel": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
@@ -36,13 +36,13 @@
       "ytd-popup-container"
     ],
     "skipExtraction": true,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "youtubeSubscriptions": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
     "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *", ".ytSuggestionComponentSuggestion", "ytd-popup-container"],
     "skipExtraction": true,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "twitter-home-explore": {
     "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)(/.*)?|/?$)",
@@ -55,7 +55,7 @@
       "tablist"
     ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "height"
   },
   "twitter": {
     "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com).*$",
@@ -68,7 +68,7 @@
       "tablist"
     ],
     "skipExtraction": true,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "linkedin-feed-notifications": {
     "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
@@ -83,7 +83,7 @@
       "h2"
     ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "height"
   },
   "linkedin-other": {
     "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com(?!/feed|/notifications).*$",
@@ -98,7 +98,7 @@
       "h2"
     ],
     "skipExtraction": true,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "reddit-homepage": {
     "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/?(?:\\?.*)?$",
@@ -108,7 +108,7 @@
     ".mt-0"
   ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "reddit-subreddits": {
     "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/r/[^/]+/?$",
@@ -118,7 +118,7 @@
     ".mt-0"
   ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "reddit-search": {
     "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/search.*$",
@@ -128,7 +128,7 @@
     ".mt-0"
   ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },  
   "reddit-other": {
     "urlPattern": "^(https?://)?(www\\.)?reddit\\.com.*$",
@@ -138,6 +138,6 @@
     ".mt-0"
   ],
     "skipExtraction": true,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   }
 }

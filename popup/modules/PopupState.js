@@ -4,6 +4,7 @@ export class PopupState {
   constructor() {
     // State variables
     this.isExtensionEnabled = true;
+    this.isCustomizationEnabled = true; // Default to enabled
     this.siteStats = {
       siteName: "",
       totalBlocked: 0,

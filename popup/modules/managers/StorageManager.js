@@ -8,11 +8,13 @@ export class StorageManager {
 
   async loadExtensionState() {
     try {
-      const result = await chrome.storage.local.get(['extensionEnabled']);
+      const result = await chrome.storage.local.get(['extensionEnabled', 'customizationEnabled']);
       this.state.isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
+      this.state.isCustomizationEnabled = result.customizationEnabled !== undefined ? result.customizationEnabled : true;
     } catch (error) {
       console.error('Failed to load extension state:', error);
       this.state.isExtensionEnabled = true;
+      this.state.isCustomizationEnabled = true;
     }
   }
 
@@ -209,6 +211,17 @@ export class StorageManager {
     } catch (error) {
       console.warn('Failed to refresh stats:', error);
       // Continue with current values even if refresh failed
+    }
+  }
+
+  async saveCustomizationState() {
+    try {
+      await chrome.storage.local.set({
+        'customizationEnabled': this.state.isCustomizationEnabled
+      });
+      console.log('Customization state saved:', this.state.isCustomizationEnabled);
+    } catch (error) {
+      console.error('Failed to save customization state:', error);
     }
   }
 }  

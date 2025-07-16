@@ -1,4 +1,4 @@
-import { EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS } from '../utils/constants.js';
+import { EVENTS, STORAGE_KEYS, CONFIG } from '../utils/constants.js';
 import { createLogger } from '../utils/logger.js';
 
 /**
@@ -10,6 +10,7 @@ class StateManager {
     this.logger = createLogger('StateManager');
     this.state = {
       extensionEnabled: true,
+      isCustomizationEnabled: true, // Default to enabled
       // COMMENTED OUT: Auth functionality disabled
       // isAuthenticated: false,
       tabUrls: new Map(),
@@ -35,6 +36,7 @@ class StateManager {
     try {
       const result = await chrome.storage.local.get([
         STORAGE_KEYS.EXTENSION_ENABLED,
+        STORAGE_KEYS.CUSTOMIZATION_ENABLED,
         STORAGE_KEYS.WEBSITE_TAGS
         // COMMENTED OUT: Auth functionality disabled
         // STORAGE_KEYS.IS_AUTHENTICATED
@@ -42,6 +44,10 @@ class StateManager {
       
       this.state.extensionEnabled = result[STORAGE_KEYS.EXTENSION_ENABLED] !== undefined 
         ? result[STORAGE_KEYS.EXTENSION_ENABLED] 
+        : true;
+      
+      this.state.isCustomizationEnabled = result[STORAGE_KEYS.CUSTOMIZATION_ENABLED] !== undefined 
+        ? result[STORAGE_KEYS.CUSTOMIZATION_ENABLED] 
         : true;
       
       // Check if website tags key exists in storage
@@ -66,6 +72,7 @@ class StateManager {
     } catch (error) {
       this.logger.error('Failed to load state from storage', error);
       this.state.extensionEnabled = true;
+      this.state.isCustomizationEnabled = true;
       this.state.websiteTags = {};
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = false;
@@ -79,6 +86,7 @@ class StateManager {
     try {
       const dataToSave = {
         [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
+        [STORAGE_KEYS.CUSTOMIZATION_ENABLED]: this.state.isCustomizationEnabled,
         [STORAGE_KEYS.WEBSITE_TAGS]: this.state.websiteTags
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
@@ -90,6 +98,7 @@ class StateManager {
       // Emit state changed event
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
+        isCustomizationEnabled: this.state.isCustomizationEnabled,
         websiteTags: this.state.websiteTags
         // COMMENTED OUT: Auth functionality disabled
         // isAuthenticated: this.state.isAuthenticated
@@ -123,6 +132,31 @@ class StateManager {
    */
   isExtensionEnabled() {
     return this.state.extensionEnabled;
+  }
+
+  /**
+   * Set customization enabled state
+   */
+  async setCustomizationEnabled(enabled) {
+    const previousState = this.state.isCustomizationEnabled;
+    this.state.isCustomizationEnabled = enabled;
+    
+    await this.saveExtensionState();
+    
+    if (previousState !== enabled) {
+      this.eventBus.emit(EVENTS.CUSTOMIZATION_STATE_CHANGED, {
+        isCustomizationEnabled: enabled
+      });
+    }
+    
+    this.logger.info(`Customization ${enabled ? 'enabled' : 'disabled'}`);
+  }
+
+  /**
+   * Get customization enabled state
+   */
+  isCustomizationEnabled() {
+    return this.state.isCustomizationEnabled;
   }
 
   // COMMENTED OUT: Auth functionality disabled
@@ -203,22 +237,21 @@ class StateManager {
     console.log('🔍 [STATE_MANAGER] getWebsiteTags called for website:', website);
     console.log('🔍 [STATE_MANAGER] Current state.websiteTags:', JSON.stringify(this.state.websiteTags, null, 2));
     
-    // Get custom tags from storage
+    // Get custom tags from storage only
     const customTags = this.state.websiteTags[website] || { 
       whitelist: [], 
       blacklist: []
     };
     
     console.log('🔍 [STATE_MANAGER] Custom tags for', website, ':', JSON.stringify(customTags, null, 2));
-    
 
-    // Combine custom and default tags
+    // Return only custom tags - defaults will be added in BackgroundController
     const result = {
       whitelist: customTags.whitelist || [],
       blacklist: customTags.blacklist || []
     };
     
-    console.log('🔍 [STATE_MANAGER] Final combined result:', JSON.stringify(result, null, 2));
+    console.log('🔍 [STATE_MANAGER] Final result (custom only):', JSON.stringify(result, null, 2));
     
     return result;
   }
@@ -306,6 +339,7 @@ class StateManager {
   getState() {
     return {
       extensionEnabled: this.state.extensionEnabled,
+      isCustomizationEnabled: this.state.isCustomizationEnabled,
       // COMMENTED OUT: Auth functionality disabled
       // isAuthenticated: this.state.isAuthenticated,
       trackedTabs: this.state.tabUrls.size,

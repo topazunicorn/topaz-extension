@@ -14,6 +14,9 @@ export class EventHandler {
     // Toggle button
     this.state.elements.enableToggle?.addEventListener("click", (e) => this.handleToggleClick(e));
 
+    // Customization toggle
+    this.state.elements.customizationToggle?.addEventListener("click", () => this.handleCustomizationToggleClick());
+
     // Refresh button
     this.state.elements.refreshButton?.addEventListener("click", () => {
       this.messageManager.loadBlockedItemsFromContentScript();
@@ -29,9 +32,6 @@ export class EventHandler {
         this.listManager.handleAddItem();
       }
     });
-
-
-
     // Clear button
     this.state.elements.clearButton?.addEventListener("click", () => this.uiManager.showClearConfirmation());
 
@@ -54,6 +54,36 @@ export class EventHandler {
       }
     } catch (error) {
       console.error('Failed to toggle extension:', error);
+    }
+  }
+
+  async handleCustomizationToggleClick() {
+    // Toggle the customization state
+    this.state.isCustomizationEnabled = !this.state.isCustomizationEnabled;
+    
+    // Update the UI immediately
+    this.uiManager.updateCustomizationToggleUI();
+    
+    // Save the state to storage
+    this.storageManager.saveCustomizationState();
+    
+    // Send message to background script
+    try {
+      const response = await this.messageManager.sendMessageToBackground({
+        type: MESSAGE_TYPES.CUSTOMIZATION_TOGGLED,
+        enabled: this.state.isCustomizationEnabled,
+        timestamp: Date.now()
+      });
+      
+      console.log('Customization toggled:', this.state.isCustomizationEnabled);
+      console.log('Background response:', response);
+      
+      // Trigger re-extraction by sending accumulated changes
+      console.log('🔄 [POPUP] Triggering re-extraction due to customization toggle');
+      await this.listManager.sendAccumulatedChanges();
+      
+    } catch (error) {
+      console.error('Failed to notify background of customization toggle:', error);
     }
   }
 
