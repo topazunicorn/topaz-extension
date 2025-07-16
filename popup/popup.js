@@ -1,22 +1,40 @@
-import PopupController from './core/PopupController.js';
+import { UIController } from './ui/UIController.js';
+import { CentralizedState } from './states/CentralizedState.js';
+import EventBus from './core/EventBus.js';
 
-// Create global popup controller instance
-let popupController = null;
+// Create global instances
+let uiController = null;
+let centralizedState = null;
+let eventBus = null;
+
 // Initialize popup when DOM is loaded
 document.addEventListener("DOMContentLoaded", async () => {
   try {
-    // Create and initialize the popup controller
-    popupController = new PopupController();
-    await popupController.initialize();
+    console.log('🚀 Initializing Topaz popup...');
+    console.log('[main debugging] DOM loaded, checking for mainPage element:', document.getElementById('mainPage'));
     
-    console.log('Popup initialized successfully with event-driven architecture');
+    console.log('🔍 [POPUP] Creating EventBus...');
+    eventBus = new EventBus();
+    
+    console.log('🔍 [POPUP] Creating CentralizedState...');
+    centralizedState = new CentralizedState(eventBus);
+    
+    console.log('🔍 [POPUP] Creating UIController...');
+    uiController = new UIController(eventBus, centralizedState);
+    
+    console.log('🔍 [POPUP] Initializing UIController...');
+    await uiController.initialize();
+    
+    console.log('✅ Popup initialized successfully');
+    
   } catch (error) {
-    console.error('Failed to initialize popup:', error);
+    console.error('❌ Failed to initialize popup:', error);
   }
 });
+
 // Cleanup when popup is unloaded
 window.addEventListener('unload', () => {
-  if (popupController) {
-    popupController.destroy();
+  if (uiController) {
+    uiController.destroy();
   }
 });

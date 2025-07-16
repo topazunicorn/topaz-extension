@@ -1,4 +1,4 @@
-import { MESSAGE_TYPES, POPUP_EVENTS } from '../core/constants.js';
+import { MESSAGE_TYPES, POPUP_EVENTS } from '../../shared/constants.js';
 
 export class MessageManager {
   constructor(eventBus) {
@@ -66,6 +66,12 @@ export class MessageManager {
       case MESSAGE_TYPES.GET_EXTENSION_STATE:
         return await this.handleGetExtensionState(data);
         
+      case MESSAGE_TYPES.GET_USER_SETTINGS:
+        return await this.handleGetUserSettings(data);
+        
+      case MESSAGE_TYPES.UPDATE_USER_SETTINGS:
+        return await this.handleUpdateUserSettings(data);
+        
       case MESSAGE_TYPES.UNHIDE_ELEMENT:
         return await this.handleUnhideElement(data);
         
@@ -126,6 +132,28 @@ export class MessageManager {
     console.log('📊 [MESSAGE_MANAGER] Handling GET_EXTENSION_STATE');
     return await this.sendMessageToBackground({
       type: MESSAGE_TYPES.GET_EXTENSION_STATE,
+      ...data
+    });
+  }
+
+  /**
+   * Handle GET_USER_SETTINGS message
+   */
+  async handleGetUserSettings(data) {
+    console.log('⚙️ [MESSAGE_MANAGER] Handling GET_USER_SETTINGS');
+    return await this.sendMessageToBackground({
+      type: MESSAGE_TYPES.GET_USER_SETTINGS,
+      ...data
+    });
+  }
+
+  /**
+   * Handle UPDATE_USER_SETTINGS message
+   */
+  async handleUpdateUserSettings(data) {
+    console.log('⚙️ [MESSAGE_MANAGER] Handling UPDATE_USER_SETTINGS');
+    return await this.sendMessageToBackground({
+      type: MESSAGE_TYPES.UPDATE_USER_SETTINGS,
       ...data
     });
   }
@@ -243,137 +271,11 @@ export class MessageManager {
   }
 
   /**
-   * Load extension state from background
-   * @returns {Object} { success: boolean, enabled: boolean }
-   */
-  async loadExtensionState() {
-    try {
-      console.log('🔄 [EXTENSION_STATE] MessageManager.loadExtensionState() called');
-      const response = await this.sendMessageToBackground({
-        type: MESSAGE_TYPES.GET_EXTENSION_STATE
-      });
-
-      if (response?.success) {
-        console.log('✅ [EXTENSION_STATE] Extension state loaded successfully:', response.enabled);
-        return {
-          success: true,
-          enabled: response.enabled
-        };
-      } else {
-        console.warn('❌ [EXTENSION_STATE] Failed to load extension state, defaulting to enabled');
-        return {
-          success: false,
-          enabled: true // Default to enabled
-        };
-      }
-    } catch (error) {
-      console.error('💥 [EXTENSION_STATE] Exception in loadExtensionState:', error);
-      return {
-        success: false,
-        enabled: true, // Default to enabled
-        error
-      };
-    }
-  }
-
-  /**
-   * Load profiles from background
-   * @returns {Object} { success: boolean, profiles: Array, activeProfiles: Array }
-   */
-  async loadProfilesFromBackground() {
-    try {
-      console.log('🔄 [PROFILES] MessageManager.loadProfilesFromBackground() called');
-      
-      // Emit loading start
-      console.log('📡 [PROFILES] Emitting UI_LOADING_START event');
-      this.eventBus.emit(POPUP_EVENTS.UI_LOADING_START, { target: 'profiles' });
-      
-      const messageToSend = {
-        type: MESSAGE_TYPES.GET_PROFILE_DATA
-      };
-      console.log('📤 [PROFILES] Sending message to background:', messageToSend);
-      const response = await this.sendMessageToBackground(messageToSend);
-      console.log('📥 [PROFILES] Received response from background:', response);
-      console.log('📋 [PROFILES] Response structure analysis:', {
-        hasResponse: !!response,
-        responseKeys: response ? Object.keys(response) : 'none',
-        hasData: !!response?.data,
-        dataKeys: response?.data ? Object.keys(response.data) : 'none',
-        hasProfiles: !!response?.profiles,
-        hasDataProfiles: !!response?.data?.profiles
-      });
-      
-      console.log('📡 [PROFILES] Emitting UI_LOADING_END event');
-      this.eventBus.emit(POPUP_EVENTS.UI_LOADING_END, { target: 'profiles' });
-
-      // Check for profiles in response.data.profiles (actual structure) or response.profiles (fallback)
-      const profiles = response?.data?.profiles || response?.profiles;
-      
-      if (response?.success && profiles) {
-        console.log('✅ [PROFILES] Response successful, processing profiles...');
-        console.log('📋 [PROFILES] Raw profiles from background:', profiles);
-        
-        const activeProfiles = profiles
-          .filter(profile => profile.isEnabled)
-          .map(profile => profile.profileName);
-        
-        console.log('🔍 [PROFILES] Filtered active profiles:', activeProfiles);
-        
-        const result = {  
-          success: true,
-          profiles: profiles,
-          activeProfiles: activeProfiles
-        };
-        console.log('📦 [PROFILES] Final result object:', result);
-        return result;
-      } else {
-        console.warn('❌ [PROFILES] Response failed or no profiles found');
-        console.log('📋 [PROFILES] Response details:', {
-          hasResponse: !!response,
-          responseSuccess: response?.success,
-          hasProfiles: !!response?.profiles,
-          hasDataProfiles: !!response?.data?.profiles,
-          profilesType: typeof response?.profiles,
-          dataProfilesType: typeof response?.data?.profiles,
-          profilesLength: response?.profiles?.length,
-          dataProfilesLength: response?.data?.profiles?.length
-        });
-        
-        const result = {
-          success: false,
-          profiles: [],
-          activeProfiles: []
-        };
-        
-        console.log('📦 [PROFILES] Returning failed result:', result);
-        return result;
-      }
-    } catch (error) {
-      console.error('💥 [PROFILES] Exception in loadProfilesFromBackground:', error);
-      
-      // Emit loading end
-      console.log('📡 [PROFILES] Emitting UI_LOADING_END event (error case)');
-      this.eventBus.emit(POPUP_EVENTS.UI_LOADING_END, { target: 'profiles' });
-      
-      const result = {
-        success: false,
-        profiles: [],
-        activeProfiles: [],
-        error
-      };
-      
-      console.log('📦 [PROFILES] Returning error result:', result);
-      return result;
-    }
-  }
-
-  /**
    * Save profile toggle state to background
-   * @param {Array} activeProfiles - Array of active profile names
    * @param {Object} profileConfigs - Profile configurations object
    * @returns {Object} { success: boolean }
    */
-  async saveProfileToggleToBackground(activeProfiles, profileConfigs) {
+  async saveProfileToggleToBackground(profileConfigs) {
     try {
       const response = await this.sendMessageToBackground({
         type: MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,

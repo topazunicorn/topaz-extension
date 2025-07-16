@@ -1,4 +1,4 @@
-import { API_ENDPOINTS, CONFIG } from './utils/constants.js';
+import { API_ENDPOINTS, CONFIG } from '../shared/constants.js';
 
 class API {
   constructor() {

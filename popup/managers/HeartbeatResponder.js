@@ -1,4 +1,4 @@
-import { MESSAGE_TYPES, POPUP_EVENTS } from '../core/constants.js';
+import { MESSAGE_TYPES, POPUP_EVENTS } from '../../shared/constants.js';
 
 export class HeartbeatResponder {
   constructor(eventBus) {
@@ -20,6 +20,14 @@ export class HeartbeatResponder {
     
     // Emit popup active event
     this.eventBus.emit(POPUP_EVENTS.POPUP_ACTIVE);
+  }
+
+  /**
+   * Start the heartbeat responder and notify background of popup opening
+   */
+  async start() {
+    this.initialize();
+    await this.notifyPopupOpened();
   }
 
   /**

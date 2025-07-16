@@ -162,6 +162,7 @@ export class ColorUtils {
       '#ff9823', '#e74c3c', '#3498db', '#2ecc71', '#9b59b6',
       '#f39c12', '#1abc9c', '#34495e', '#e67e22', '#8e44ad'
     ];
+    console.log('🔍 [COLOR_UTILS] colors array before length access:', colors);
     return colors[Math.floor(Math.random() * colors.length)];
   }
 

@@ -1,4 +1,4 @@
-import { MESSAGE_TYPES, EVENTS } from '../utils/constants.js';
+import { MESSAGE_TYPES, BACKGROUND_EVENTS as EVENTS } from '../../shared/constants.js';
 import { createLogger } from '../utils/logger.js';
 
 class MessageRouter {
