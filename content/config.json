@@ -77,7 +77,7 @@
       ".global-nav__content",
       ".global-nav__nav",
       ".global-nav__primary-items",
-      ".scaffold-layout__sidebar"
+      ".scaffold-layout__sidebar *"
     ],
     "skipExtraction": false,
     "hidingMethod": "display"
