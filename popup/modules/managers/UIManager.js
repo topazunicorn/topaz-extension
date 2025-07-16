@@ -6,8 +6,42 @@ export class UIManager {
   constructor(state) {
     this.state = state;
   }
+
+  /**
+   * Temporarily disable all transitions to prevent visual flashing during initialization
+   */
+  disableTransitions() {
+    const style = document.createElement('style');
+    style.id = 'topaz-disable-transitions';
+    style.textContent = `
+      .toggle-button,
+      .customization-toggle,
+      .toggle-slider,
+      .tab-button,
+      .chip,
+      .stat-number,
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  /**
+   * Re-enable transitions after initialization
+   */
+  enableTransitions() {
+    const style = document.getElementById('topaz-disable-transitions');
+    if (style) {
+      style.remove();
+    }
+  }
   
   async initializeUI() {
+    // Disable transitions during initialization to prevent visual flashing
+    this.disableTransitions();
+
     this.state.elements = {
       enableToggle: document.getElementById("enableToggle"),
       toggleStatus: document.getElementById("toggleStatus"),
@@ -46,6 +80,11 @@ export class UIManager {
     this.updateToggleUI();
     this.updateCustomizationToggleUI();
     this.updateTabsUI();
+
+    // Re-enable transitions after a brief delay to ensure all initial updates are complete
+    setTimeout(() => {
+      this.enableTransitions();
+    }, 50);
   }
 
   updateToggleUI() {
