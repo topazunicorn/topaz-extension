@@ -9,7 +9,11 @@
       "video-stream",
       "ytd-app",
       ".ytSuggestionComponentSuggestion",
-      "ytd-popup-container"
+      "ytd-popup-container *",
+      "ytd-miniplayer *",
+      "ytd-comments *",
+      "yt-live-chat-app *",
+      "ytd-playlist-panel-renderer *"
     ],
     "skipExtraction": false,
     "hidingMethod": "display"
@@ -23,7 +27,7 @@
       "html5-video-container",
       "video-stream",
       ".ytSuggestionComponentSuggestion",
-      "ytd-popup-container"
+      "ytd-popup-container *"
     ],
     "skipExtraction": false,
     "hidingMethod": "display"
@@ -36,6 +40,22 @@
       "ytd-popup-container"
     ],
     "skipExtraction": true,
+    "hidingMethod": "display"
+  },
+  "youtubeViewer": {
+    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/watch\\?.*v=.*$",
+    "tagsToIgnore": [
+      "video-stream",
+      "ytd-app",
+      "ytd-continuation-item-renderer",
+      ".ytSuggestionComponentSuggestion",
+      "ytd-popup-container *",
+      "ytd-miniplayer *",
+      "ytd-comments *",
+      "yt-live-chat-app *",
+      "ytd-playlist-panel-renderer *"
+    ],
+    "skipExtraction": false,
     "hidingMethod": "display"
   },
   "youtubeSubscriptions": {
@@ -52,7 +72,8 @@
       "link",
       "noscript",
       "body",
-      "tablist"
+      "tablist",
+      "[data-testid='DMDrawer']"
     ],
     "skipExtraction": false,
     "hidingMethod": "height"
@@ -68,7 +89,7 @@
       "tablist"
     ],
     "skipExtraction": true,
-    "hidingMethod": "display"
+    "hidingMethod": "height"
   },
   "linkedin-feed-notifications": {
     "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
@@ -83,7 +104,7 @@
       "h2"
     ],
     "skipExtraction": false,
-    "hidingMethod": "height"
+    "hidingMethod": "display"
   },
   "linkedin-other": {
     "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com(?!/feed|/notifications).*$",
@@ -129,7 +150,7 @@
   ],
     "skipExtraction": false,
     "hidingMethod": "display"
-  },  
+  },
   "reddit-other": {
     "urlPattern": "^(https?://)?(www\\.)?reddit\\.com.*$",
     "tagsToIgnore": [".border-b-neutral-border-weak",
