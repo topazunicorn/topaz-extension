@@ -522,8 +522,11 @@ body {
     background: #1a1a1a;
     color: white;
     overflow: hidden;
-    position: relative;
-    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    display: flex;
     flex-direction: column;
     gap: 3px;
 }
@@ -1668,7 +1671,6 @@ body {
         padding: 12px;
     }
 }
-
 /* Modal Dialog Styles - Shared by Edit Profile and Settings */
 .dialog-overlay {
     position: fixed;
@@ -1952,4 +1954,301 @@ body {
 
 .toggle-input:checked + .toggle-slider:hover {
     background-color: #ffaa44;
+}
+
+.setting-description {
+    font-size: 12px;
+    color: #999;
+    margin-top: 8px;
+    line-height: 1.4;
+}
+
+/* Dialog Component Styles */
+.dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+}
+
+.dialog-overlay.visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.dialog {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    max-width: 500px;
+    width: 90%;
+    max-height: 80vh;
+    overflow: hidden;
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.dialog-overlay.visible .dialog {
+    transform: scale(1);
+}
+
+.dialog-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.dialog-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+}
+
+.dialog-close {
+    background: none;
+    border: none;
+    color: #999;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.dialog-close:hover {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.dialog-content {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.dialog-message {
+    font-size: 14px;
+    color: #ccc;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.dialog-footer {
+    padding: 16px 20px;
+    border-top: 1px solid #333;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.dialog-button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: #333;
+    color: white;
+}
+
+.dialog-button:hover {
+    background: #444;
+}
+
+.dialog-button.primary {
+    background: #ff9823;
+    color: #1a1a1a;
+}
+
+.dialog-button.primary:hover {
+    background: #ffaa44;
+}
+
+.dialog-button.danger {
+    background: #dc3545;
+    color: white;
+}
+
+.dialog-button.danger:hover {
+    background: #c82333;
+}
+
+/* Dialog type variations */
+.error-dialog .dialog-header {
+    border-bottom-color: #dc3545;
+}
+
+.error-dialog .dialog-title {
+    color: #ff6b6b;
+}
+
+/* Notification Component Styles */
+.notification-container {
+    position: fixed;
+    z-index: 10001;
+    pointer-events: none;
+    padding: 16px;
+}
+
+.notification-container.top-left {
+    top: 0;
+    left: 0;
+}
+
+.notification-container.top-center {
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.notification-container.top-right {
+    top: 0;
+    right: 0;
+}
+
+.notification-container.bottom-left {
+    bottom: 0;
+    left: 0;
+}
+
+.notification-container.bottom-center {
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.notification-container.bottom-right {
+    bottom: 0;
+    right: 0;
+}
+
+.notification {
+    background: #252525;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 300px;
+    max-width: 400px;
+    pointer-events: auto;
+    opacity: 0;
+    transform: translateY(-20px);
+    transition: all 0.3s ease;
+}
+
+.notification.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.notification.hiding {
+    opacity: 0;
+    transform: translateY(-20px);
+}
+
+.notification-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.notification-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    margin-bottom: 4px;
+}
+
+.notification-message {
+    font-size: 13px;
+    color: #ccc;
+    line-height: 1.4;
+}
+
+.notification-close {
+    background: none;
+    border: none;
+    color: #666;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.notification-close:hover {
+    color: #999;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+/* Notification type variations */
+.success-notification {
+    border-color: #28a745;
+}
+
+.success-notification .notification-icon {
+    color: #28a745;
+}
+
+.error-notification {
+    border-color: #dc3545;
+}
+
+.error-notification .notification-icon {
+    color: #dc3545;
+}
+
+.warning-notification {
+    border-color: #ffc107;
+}
+
+.warning-notification .notification-icon {
+    color: #ffc107;
+}
+
+.info-notification {
+    border-color: #17a2b8;
+}
+
+.info-notification .notification-icon {
+    color: #17a2b8;
+}
+
+/* Animation for stats updating */
+.stat-number.updating {
+    animation: pulse 0.3s ease;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
 }

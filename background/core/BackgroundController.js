@@ -3,7 +3,7 @@ import StateManager from '../managers/StateManager.js';
 import TabManager from '../managers/TabManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import HeartbeatManager from '../managers/HeartbeatManager.js';
-import { EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS } from '../utils/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS } from '../../shared/constants.js';
 import { createLogger } from '../utils/logger.js';
 import API from '../api.js';
 
@@ -100,6 +100,8 @@ class BackgroundController {
       [MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE]: this.handleAnalyzeGridStructure.bind(this),
       [MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED]: this.handleCheckAnalysisRequired.bind(this),
       [MESSAGE_TYPES.GET_PROFILE_DATA]: this.handleGetProfileData.bind(this),
+      [MESSAGE_TYPES.GET_USER_SETTINGS]: this.handleGetUserSettings.bind(this),
+      [MESSAGE_TYPES.UPDATE_USER_SETTINGS]: this.handleUpdateUserSettings.bind(this),
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
       [MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA]: this.handleAccumulateProfileData.bind(this),
@@ -143,6 +145,69 @@ class BackgroundController {
       this.logger.error('Failed to get profile data', error);
       return {
         type: 'GET_PROFILE_DATA_RESPONSE',
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  async handleGetUserSettings(message, sender) {
+    this.logger.debug('Get user settings requested');
+
+    try {
+      // Delegate to StateManager for all settings loading
+      const settings = await this.stateManager.getUserSettings();
+
+      return {
+        type: 'GET_USER_SETTINGS_RESPONSE',
+        success: true,
+        settings
+      };
+
+    } catch (error) {
+      this.logger.error('Failed to get user settings', error);
+      return {
+        type: 'GET_USER_SETTINGS_RESPONSE',
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  async handleUpdateUserSettings(message, sender) {
+    this.logger.debug('Update user settings requested', {
+      settings: message.settings
+    });
+
+    try {
+      if (!message.settings || typeof message.settings !== 'object') {
+        throw new Error('Invalid settings data provided');
+      }
+
+      // Update the state manager with new settings
+      const updateResult = await this.stateManager.updateUserSettings(message.settings);
+
+      // Get the current settings after update to return actual stored values
+      const currentSettings = await this.stateManager.getUserSettings();
+
+      this.logger.info('User settings updated successfully', {
+        inputSettings: message.settings,
+        actualSettings: currentSettings,
+        settingsChanged: updateResult.settingsChanged
+      });
+
+      return {
+        type: 'UPDATE_USER_SETTINGS_RESPONSE',
+        success: true,
+        message: 'User settings updated successfully',
+        settings: currentSettings, // Return actual stored settings
+        settingsChanged: updateResult.settingsChanged
+      };
+
+    } catch (error) {
+      this.logger.error('Failed to update user settings', error);
+      return {
+        type: 'UPDATE_USER_SETTINGS_RESPONSE',
         success: false,
         error: error.message
       };

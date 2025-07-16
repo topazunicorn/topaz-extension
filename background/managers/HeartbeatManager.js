@@ -1,4 +1,4 @@
-import { EVENTS, MESSAGE_TYPES } from '../utils/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES } from '../../shared/constants.js';
 import { createLogger } from '../utils/logger.js';
 
 /**

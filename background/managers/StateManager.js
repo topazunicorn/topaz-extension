@@ -1,4 +1,4 @@
-import { EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS } from '../utils/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS } from '../../shared/constants.js';
 import { createLogger } from '../utils/logger.js';
 
 /**
@@ -14,7 +14,8 @@ class StateManager {
       // isAuthenticated: false,
       tabUrls: new Map(),
       tabCooldownMap: new Map(),
-      profiles: []
+      profiles: [],
+      isPowerUserMode: false // Add power user mode to state
     };
     
     // Profile snapshot for change detection
@@ -38,19 +39,37 @@ class StateManager {
     try {
       const result = await chrome.storage.local.get([
         STORAGE_KEYS.EXTENSION_ENABLED,
-        STORAGE_KEYS.PROFILES
+        STORAGE_KEYS.PROFILES,
+        'userSettings' // Load power user mode
         // COMMENTED OUT: Auth functionality disabled
         // STORAGE_KEYS.IS_AUTHENTICATED
       ]);
       
-      this.state.extensionEnabled = result[STORAGE_KEYS.EXTENSION_ENABLED] !== undefined 
-        ? result[STORAGE_KEYS.EXTENSION_ENABLED] 
-        : true;
+      let needsSave = false;
       
-      // Check if profiles key exists in storage
-      if (result[STORAGE_KEYS.PROFILES] !== undefined) {
+      // Handle extension enabled state
+      if (result[STORAGE_KEYS.EXTENSION_ENABLED] !== undefined) {
+        this.state.extensionEnabled = result[STORAGE_KEYS.EXTENSION_ENABLED];
+      } else {
+        this.state.extensionEnabled = true; // Default value
+        needsSave = true;
+        this.logger.info('Extension enabled not found in storage, using default: true');
+      }
+      
+      // Handle power user mode
+      if (result.userSettings?.isPowerUserMode !== undefined) {
+        this.state.isPowerUserMode = result.userSettings.isPowerUserMode;
+      } else {
+        this.state.isPowerUserMode = false; // Default value
+        needsSave = true;
+        this.logger.info('Power user mode not found in storage, using default: false');
+      }
+      
+      // Handle profiles
+      if (result[STORAGE_KEYS.PROFILES] !== undefined && Array.isArray(result[STORAGE_KEYS.PROFILES]) && result[STORAGE_KEYS.PROFILES].length > 0) {
         this.state.profiles = result[STORAGE_KEYS.PROFILES];
       } else {
+        // Set default profile
         this.state.profiles = [{
           profileName: "Default",
           whitelistTags: [],
@@ -59,17 +78,28 @@ class StateManager {
           isEnabled: true,
           colour: "#ff9823"
         }];
-        
-        // Save the default profile to storage
+        needsSave = true;
+        this.logger.info('Profiles not found in storage, created default profile');
+      }
+      
+      // Save defaults to storage if any were missing
+      if (needsSave) {
         await this.saveExtensionState();
+        this.logger.info('Saved default values to storage');
       }
   
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = result[STORAGE_KEYS.IS_AUTHENTICATED] || false;
-      this.logger.debug('Loaded state from storage', result);
+      this.logger.debug('Loaded state from storage', {
+        extensionEnabled: this.state.extensionEnabled,
+        profileCount: this.state.profiles.length,
+        isPowerUserMode: this.state.isPowerUserMode,
+        savedDefaults: needsSave
+      });
     } catch (error) {
-      this.logger.error('Failed to load state from storage', error);
+      this.logger.error('Failed to load state from storage, setting defaults and saving', error);
       this.state.extensionEnabled = true;
+      this.state.isPowerUserMode = false;
       this.state.profiles = [{
         profileName: "Default",
         whitelistTags: [],
@@ -78,6 +108,15 @@ class StateManager {
         isEnabled: true,
         colour: "#ff9823"
       }];
+      
+      // Try to save defaults to storage
+      try {
+        await this.saveExtensionState();
+        this.logger.info('Saved default values to storage after error');
+      } catch (saveError) {
+        this.logger.error('Failed to save default values to storage', saveError);
+      }
+      
       // COMMENTED OUT: Auth functionality disabled
       // this.state.isAuthenticated = false;
     }
@@ -90,7 +129,8 @@ class StateManager {
     try {
       const dataToSave = {
         [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
-        [STORAGE_KEYS.PROFILES]: this.state.profiles
+        [STORAGE_KEYS.PROFILES]: this.state.profiles,
+        userSettings: { isPowerUserMode: this.state.isPowerUserMode }
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
@@ -101,7 +141,8 @@ class StateManager {
       // Emit state changed event
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
-        profiles: this.state.profiles
+        profiles: this.state.profiles,
+        isPowerUserMode: this.state.isPowerUserMode
         // COMMENTED OUT: Auth functionality disabled
         // isAuthenticated: this.state.isAuthenticated
       });
@@ -354,7 +395,8 @@ class StateManager {
       // COMMENTED OUT: Auth functionality disabled
       // isAuthenticated: this.state.isAuthenticated,
       trackedTabs: this.state.tabUrls.size,
-      profiles: this.state.profiles
+      profiles: this.state.profiles,
+      isPowerUserMode: this.state.isPowerUserMode
     };
   }
 
@@ -394,6 +436,110 @@ class StateManager {
     }
     
     return false;
+  }
+
+  /**
+   * Get all user settings in one call - this encapsulates all loading logic
+   */
+  async getUserSettings() {
+    try {
+      this.logger.debug('Getting all user settings');
+      
+      // Ensure we have the latest data from storage
+      await this.loadExtensionState();
+      
+      const settings = {
+        extensionEnabled: this.state.extensionEnabled,
+        profiles: [...this.state.profiles], // Return a copy
+        isPowerUserMode: this.state.isPowerUserMode
+      };
+
+      this.logger.info('User settings retrieved', {
+        extensionEnabled: settings.extensionEnabled,
+        profileCount: settings.profiles.length,
+        enabledProfiles: settings.profiles.filter(p => p.isEnabled).map(p => p.profileName),
+        isPowerUserMode: settings.isPowerUserMode
+      });
+
+      return settings;
+    } catch (error) {
+      this.logger.error('Failed to get user settings', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Update user settings - handles any settings updates
+   */
+  async updateUserSettings(newSettings) {
+    try {
+      this.logger.debug('Updating user settings', newSettings);
+      
+      let settingsChanged = false;
+
+      // Handle power user mode update
+      if (newSettings.hasOwnProperty('isPowerUserMode') && 
+          newSettings.isPowerUserMode !== this.state.isPowerUserMode) {
+        this.state.isPowerUserMode = newSettings.isPowerUserMode;
+        settingsChanged = true;
+        this.logger.info(`Power user mode updated to: ${newSettings.isPowerUserMode}`);
+      }
+
+      // Handle extension enabled state update
+      if (newSettings.hasOwnProperty('extensionEnabled') && 
+          newSettings.extensionEnabled !== this.state.extensionEnabled) {
+        this.state.extensionEnabled = newSettings.extensionEnabled;
+        settingsChanged = true;
+        this.logger.info(`Extension enabled updated to: ${newSettings.extensionEnabled}`);
+      }
+
+      // Save to storage if any settings changed
+      if (settingsChanged) {
+        await this.saveExtensionState();
+        this.logger.info('User settings updated and saved to storage');
+      } else {
+        this.logger.debug('No settings changes detected, skipping save');
+      }
+
+      return { success: true, settingsChanged };
+    } catch (error) {
+      this.logger.error('Failed to update user settings', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Set power user mode
+   */
+  async setPowerUserMode(enabled) {
+    try {
+      this.state.isPowerUserMode = enabled;
+      
+      // Save to Chrome storage
+      const userSettings = { isPowerUserMode: enabled };
+      await chrome.storage.local.set({ userSettings });
+      
+      this.logger.info(`Power user mode ${enabled ? 'enabled' : 'disabled'}`);
+      
+      // Emit event for any listeners
+      this.eventBus.emit(EVENTS.STATE_CHANGED, {
+        extensionEnabled: this.state.extensionEnabled,
+        profiles: this.state.profiles,
+        isPowerUserMode: this.state.isPowerUserMode
+      });
+      
+      return true;
+    } catch (error) {
+      this.logger.error('Failed to set power user mode', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get power user mode state
+   */
+  isPowerUserModeEnabled() {
+    return this.state.isPowerUserMode;
   }
 }
 
