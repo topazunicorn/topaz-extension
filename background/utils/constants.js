@@ -115,7 +115,7 @@ export const DEFAULT_TAGS = {
   },
   'x.com': {
     defaultWhitelist: ['science', 'education', 'professional', 'informative', 'tech'],
-    defaultBlacklist: ['drama', 'hate speech', 'racism', 'controversy', 'politics', 'outrage', 'trending', 'viral', 'gossip', 'celebrity', 'essential navigation for twitter (e.g messages)']
+    defaultBlacklist: ['drama', 'hate speech', 'racism', 'politics', 'outrage', 'gossip', 'celebrity', 'essential navigation for twitter, no buttons on the sidebar']
   },
   'linkedin.com': {
     defaultWhitelist: ['career', 'professional','networking', 'skills', 'learning', 'business'],

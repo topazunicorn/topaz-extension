@@ -73,7 +73,9 @@
       "noscript",
       "body",
       "tablist",
-      "[data-testid='DMDrawer']"
+      "[data-testid='DMDrawer']",
+      ".r-1awozwy",
+      ".r-1habvwh"
     ],
     "skipExtraction": false,
     "hidingMethod": "height"
@@ -101,7 +103,10 @@
       "div.msg-overlay-list-bubble",
       "div.msg-convo-wrapper",
       ".feed-skip-link__container",
-      "h2"
+      "h2",
+      ".global-nav__content",
+      ".global-nav__nav",
+      ".global-nav__primary-items"
     ],
     "skipExtraction": false,
     "hidingMethod": "display"
