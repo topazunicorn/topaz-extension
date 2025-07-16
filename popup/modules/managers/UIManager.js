@@ -142,7 +142,10 @@ export class UIManager {
 
     // Update input placeholder
     if (this.state.elements.addItemInput) {
-      this.state.elements.addItemInput.placeholder = `Add to ${this.state.activeTab}...`;
+      const placeholderText = this.state.activeTab === LIST_TYPES.WHITELIST 
+        ? "don't block this..." 
+        : "block this...";
+      this.state.elements.addItemInput.placeholder = placeholderText;
     }
   }
 
