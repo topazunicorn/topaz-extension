@@ -72,7 +72,8 @@
       "link",
       "noscript",
       "body",
-      "tablist"
+      "tablist",
+      "[data-testid='DMDrawer']"
     ],
     "skipExtraction": false,
     "hidingMethod": "highlighting"
