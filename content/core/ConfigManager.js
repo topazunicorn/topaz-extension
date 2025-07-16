@@ -28,7 +28,7 @@ class ConfigManager {
       for (const [siteName, siteConfig] of Object.entries(this.siteConfigs)) {
         if (siteConfig.urlPattern) {
           try {
-            const pattern = new RegExp(siteConfig.urlPattern);
+            const pattern = new RegExp(`^${siteConfig.urlPattern}$`);
             console.log(`🔧 CONFIG: Testing ${siteName} pattern "${siteConfig.urlPattern}" against URL`);
             if (pattern.test(url)) {
               matchedConfig = siteConfig;

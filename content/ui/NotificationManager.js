@@ -103,6 +103,7 @@ class NotificationManager {
     notification.className = CSS_CLASSES.NOTIFICATION;
 
     notification.addEventListener('click', () => this.hide());
+    notification.addEventListener('mouseenter', () => this.hide());
 
     const logo = document.createElement('img');
     logo.className = 'topaz-notification-logo';

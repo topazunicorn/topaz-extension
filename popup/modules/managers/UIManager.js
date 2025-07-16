@@ -27,6 +27,7 @@ export class UIManager {
       customizationToggle: document.getElementById("customizationToggle"),
       tabsContainer: document.getElementById("tabsContainer"),
 
+      submitButton: document.getElementById("submitButton"),
       clearButton: document.getElementById("clearButton"),
     };
 

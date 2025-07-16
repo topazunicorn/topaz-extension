@@ -570,6 +570,31 @@ body {
 
 
 
+.submit-button {
+    background: #333;
+    border: 1px solid #444;
+    color: #999;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.submit-button:hover {
+    background: #444;
+    color: #4caf50;
+    border-color: #4caf50;
+}
+
+.submit-button:active {
+    transform: scale(0.95);
+}
+
 .clear-button {
     background: #333;
     border: 1px solid #444;

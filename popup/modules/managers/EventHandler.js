@@ -32,6 +32,10 @@ export class EventHandler {
         this.listManager.handleAddItem();
       }
     });
+
+    // Submit button
+    this.state.elements.submitButton?.addEventListener("click", () => this.listManager.handleAddItem());
+
     // Clear button
     this.state.elements.clearButton?.addEventListener("click", () => this.uiManager.showClearConfirmation());
 

@@ -32,16 +32,6 @@
     "skipExtraction": false,
     "hidingMethod": "display"
   },
-  "youtubeChannel": {
-    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
-    "tagsToIgnore": [
-        "ytd-two-column-browse-results-renderer[page-subtype=\"channels\"] *",
-      ".ytSuggestionComponentSuggestion",
-      "ytd-popup-container"
-    ],
-    "skipExtraction": true,
-    "hidingMethod": "display"
-  },
   "youtubeViewer": {
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/watch\\?.*v=.*$",
     "tagsToIgnore": [
@@ -58,12 +48,6 @@
     "skipExtraction": false,
     "hidingMethod": "display"
   },
-  "youtubeSubscriptions": {
-    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
-    "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *", ".ytSuggestionComponentSuggestion", "ytd-popup-container"],
-    "skipExtraction": true,
-    "hidingMethod": "display"
-  },
   "twitter-home-explore": {
     "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)(/.*)?|/?$)",
     "tagsToIgnore": [
@@ -73,22 +57,10 @@
       "noscript",
       "body",
       "tablist",
-      "[data-testid='DMDrawer']"
+      "[data-testid='DMDrawer'] *",
+      "[role='banner'] *"
     ],
     "skipExtraction": false,
-    "hidingMethod": "height"
-  },
-  "twitter": {
-    "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com).*$",
-    "tagsToIgnore": [
-      "script",
-      "style",
-      "link",
-      "noscript",
-      "body",
-      "tablist"
-    ],
-    "skipExtraction": true,
     "hidingMethod": "height"
   },
   "linkedin-feed-notifications": {
@@ -104,21 +76,6 @@
       "h2"
     ],
     "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "linkedin-other": {
-    "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com(?!/feed|/notifications).*$",
-    "tagsToIgnore": [
-      "[id^=\"vjs-\"], [class*=\"vjs-\"]",
-      "aside:has([aria-label=\"Side Bar\"])",
-      "header",
-      "footer",
-      "div.msg-overlay-list-bubble",
-      "div.msg-convo-wrapper",
-      ".feed-skip-link__container",
-      "h2"
-    ],
-    "skipExtraction": true,
     "hidingMethod": "display"
   },
   "reddit-homepage": {
@@ -149,16 +106,6 @@
     ".mt-0"
   ],
     "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "reddit-other": {
-    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com.*$",
-    "tagsToIgnore": [".border-b-neutral-border-weak",
-    "shreddit-comment-tree-ad",
-    ".rounded-2",
-    ".mt-0"
-  ],
-    "skipExtraction": true,
     "hidingMethod": "display"
   }
 }
