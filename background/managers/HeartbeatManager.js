@@ -39,7 +39,10 @@ class HeartbeatManager {
    * Start heartbeat monitoring for the popup
    */
   startHeartbeatMonitoring(tabId = null) {
+    console.log('[heartbeat debug] Starting heartbeat monitoring for popup', { tabId });
+    
     if (this.isMonitoring) {
+      console.log('[heartbeat debug] Heartbeat monitoring already active, stopping previous session');
       this.logger.warn('Heartbeat monitoring already active, stopping previous session');
       this.stopHeartbeatMonitoring();
     }
@@ -48,12 +51,17 @@ class HeartbeatManager {
     this.popupTabId = tabId;
     this.missedBeats = 0;
 
+    console.log('[heartbeat debug] Heartbeat monitoring started', { 
+      tabId, 
+      timeout: this.HEARTBEAT_TIMEOUT, 
+      maxMissedBeats: this.MAX_MISSED_BEATS 
+    });
     this.logger.info('Starting heartbeat monitoring for popup');
 
-    // Start sending heartbeats
-    this.heartbeatInterval = setInterval(() => {
-      this.sendHeartbeat();
-    }, this.HEARTBEAT_INTERVAL);
+    // Start monitoring for heartbeats (popup will send them)
+    this.heartbeatTimeout = setTimeout(() => {
+      this.handleMissedHeartbeat();
+    }, this.HEARTBEAT_TIMEOUT);
 
     // Emit event
     this.eventBus.emit(EVENTS.HEARTBEAT_MONITORING_STARTED, {
@@ -66,9 +74,14 @@ class HeartbeatManager {
    */
   async stopHeartbeatMonitoring() {
     if (!this.isMonitoring) {
+      console.log('[heartbeat debug] Stop heartbeat monitoring called but not monitoring');
       return;
     }
 
+    console.log('[heartbeat debug] Stopping heartbeat monitoring', { 
+      tabId: this.popupTabId,
+      missedBeats: this.missedBeats 
+    });
     this.logger.info('Stopping heartbeat monitoring');
 
     // Clear intervals and timeouts
@@ -87,6 +100,8 @@ class HeartbeatManager {
     this.popupTabId = null;
     this.missedBeats = 0;
 
+    console.log('[heartbeat debug] Heartbeat monitoring stopped, emitting event', { tabId });
+
     // Emit event
     this.eventBus.emit(EVENTS.HEARTBEAT_MONITORING_STOPPED, {
       tabId
@@ -94,37 +109,29 @@ class HeartbeatManager {
   }
 
   /**
-   * Send heartbeat to popup
+   * Record heartbeat received from popup
    */
-  async sendHeartbeat() {
+  recordHeartbeat() {
     if (!this.isMonitoring) {
+      console.log('[heartbeat debug] Heartbeat received but not monitoring');
       return;
     }
 
-    try {
-      // Send heartbeat message to popup
-      const response = await chrome.runtime.sendMessage({
-        type: MESSAGE_TYPES.HEARTBEAT_PING
-      });
+    console.log('[heartbeat debug] Heartbeat received', { 
+      previousMissedBeats: this.missedBeats,
+      tabId: this.popupTabId 
+    });
 
-      if (response && response.type === MESSAGE_TYPES.HEARTBEAT_PONG) {
-        // Popup is alive, reset missed beats counter
-        this.missedBeats = 0;
-        
-        // Clear any existing timeout
-        if (this.heartbeatTimeout) {
-          clearTimeout(this.heartbeatTimeout);
-          this.heartbeatTimeout = null;
-        }
-      } else {
-        this.handleMissedHeartbeat();
-      }
-    } catch (error) {
-      // Popup likely closed or not responding
-      this.handleMissedHeartbeat();
+    // Reset missed beats counter
+    this.missedBeats = 0;
+    
+    // Clear any existing timeout
+    if (this.heartbeatTimeout) {
+      clearTimeout(this.heartbeatTimeout);
+      this.heartbeatTimeout = null;
     }
 
-    // Set timeout for this heartbeat
+    // Set timeout for next expected heartbeat
     this.heartbeatTimeout = setTimeout(() => {
       this.handleMissedHeartbeat();
     }, this.HEARTBEAT_TIMEOUT);
@@ -136,11 +143,23 @@ class HeartbeatManager {
   handleMissedHeartbeat() {
     this.missedBeats++;
     
+    console.log('[heartbeat debug] Missed heartbeat', { 
+      missedBeats: this.missedBeats,
+      maxMissedBeats: this.MAX_MISSED_BEATS,
+      tabId: this.popupTabId
+    });
     this.logger.debug(`Missed heartbeat ${this.missedBeats}/${this.MAX_MISSED_BEATS}`);
 
     if (this.missedBeats >= this.MAX_MISSED_BEATS) {
+      console.log('[heartbeat debug] Max missed beats reached, popup considered closed');
       this.logger.info('Popup appears to be closed (missed heartbeats)');
       this.stopHeartbeatMonitoring();
+    } else {
+      console.log('[heartbeat debug] Scheduling next heartbeat timeout');
+      // Set timeout for next expected heartbeat
+      this.heartbeatTimeout = setTimeout(() => {
+        this.handleMissedHeartbeat();
+      }, this.HEARTBEAT_TIMEOUT);
     }
   }
 

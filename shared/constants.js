@@ -174,7 +174,7 @@ export const STORAGE_KEYS = {
 
 // Configuration
 export const CONFIG = {
-  STAGING_WEBSITE: 'https://preview.topazblock.com',
+  STAGING_WEBSITE: 'https://my.topazblock.com',
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
   TAB_ENABLE_MAX_RETRIES: 10,
   TAB_ENABLE_RETRY_DELAY: 500
@@ -206,7 +206,7 @@ export const DEFAULT_TAGS = {
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
+  BASE_URL: 'https://my.topazblock.com',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };
@@ -225,8 +225,8 @@ export const UI_ELEMENTS = {
 // Timing constants
 export const TIMINGS = {
   CONTENT_SCRIPT_TIMEOUT: 300,
-  HEARTBEAT_INTERVAL: 100,
-  HEARTBEAT_TIMEOUT: 300,
+  HEARTBEAT_INTERVAL: 50,
+  HEARTBEAT_TIMEOUT: 100,
   UI_ANIMATION_DURATION: 300
 };
 

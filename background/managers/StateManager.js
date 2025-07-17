@@ -413,22 +413,13 @@ class StateManager {
    */
   hasRelevantProfileChanges() {
     if (!this.profileSnapshot) return false;
-
     const current = this.state.profiles;
     const snapshot = this.profileSnapshot;
-    
-    // Different number of profiles
     if (current.length !== snapshot.length) return true;
-
-    // Check each profile
     for (let i = 0; i < current.length; i++) {
       const curr = current[i];
       const snap = snapshot.find(p => p.profileName === curr.profileName);
-      
-      // Profile deleted
       if (!snap) return true;
-      
-      // Check relevant fields only
       if (curr.isEnabled !== snap.isEnabled) return true;
       if (JSON.stringify(curr.whitelistTags?.sort()) !== JSON.stringify(snap.whitelistTags?.sort())) return true;
       if (JSON.stringify(curr.blacklistTags?.sort()) !== JSON.stringify(snap.blacklistTags?.sort())) return true;
