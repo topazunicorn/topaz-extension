@@ -198,7 +198,6 @@ function createProfileChip(profile) {
   }
   
   chip.className = className;
-  chip.style.borderLeftColor = profile.colour;
   chip.innerHTML = `
     <span class="profile-name">${escapeHtml(profile.profileName)}</span>
   `;
@@ -325,12 +324,10 @@ function createTagChip(tag, listType) {
   chip.className = 'chip';
   chip.innerHTML = `
     <span class="chip-text">${escapeHtml(tag)}</span>
-    <button class="chip-remove" type="button">×</button>
   `;
   
-  // Add remove handler
-  const removeButton = chip.querySelector('.chip-remove');
-  removeButton.addEventListener('click', (e) => {
+  // Add remove handler to the entire chip
+  chip.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     window.removeTag(tag, listType);
