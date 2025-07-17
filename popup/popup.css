@@ -453,6 +453,45 @@ body {
     font-weight: 700;
 }
 
+/* Profile chip state colors */
+.profile-chip.enabled {
+    background: rgba(255, 152, 35, 0.15);
+    color: #ff9823;
+    border-color: rgba(255, 152, 35, 0.3);
+    border-left: 3px solid;
+}
+
+.profile-chip.enabled:hover {
+    background: rgba(255, 152, 35, 0.25);
+    border-color: rgba(255, 152, 35, 0.5);
+}
+
+.profile-chip.disabled {
+    background: rgba(74, 74, 74, 0.5);
+    color: #999;
+    border-color: rgba(90, 90, 90, 0.5);
+    border-left: 3px solid;
+}
+
+.profile-chip.disabled:hover {
+    background: rgba(90, 90, 90, 0.6);
+    border-color: rgba(106, 106, 106, 0.6);
+}
+
+/* New profile button */
+.profile-chip.new-profile {
+    background: transparent;
+    border: 2px dashed #666;
+    color: #999;
+    font-style: italic;
+}
+
+.profile-chip.new-profile:hover {
+    border-color: #888;
+    color: #ccc;
+    background: rgba(255, 255, 255, 0.05);
+}
+
 
 
 /* Edit mode styles */
@@ -2251,4 +2290,169 @@ body {
     0% { transform: scale(1); }
     50% { transform: scale(1.1); }
     100% { transform: scale(1); }
+}
+
+/* Simple Dialog System */
+.dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.dialog {
+    background: #2a2a2a;
+    border-radius: 8px;
+    min-width: 280px;
+    max-width: 400px;
+    margin: 20px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.dialog-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid #3a3a3a;
+}
+
+.dialog-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+}
+
+.dialog-content {
+    padding: 16px 20px;
+    color: #ccc;
+    line-height: 1.5;
+}
+
+.dialog-buttons {
+    padding: 12px 20px 20px;
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.dialog-button {
+    background: #3a3a3a;
+    border: none;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s ease;
+}
+
+.dialog-button:hover {
+    background: #4a4a4a;
+}
+
+.dialog-button.primary {
+    background: #ff9823;
+    color: white;
+}
+
+.dialog-button.primary:hover {
+    background: #e8851c;
+}
+
+/* Settings Form in Dialog */
+.settings-form {
+    max-width: 300px;
+}
+
+.settings-option {
+    margin-bottom: 16px;
+}
+
+.settings-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.settings-text {
+    font-size: 14px;
+    color: white;
+}
+
+.settings-description {
+    font-size: 12px;
+    color: #999;
+    margin-top: 4px;
+    margin-left: 28px;
+}
+
+/* Simple Notification System */
+.notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    padding: 12px 16px;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    z-index: 1001;
+    max-width: 300px;
+    border-left: 3px solid #666;
+}
+
+.notification.success {
+    border-left-color: #4caf50;
+    background: #1b4332;
+}
+
+.notification.error {
+    border-left-color: #f44336;
+    background: #4a1e1e;
+}
+
+.notification.info {
+    border-left-color: #2196f3;
+    background: #1e3a8a;
+}
+
+.notification-content {
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+/* Context Menu */
+.context-menu {
+    background: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    z-index: 1002;
+    min-width: 120px;
+}
+
+.context-menu-item {
+    padding: 8px 12px;
+    font-size: 14px;
+    color: white;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.context-menu-item:hover {
+    background: #3a3a3a;
+}
+
+.context-menu-item:first-child {
+    border-radius: 4px 4px 0 0;
+}
+
+.context-menu-item:last-child {
+    border-radius: 0 0 4px 4px;
 }

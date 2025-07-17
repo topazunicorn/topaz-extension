@@ -9,11 +9,18 @@
         <!-- Main Page -->
         <div class="container" id="mainPage">
             <div class="top-bar">
-                <div class="version-number" id="versionNumber">v0.0.1</div>
+                <div class="version-number" id="versionNumber">v0.0.0</div>
                 <button id="settingsButton" class="settings-button" title="Settings">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"></circle>
-                        <path d="M12 1v6m0 10v6m11-7h-6M7 12H1m15.5-7.5l-4.24 4.24m-8.49 8.49L6.6 13.4M20.5 20.5l-4.24-4.24M3.5 3.5l4.24 4.24"></path>
+                        <path d="M12 1v6"></path>
+                        <path d="M12 17v6"></path>
+                        <path d="M1 12h6"></path>
+                        <path d="M17 12h6"></path>
+                        <path d="M20.2 7.8l-4.2 4.2"></path>
+                        <path d="M8 8l-4.2-4.2"></path>
+                        <path d="M20.2 16.2l-4.2-4.2"></path>
+                        <path d="M8 16l-4.2 4.2"></path>
                     </svg>
                 </button>
             </div>
@@ -22,7 +29,7 @@
             <div class="toggle-section">
                 <button id="enableToggle" class="toggle-button enabled">
                     <div class="button-content">
-                        <img src="" alt="Topaz Logo" class="logo" />
+                        <img src="../topaz.svg" alt="Topaz Logo" class="logo" />
                         <div class="button-text">
                             <span class="title">topaz</span>
                             <span id="toggleStatus" class="status"
@@ -309,6 +316,10 @@
             </div>
         </div>
 
-        <script type="module" src="popup.js"></script>
+        <!-- Simple architecture scripts -->
+        <script src="state.js"></script>
+        <script src="background-api.js"></script>
+        <script src="ui.js"></script>
+        <script src="popup.js"></script>
     </body>
 </html>
