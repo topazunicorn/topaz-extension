@@ -82,6 +82,50 @@
                 </div>
             </div>
 
+            <!-- Simple Mode Section (Whitelist/Blacklist) - Hidden by default -->
+            <div class="simple-mode-section hidden" id="simpleModeSection">
+                <div class="simple-mode-container">
+                    <div class="simple-chip-system">
+                        <div class="customization-toggle-container">
+                            <span class="customization-label">Enable Customization</span>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="simpleCustomizationToggle" class="toggle-input">
+                                <span class="toggle-slider"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="tab-buttons">
+                            <button id="simpleWhitelistTab" class="tab-button active" type="button">Whitelist</button>
+                            <button id="simpleBlacklistTab" class="tab-button" type="button">Blacklist</button>
+                        </div>
+                        
+                        <div class="tab-content">
+                            <div id="simpleWhitelistContent" class="tab-panel active">
+                                <div class="chips-container" id="simpleWhitelistChips">
+                                    <!-- Whitelist chips will be populated here -->
+                                </div>
+                            </div>
+                            
+                            <div id="simpleBlacklistContent" class="tab-panel">
+                                <div class="chips-container" id="simpleBlacklistChips">
+                                    <!-- Blacklist chips will be populated here -->
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="add-item-container">
+                            <input type="text" id="simpleAddItemInput" class="add-item-input" placeholder="Add new item...">
+                            <button id="simpleResetButton" class="reset-button" type="button" title="Reset to original">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="23 4 23 10 17 10"></polyline>
+                                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Hidden template for profile chips -->
             <template id="profileChipTemplate">
                 <button class="profile-chip">
