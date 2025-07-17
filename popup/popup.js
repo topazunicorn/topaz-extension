@@ -207,10 +207,13 @@ function handleSettingsOpen() {
     const settingsContent = `
       <div class="settings-form">
         <div class="settings-option">
-          <label class="settings-label">
-            <input type="checkbox" id="powerUserModeToggle" ${state.isPowerUserMode ? 'checked' : ''}>
+          <div class="settings-label">
             <span class="settings-text">Power User Mode</span>
-          </label>
+            <label class="toggle-switch">
+              <input type="checkbox" id="powerUserModeToggle" class="toggle-input" ${state.isPowerUserMode ? 'checked' : ''}>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
           <div class="settings-description">
             Enable profile management and advanced features
           </div>
