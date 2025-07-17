@@ -206,10 +206,14 @@ export const DEFAULT_TAGS = {
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'https://my.topazblock.com',
+  BASE_URL: 'http://localhost:8000',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };
+
+export const API_CONFIG = {
+  GRID_CHUNK_SIZE: 30
+}
 
 // UI element IDs (popup-specific)
 export const UI_ELEMENTS = {

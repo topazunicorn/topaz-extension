@@ -3,7 +3,7 @@ import StateManager from '../managers/StateManager.js';
 import TabManager from '../managers/TabManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import HeartbeatManager from '../managers/HeartbeatManager.js';
-import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS, API_CONFIG } from '../../shared/constants.js';
 import { createLogger } from '../utils/logger.js';
 import API from '../api.js';
 
@@ -723,6 +723,13 @@ class BackgroundController {
       const whitelistToSend = [...new Set(allWhitelistTags)];
       const blacklistToSend = [...new Set(allBlacklistTags)];
 
+      // Calculate total children count across all grids
+      const totalChildrenCount = gridStructure?.grids && Array.isArray(gridStructure.grids)
+        ? gridStructure.grids.reduce((total, grid) => {
+            return total + (grid.children ? grid.children.length : 0);
+          }, 0)
+        : 0;
+
       this.logger.info('Sending tags to API', {
         tabId,
         hostname: cleanHostname,
@@ -732,42 +739,64 @@ class BackgroundController {
         applicableProfileCount: applicableProfiles.length,
         applicableProfileNames: applicableProfiles.map(p => p.profileName),
         whitelistCount: whitelistToSend.length,
-        blacklistCount: blacklistToSend.length
+        blacklistCount: blacklistToSend.length,
+        totalChildrenCount: totalChildrenCount
       });
 
-      const result = await this.api.fetchDistractingChunks(gridStructure, url, whitelistToSend, blacklistToSend);
+      // Split grid structure into chunks for multiple API requests
+      const chunks = this.splitGridIntoChunks(gridStructure, API_CONFIG.GRID_CHUNK_SIZE);
+      console.log("CHUNKS CHUNKS CHUNKS", chunks)
+      
+      this.logger.info('Grid structure split into chunks', {
+        tabId,
+        totalGrids: gridStructure?.totalGrids || 0,
+        totalItems: totalChildrenCount,
+        chunkCount: chunks.length,
+        chunkSize: API_CONFIG.GRID_CHUNK_SIZE
+      });
 
-      if (result.success && result.data && Array.isArray(result.data)) {
+      // Send all chunk requests in parallel
+      const chunkPromises = chunks.map(chunk => 
+        this.api.fetchDistractingChunks(chunk, url, whitelistToSend, blacklistToSend)
+      );
+
+      const chunkResults = await Promise.all(chunkPromises);
+
+      // Combine results from all chunks
+      const combinedResult = this.combineChunkResults(chunkResults);
+
+      if (combinedResult.success && combinedResult.data && Array.isArray(combinedResult.data)) {
         this.logger.info('Grid analysis complete', {
           tabId,
-          instructionCount: result.data.length
+          instructionCount: combinedResult.data.length,
+          chunksProcessed: chunks.length
         });
 
         // Send results back to the tab
         await this.tabManager.sendMessageToTab(tabId, {
           type: MESSAGE_TYPES.HIDE_GRID_CHILDREN,
-          gridInstructions: result.data
+          gridInstructions: combinedResult.data
         });
 
         // Emit analysis complete event
         this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
           tabId,
           url,
-          instructionCount: result.data.length,
+          instructionCount: combinedResult.data.length,
           success: true
         });
       } else {
         this.logger.warn('Grid analysis returned no results', {
           tabId,
-          success: result.success,
-          error: result.error
+          success: combinedResult.success,
+          error: combinedResult.error
         });
 
         // Send error message to the tab if API failed
-        if (result.error) {
+        if (combinedResult.error) {
           await this.tabManager.sendMessageToTab(tabId, {
             type: MESSAGE_TYPES.ERROR,
-            errorMessage: result.error,
+            errorMessage: combinedResult.error,
             errorType: 'api_error'
           });
         }
@@ -776,7 +805,7 @@ class BackgroundController {
           tabId,
           url,
           success: false,
-          error: result.error || 'No results'
+          error: combinedResult.error || 'No results'
         });
       }
     } catch (error) {
@@ -799,6 +828,93 @@ class BackgroundController {
         error: error.message
       });
     }
+  }
+
+  /**
+   * Split grid structure into chunks for batched API requests
+   * Splits by total children count across all grids
+   */
+  splitGridIntoChunks(gridStructure, chunkSize) {
+    // Handle invalid input
+    if (!gridStructure?.grids || !Array.isArray(gridStructure.grids)) {
+      return [gridStructure];
+    }
+
+    // Collect all children with their parent grid info
+    const allChildrenWithGridInfo = [];
+    gridStructure.grids.forEach(grid => {
+      if (grid.children && Array.isArray(grid.children)) {
+        grid.children.forEach(child => {
+          allChildrenWithGridInfo.push({
+            child: child,
+            gridId: grid.id,
+            gridText: grid.gridText
+          });
+        });
+      }
+    });
+
+    // If total children <= chunk size, return original structure
+    if (allChildrenWithGridInfo.length <= chunkSize) {
+      return [gridStructure];
+    }
+
+    // Split children into chunks
+    const chunks = [];
+    for (let i = 0; i < allChildrenWithGridInfo.length; i += chunkSize) {
+      const childrenChunk = allChildrenWithGridInfo.slice(i, i + chunkSize);
+      
+      // Group children by their parent grid
+      const gridMap = new Map();
+      childrenChunk.forEach(item => {
+        if (!gridMap.has(item.gridId)) {
+          gridMap.set(item.gridId, {
+            id: item.gridId,
+            gridText: item.gridText,
+            children: []
+          });
+        }
+        gridMap.get(item.gridId).children.push(item.child);
+      });
+
+      // Convert map to array and create chunk with proper structure
+      const chunkGrids = Array.from(gridMap.values());
+      const chunk = {
+        timestamp: gridStructure.timestamp,
+        totalGrids: chunkGrids.length,
+        grids: chunkGrids
+      };
+      chunks.push(chunk);
+    }
+    
+    return chunks;
+  }
+
+  /**
+   * Combine results from multiple chunk API requests
+   */
+  combineChunkResults(chunkResults) {
+    // Check if any chunk failed
+    const failedChunk = chunkResults.find(result => !result.success);
+    if (failedChunk) {
+      return {
+        success: false,
+        error: failedChunk.error || 'One or more chunks failed'
+      };
+    }
+
+    // Combine all successful results
+    const combinedData = [];
+    chunkResults.forEach(result => {
+      if (result.data && Array.isArray(result.data)) {
+        combinedData.push(...result.data);
+      }
+    });
+
+    return {
+      success: true,
+      data: combinedData
+    };
   }
   // COMMENTED OUT: Auth Handler Methods (functionality disabled)
   // async handleGetAuthState(message, sender) {
