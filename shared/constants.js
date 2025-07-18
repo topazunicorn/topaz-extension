@@ -258,7 +258,7 @@ export const API_ENDPOINTS = {
 };
 
 export const API_CONFIG = {
-  GRID_CHUNK_SIZE: 300000000
+  GRID_CHUNK_SIZE: 3000000000
 }
 
 // UI element IDs (popup-specific)
