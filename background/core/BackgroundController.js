@@ -280,6 +280,7 @@ class BackgroundController {
       if (!message.profiles || !Array.isArray(message.profiles)) {
         throw new Error('Profiles array is required');
       }
+
       const { profiles } = message;
       const allErrors = [];
       for (const profile of profiles) {
@@ -694,6 +695,10 @@ class BackgroundController {
       //   return;
       // }
 
+      // Get state settings for conditional tag bundling
+      const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
+      const isCustomizationEnabled = this.stateManager.isCustomizationToggleEnabled();
+      
       // Get tags from enabled profiles that are allowed on the current site
       const allProfiles = this.stateManager.getProfiles();
       const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
@@ -710,14 +715,38 @@ class BackgroundController {
         });
       });
 
-      // Combine tags from all applicable profiles
+      // Combine tags based on mode and settings
       const allWhitelistTags = [];
       const allBlacklistTags = [];
 
-      applicableProfiles.forEach(profile => {
-        allWhitelistTags.push(...profile.whitelistTags);
-        allBlacklistTags.push(...profile.blacklistTags);
-      });
+      if (isPowerUserMode) {
+        // Power Mode: combine all whitelist/blacklist tags from all enabled profiles (ignore custom tags)
+        applicableProfiles.forEach(profile => {
+          allWhitelistTags.push(...(profile.whitelistTags || []));
+          allBlacklistTags.push(...(profile.blacklistTags || []));
+        });
+      } else {
+        // Simple Mode: different logic based on customization toggle
+        if (isCustomizationEnabled) {
+          // Customization enabled: bundle default tags + custom tags from enabled default profiles
+          applicableProfiles.forEach(profile => {
+            if (profile.isDefault) {
+              allWhitelistTags.push(...(profile.whitelistTags || []));
+              allBlacklistTags.push(...(profile.blacklistTags || []));
+              allWhitelistTags.push(...(profile.customWhitelist || []));
+              allBlacklistTags.push(...(profile.customBlacklist || []));
+            }
+          });
+        } else {
+          // Customization disabled: only bundle default tags from enabled default profiles
+          applicableProfiles.forEach(profile => {
+            if (profile.isDefault) {
+              allWhitelistTags.push(...(profile.whitelistTags || []));
+              allBlacklistTags.push(...(profile.blacklistTags || []));
+            }
+          });
+        }
+      }
 
       // Remove duplicates
       const whitelistToSend = [...new Set(allWhitelistTags)];
@@ -733,11 +762,14 @@ class BackgroundController {
       this.logger.info('Sending tags to API', {
         tabId,
         hostname: cleanHostname,
+        isPowerUserMode,
+        isCustomizationEnabled,
         totalProfileCount: allProfiles.length,
         enabledProfileCount: enabledProfiles.length,
         enabledProfileNames: enabledProfiles.map(p => p.profileName),
         applicableProfileCount: applicableProfiles.length,
         applicableProfileNames: applicableProfiles.map(p => p.profileName),
+        applicableDefaultProfiles: applicableProfiles.filter(p => p.isDefault).map(p => p.profileName),
         whitelistCount: whitelistToSend.length,
         blacklistCount: blacklistToSend.length,
         totalChildrenCount: totalChildrenCount

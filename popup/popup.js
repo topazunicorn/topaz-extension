@@ -59,9 +59,16 @@ async function loadInitialData() {
     
     if (result.success && result.settings) {
       const settings = result.settings;
+      
+      // If not in power mode, auto-enable the appropriate default profile
+      if (!settings.isPowerUserMode && settings.profiles) {
+        await autoEnableProfileForCurrentSite(settings.profiles);
+      }
+      
       window.appState.updateState({
         isExtensionEnabled: settings.extensionEnabled ?? true,
         isPowerUserMode: settings.isPowerUserMode ?? false,
+        isCustomizationEnabled: settings.customizationToggle ?? false,
         profiles: settings.profiles || [],
         blockedCount: settings.blockedCount ?? 0,
         totalBlocked: settings.totalBlocked ?? 0
@@ -184,10 +191,8 @@ async function handleExtensionToggle() {
   }
 }
 
-// Handle settings dialog open
 function handleSettingsOpen() {
   console.log('🔧 Settings button clicked - handleSettingsOpen called');
-  
   try {
     const { state } = window.appState;
     console.log('📊 Current state:', state);
@@ -593,6 +598,117 @@ async function toggleProfile(profileName) {
   }
 }
 
+// Toggle default profile with special behavior
+async function toggleDefaultProfile(profileName) {
+  try {
+    console.log('Toggling default profile');
+    const { state } = window.appState;
+    
+    // Check if any default profile is currently enabled
+    const anyDefaultEnabled = state.profiles.some(p => p.isDefault && p.isEnabled);
+    const isEnabling = !anyDefaultEnabled;
+    
+    if (isEnabling) {
+      // Try to get current tab URL to determine which site we're on
+      let hostname = null;
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab && tab.url) {
+          const url = new URL(tab.url);
+          hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+        }
+      } catch (error) {
+        console.log('Could not get current tab info, using fallback');
+      }
+      
+      let profileToEnable = null;
+      
+      if (hostname) {
+        // Find the matching default profile for the current site
+        profileToEnable = state.profiles.find(profile => {
+          return profile.isDefault && 
+                 profile.allowedWebsites && 
+                 profile.allowedWebsites.some(website => {
+                   const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
+                   return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
+                 });
+        });
+      }
+      
+      // If no matching profile found, use the first default profile as fallback
+      if (!profileToEnable) {
+        profileToEnable = state.profiles.find(p => p.isDefault);
+      }
+      
+      if (profileToEnable) {
+        // Disable all default profiles first
+        state.profiles.forEach(p => {
+          if (p.isDefault) {
+            p.isEnabled = false;
+          }
+        });
+        
+        // Enable the selected profile
+        profileToEnable.isEnabled = true;
+        
+        // Update state and save
+        window.appState.updateState({ profiles: state.profiles });
+        const result = await window.backgroundAPI.saveProfiles(state.profiles);
+        
+        if (!result.success) {
+          throw new Error(result.error || 'Failed to update profiles');
+        }
+        
+        // Show notification about what happened
+        const message = hostname && profileToEnable.allowedWebsites?.some(website => {
+          const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
+          return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
+        }) 
+          ? `Enabled default profile for ${profileToEnable.profileName}`
+          : `Enabled default profile (${profileToEnable.profileName})`;
+          
+        window.ui.showNotification({
+          type: 'success',
+          message,
+          duration: 3000
+        });
+      } else {
+        // No default profiles exist at all
+        window.ui.showNotification({
+          type: 'warning',
+          message: 'No default profiles available',
+          duration: 3000
+        });
+      }
+    } else {
+      // When disabling, disable all default profiles
+      state.profiles.forEach(p => {
+        if (p.isDefault) {
+          p.isEnabled = false;
+        }
+      });
+      
+      // Update state and save
+      window.appState.updateState({ profiles: state.profiles });
+      const result = await window.backgroundAPI.saveProfiles(state.profiles);
+      
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to update profiles');
+      }
+      
+      window.ui.showNotification({
+        type: 'info',
+        message: 'Default profile disabled',
+        duration: 3000
+      });
+    }
+    
+  } catch (error) {
+    console.error('Failed to toggle default profile:', error);
+    showError('Failed to toggle default profile: ' + error.message);
+  }
+}
+
 // Show profile context menu (edit/delete)
 function showProfileContextMenu(event, profileName) {
   // Simple context menu implementation
@@ -629,6 +745,60 @@ function showProfileContextMenu(event, profileName) {
       }
     }, { once: true });
   }, 0);
+}
+
+// Auto-enable appropriate default profile for current site
+async function autoEnableProfileForCurrentSite(profiles) {
+  try {
+    // Get current tab URL
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) {
+      console.log('No active tab or URL found');
+      return;
+    }
+    
+    const url = new URL(tab.url);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    
+    console.log('Current site hostname:', hostname);
+    
+    // Find matching default profile for this site
+    const matchingProfile = profiles.find(profile => {
+      return profile.isDefault && 
+             profile.allowedWebsites && 
+             profile.allowedWebsites.some(website => {
+               const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
+               return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
+             });
+    });
+    
+    if (matchingProfile) {
+      console.log('Found matching default profile for site:', matchingProfile.profileName);
+      
+      // Disable only other default profiles, leave non-default profiles alone
+      profiles.forEach(profile => {
+        if (profile.isDefault && profile !== matchingProfile) {
+          profile.isEnabled = false;
+        }
+      });
+      
+      // Enable the matching profile
+      matchingProfile.isEnabled = true;
+      
+      // Save changes to background
+      const saveResult = await window.backgroundAPI.saveProfiles(profiles);
+      if (saveResult.success) {
+        console.log('Auto-enabled profile for current site:', matchingProfile.profileName);
+      } else {
+        console.error('Failed to save auto-enabled profile:', saveResult.error);
+      }
+    } else {
+      console.log('No matching default profile found for site:', hostname);
+    }
+    
+  } catch (error) {
+    console.error('Failed to auto-enable profile for current site:', error);
+  }
 }
 
 // Utility functions
@@ -719,6 +889,7 @@ function startHeartbeatSystem() {
 
 // Make functions available globally for UI callbacks
 window.toggleProfile = toggleProfile;
+window.toggleDefaultProfile = toggleDefaultProfile;
 window.startEditMode = startEditMode;
 window.showProfileContextMenu = showProfileContextMenu;
 window.removeTag = removeTag;

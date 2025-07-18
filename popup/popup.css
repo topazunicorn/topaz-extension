@@ -507,6 +507,15 @@ body {
     transform: scale(1.05);
 }
 
+/* Default profile styles - same as regular profiles */
+.profile-chip.default-profile {
+    /* No special styling - use default profile-chip styles */
+}
+
+.default-badge {
+    display: none; /* Hide the badge since we only have one default button */
+}
+
 .custom-pill {
     background: transparent !important;
     border: 2px dashed #666 !important;

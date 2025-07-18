@@ -1,4 +1,4 @@
-import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS, DEFAULT_PROFILES } from '../../shared/constants.js';
 import { createLogger } from '../utils/logger.js';
 
 /**
@@ -15,9 +15,9 @@ class StateManager {
       tabUrls: new Map(),
       tabCooldownMap: new Map(),
       profiles: [],
-      isPowerUserMode: false // Add power user mode to state
+      isPowerUserMode: false,
+      customizationToggle: false
     };
-    
     // Profile snapshot for change detection
     this.profileSnapshot = null;
     this.logger.info('StateManager initialized');
@@ -40,11 +40,10 @@ class StateManager {
       const result = await chrome.storage.local.get([
         STORAGE_KEYS.EXTENSION_ENABLED,
         STORAGE_KEYS.PROFILES,
-        'userSettings' // Load power user mode
+        'userSettings' // Load power user mode and customization 
         // COMMENTED OUT: Auth functionality disabled
         // STORAGE_KEYS.IS_AUTHENTICATED
       ]);
-      
       let needsSave = false;
       
       // Handle extension enabled state
@@ -64,22 +63,39 @@ class StateManager {
         needsSave = true;
         this.logger.info('Power user mode not found in storage, using default: false');
       }
+
+      // Handle customization toggle
+      if (result.userSettings?.customizationToggle !== undefined) {
+        this.state.customizationToggle = result.userSettings.customizationToggle;
+      } else {
+        this.state.customizationToggle = false; // Default value
+        needsSave = true;
+        this.logger.info('Customization toggle not found in storage, using default: false');
+      }
       
       // Handle profiles
       if (result[STORAGE_KEYS.PROFILES] !== undefined && Array.isArray(result[STORAGE_KEYS.PROFILES]) && result[STORAGE_KEYS.PROFILES].length > 0) {
         this.state.profiles = result[STORAGE_KEYS.PROFILES];
+        
+        // Check for missing default profiles and add them
+        const existingProfileNames = this.state.profiles.map(p => p.profileName);
+        const missingDefaultProfiles = DEFAULT_PROFILES.filter(defaultProfile => 
+          !existingProfileNames.includes(defaultProfile.profileName)
+        );
+        
+        if (missingDefaultProfiles.length > 0) {
+          // Add missing default profiles
+          missingDefaultProfiles.forEach(missingProfile => {
+            this.state.profiles.push(JSON.parse(JSON.stringify(missingProfile)));
+          });
+          needsSave = true;
+          this.logger.info('Added missing default profiles:', missingDefaultProfiles.map(p => p.profileName));
+        }
       } else {
-        // Set default profile
-        this.state.profiles = [{
-          profileName: "Default",
-          whitelistTags: [],
-          blacklistTags: [],
-          allowedWebsites: CONFIG.ALLOWED_WEBSITES || [],
-          isEnabled: true,
-          colour: "#ff9823"
-        }];
+        // No profiles exist - create all default profiles
+        this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
         needsSave = true;
-        this.logger.info('Profiles not found in storage, created default profile');
+        this.logger.info('Profiles not found in storage, created all default profiles');
       }
       
       // Save defaults to storage if any were missing
@@ -93,32 +109,24 @@ class StateManager {
       this.logger.debug('Loaded state from storage', {
         extensionEnabled: this.state.extensionEnabled,
         profileCount: this.state.profiles.length,
+        defaultProfileCount: this.state.profiles.filter(p => p.isDefault).length,
+        userProfileCount: this.state.profiles.filter(p => !p.isDefault).length,
         isPowerUserMode: this.state.isPowerUserMode,
+        customizationToggle: this.state.customizationToggle,
         savedDefaults: needsSave
       });
     } catch (error) {
       this.logger.error('Failed to load state from storage, setting defaults and saving', error);
       this.state.extensionEnabled = true;
       this.state.isPowerUserMode = false;
-      this.state.profiles = [{
-        profileName: "Default",
-        whitelistTags: [],
-        blacklistTags: [],
-        allowedWebsites: CONFIG.ALLOWED_WEBSITES || [],
-        isEnabled: true,
-        colour: "#ff9823"
-      }];
-      
-      // Try to save defaults to storage
+      this.state.customizationToggle = false;
+      this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
       try {
         await this.saveExtensionState();
         this.logger.info('Saved default values to storage after error');
       } catch (saveError) {
         this.logger.error('Failed to save default values to storage', saveError);
       }
-      
-      // COMMENTED OUT: Auth functionality disabled
-      // this.state.isAuthenticated = false;
     }
   }
 
@@ -130,7 +138,10 @@ class StateManager {
       const dataToSave = {
         [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
         [STORAGE_KEYS.PROFILES]: this.state.profiles,
-        userSettings: { isPowerUserMode: this.state.isPowerUserMode }
+        userSettings: {
+          isPowerUserMode: this.state.isPowerUserMode,
+          customizationToggle: this.state.customizationToggle
+        }
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
@@ -142,7 +153,8 @@ class StateManager {
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
         profiles: this.state.profiles,
-        isPowerUserMode: this.state.isPowerUserMode
+        isPowerUserMode: this.state.isPowerUserMode,
+        customizationToggle: this.state.customizationToggle
         // COMMENTED OUT: Auth functionality disabled
         // isAuthenticated: this.state.isAuthenticated
       });
@@ -276,14 +288,16 @@ class StateManager {
       profileName: profileData.profileName,
       whitelistTags: Array.isArray(profileData.whitelistTags) ? profileData.whitelistTags : [],
       blacklistTags: Array.isArray(profileData.blacklistTags) ? profileData.blacklistTags : [],
+      customWhitelist: Array.isArray(profileData.customWhitelist) ? profileData.customWhitelist : [],
+      customBlacklist: Array.isArray(profileData.customBlacklist) ? profileData.customBlacklist : [],
       allowedWebsites: Array.isArray(profileData.allowedWebsites) ? profileData.allowedWebsites : [],
       isEnabled: Boolean(profileData.isEnabled),
-      colour: profileData.colour || "#ff9823"
+      colour: profileData.colour || "#ff9823",
+      isDefault: Boolean(profileData.isDefault) || false // User-created profiles are not default unless explicitly specified
     };
 
     this.state.profiles.push(newProfile);
     await this.saveExtensionState();
-    
     this.logger.info(`Profile added: ${profileData.profileName}`, newProfile);
     return newProfile;
   }
@@ -307,6 +321,12 @@ class StateManager {
     if (updates.blacklistTags !== undefined) {
       profile.blacklistTags = Array.isArray(updates.blacklistTags) ? updates.blacklistTags : [];
     }
+    if (updates.customWhitelist !== undefined) {
+      profile.customWhitelist = Array.isArray(updates.customWhitelist) ? updates.customWhitelist : [];
+    }
+    if (updates.customBlacklist !== undefined) {
+      profile.customBlacklist = Array.isArray(updates.customBlacklist) ? updates.customBlacklist : [];
+    }
     if (updates.allowedWebsites !== undefined) {
       profile.allowedWebsites = Array.isArray(updates.allowedWebsites) ? updates.allowedWebsites : [];
     }
@@ -315,6 +335,9 @@ class StateManager {
     }
     if (updates.colour !== undefined) {
       profile.colour = updates.colour || "#ff9823";
+    }
+    if (updates.isDefault !== undefined) {
+      profile.isDefault = Boolean(updates.isDefault);
     }
 
     await this.saveExtensionState();
@@ -396,7 +419,8 @@ class StateManager {
       // isAuthenticated: this.state.isAuthenticated,
       trackedTabs: this.state.tabUrls.size,
       profiles: this.state.profiles,
-      isPowerUserMode: this.state.isPowerUserMode
+      isPowerUserMode: this.state.isPowerUserMode,
+      customizationToggle: this.state.customizationToggle
     };
   }
 
@@ -442,14 +466,16 @@ class StateManager {
       const settings = {
         extensionEnabled: this.state.extensionEnabled,
         profiles: [...this.state.profiles], // Return a copy
-        isPowerUserMode: this.state.isPowerUserMode
+        isPowerUserMode: this.state.isPowerUserMode,
+        customizationToggle: this.state.customizationToggle,
       };
 
       this.logger.info('User settings retrieved', {
         extensionEnabled: settings.extensionEnabled,
         profileCount: settings.profiles.length,
         enabledProfiles: settings.profiles.filter(p => p.isEnabled).map(p => p.profileName),
-        isPowerUserMode: settings.isPowerUserMode
+        isPowerUserMode: settings.isPowerUserMode,
+        customizationToggle: settings.customizationToggle,
       });
 
       return settings;
@@ -484,6 +510,14 @@ class StateManager {
         this.logger.info(`Extension enabled updated to: ${newSettings.extensionEnabled}`);
       }
 
+      // Handle customization toggle update
+      if (newSettings.hasOwnProperty('customizationToggle') && 
+          newSettings.customizationToggle !== this.state.customizationToggle) {
+        this.state.customizationToggle = newSettings.customizationToggle;
+        settingsChanged = true;
+        this.logger.info(`Customization toggle updated to: ${newSettings.customizationToggle}`);
+      }
+
       // Save to storage if any settings changed
       if (settingsChanged) {
         await this.saveExtensionState();
@@ -507,7 +541,10 @@ class StateManager {
       this.state.isPowerUserMode = enabled;
       
       // Save to Chrome storage
-      const userSettings = { isPowerUserMode: enabled };
+      const userSettings = { 
+        isPowerUserMode: enabled,
+        customizationToggle: this.state.customizationToggle
+      };
       await chrome.storage.local.set({ userSettings });
       
       this.logger.info(`Power user mode ${enabled ? 'enabled' : 'disabled'}`);
@@ -516,7 +553,8 @@ class StateManager {
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
         profiles: this.state.profiles,
-        isPowerUserMode: this.state.isPowerUserMode
+        isPowerUserMode: this.state.isPowerUserMode,
+        customizationToggle: this.state.customizationToggle
       });
       
       return true;
@@ -532,6 +570,46 @@ class StateManager {
   isPowerUserModeEnabled() {
     return this.state.isPowerUserMode;
   }
+
+  /**
+   * Set customization toggle state
+   */
+  async setCustomizationToggle(enabled) {
+    try {
+      this.state.customizationToggle = enabled;
+      
+      // Save to Chrome storage
+      const userSettings = { 
+        isPowerUserMode: this.state.isPowerUserMode,
+        customizationToggle: enabled
+      };
+      await chrome.storage.local.set({ userSettings });
+      
+      this.logger.info(`Customization toggle ${enabled ? 'enabled' : 'disabled'}`);
+      
+      // Emit event for any listeners
+      this.eventBus.emit(EVENTS.STATE_CHANGED, {
+        extensionEnabled: this.state.extensionEnabled,
+        profiles: this.state.profiles,
+        isPowerUserMode: this.state.isPowerUserMode,
+        customizationToggle: this.state.customizationToggle
+      });
+      
+      return true;
+    } catch (error) {
+      this.logger.error('Failed to set customization toggle', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get customization toggle state
+   */
+  isCustomizationToggleEnabled() {
+    return this.state.customizationToggle;
+  }
+
+
 }
 
 export default StateManager;
