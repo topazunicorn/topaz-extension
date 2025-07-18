@@ -321,8 +321,6 @@ class BackgroundController {
   }
 
     async handleHeartbeatPing(message, sender) {
-    console.log('[heartbeat debug] Heartbeat ping received from popup');
-    
     // Record the heartbeat in the heartbeat manager
     this.heartbeatManager.recordHeartbeat();
    
@@ -333,17 +331,12 @@ class BackgroundController {
   }
 
   async handlePopupOpened(message, sender) {
-    console.log('[heartbeat debug] Popup opened notification received', { tabId: message.tabId });
-    
     this.logger.debug('Popup opened notification received', {
       tabId: message.tabId,
       url: message.url
     });
     
-    console.log('[heartbeat debug] Taking profile snapshot for change detection');
     this.stateManager.takeProfileSnapshot();
-    
-    console.log('[heartbeat debug] Starting heartbeat monitoring');
     this.heartbeatManager.startHeartbeatMonitoring(message.tabId);
 
     return {
@@ -354,7 +347,10 @@ class BackgroundController {
   }
 
   async handleHeartbeatMonitoringStopped(data) {
-    console.log('[heartbeat debug] Heartbeat monitoring stopped event received', { tabId: data.tabId });
+    console.log('[stop heartbeat debug] Heartbeat monitoring stopped event received', {
+      tabId: data.tabId,
+      reason: 'Popup closed or became unresponsive'
+    });
     
     this.logger.info('Heartbeat monitoring stopped', {
       tabId: data.tabId,
@@ -362,43 +358,70 @@ class BackgroundController {
     });
     
     try {
-      console.log('[heartbeat debug] Checking for relevant profile changes');
+      console.log('[stop heartbeat debug] Checking for relevant profile changes...');
       // Check if there were relevant changes during the popup session
       const hasRelevantChanges = this.stateManager.hasRelevantProfileChanges();
+      
+      console.log('[stop heartbeat debug] Profile change analysis result:', {
+        hasRelevantChanges,
+        profileSnapshotExists: !!this.stateManager.profileSnapshot,
+        currentProfileCount: this.stateManager.state.profiles.length,
+        snapshotProfileCount: this.stateManager.profileSnapshot?.length || 0
+      });
 
       if (!hasRelevantChanges) {
-        console.log('[heartbeat debug] No relevant profile changes detected, skipping refresh');
+        console.log('[stop heartbeat debug] DECISION: Skipping refresh - no relevant profile changes detected');
+        console.log('[stop heartbeat debug] Detailed analysis: No changes in enabled state, tags, or websites');
         this.logger.info('No relevant profile changes detected, skipping refresh');
         return;
       }
 
-      console.log('[heartbeat debug] Relevant profile changes detected, proceeding with refresh');
+      console.log('[stop heartbeat debug] DECISION: Proceeding with refresh - relevant profile changes detected');
       this.logger.info('Relevant profile changes detected, proceeding with refresh');
 
       // Get the tab that had the popup open to determine which hostname to refresh
       let targetTab = null;
       let hostname = null;
       
+      console.log('[stop heartbeat debug] Starting tab resolution for hostname detection', {
+        popupTabId: data.tabId,
+        hasPopupTabId: !!data.tabId
+      });
+      
       if (data.tabId) {
         try {
-          console.log('[heartbeat debug] Getting tab info for popup tab:', data.tabId);
+          console.log('[stop heartbeat debug] Attempting to get popup tab:', data.tabId);
           targetTab = await chrome.tabs.get(data.tabId);
-          console.log('[heartbeat debug] Found popup tab:', { id: targetTab.id, url: targetTab.url });
+          console.log('[stop heartbeat debug] Successfully retrieved popup tab:', {
+            id: targetTab.id,
+            url: targetTab.url,
+            title: targetTab.title
+          });
         } catch (error) {
-          console.log('[heartbeat debug] Failed to get popup tab, trying active tab:', error.message);
+          console.log('[stop heartbeat debug] Failed to get popup tab, will use fallback:', error.message);
         }
+      } else {
+        console.log('[stop heartbeat debug] No popup tab ID provided, using fallback');
       }
       
       // Fallback to active tab if popup tab not found
       if (!targetTab || !targetTab.url) {
-        console.log('[heartbeat debug] Getting currently active tab as fallback');
+        console.log('[stop heartbeat debug] Using active tab fallback', {
+          targetTabFound: !!targetTab,
+          targetTabHasUrl: !!(targetTab?.url)
+        });
         const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
         targetTab = activeTab;
-        console.log('[heartbeat debug] Active tab found:', targetTab ? { id: targetTab.id, url: targetTab.url } : 'none');
+        console.log('[stop heartbeat debug] Active tab fallback result:', {
+          found: !!targetTab,
+          id: targetTab?.id,
+          url: targetTab?.url,
+          title: targetTab?.title
+        });
       }
 
       if (!targetTab || !targetTab.url) {
-        console.log('[heartbeat debug] No target tab found or tab has no URL');
+        console.log('[stop heartbeat debug] DECISION: Aborting refresh - no target tab found or tab has no URL');
         this.logger.warn('No target tab found or tab has no URL');
         return;
       }
@@ -406,12 +429,14 @@ class BackgroundController {
       hostname = new URL(targetTab.url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
 
-      console.log('[heartbeat debug] Refreshing tabs for hostname after popup closed', {
-        hostname: cleanHostname,
+      console.log('[stop heartbeat debug] Hostname processing complete:', {
+        originalUrl: targetTab.url,
+        rawHostname: hostname,
+        cleanHostname: cleanHostname,
         targetTabId: targetTab.id,
-        popupTabId: data.tabId,
-        url: targetTab.url
+        popupTabId: data.tabId
       });
+
       this.logger.info('Refreshing tabs for hostname after popup closed', {
         hostname: cleanHostname,
         targetTabId: targetTab.id,
@@ -419,15 +444,23 @@ class BackgroundController {
         url: targetTab.url
       });
       
+      console.log('[stop heartbeat debug] DECISION: Executing tab refresh for hostname:', cleanHostname);
+      
       // Refresh tabs for this hostname
       await this.refreshTabsForHostname(cleanHostname);
+      
+      console.log('[stop heartbeat debug] Tab refresh completed for hostname:', cleanHostname);
 
     } catch (error) {
-      console.error('[heartbeat debug] Failed to refresh tabs after heartbeat monitoring stopped:', error);
+      console.log('[stop heartbeat debug] ERROR in heartbeat stop pipeline:', {
+        error: error.message,
+        stack: error.stack,
+        tabId: data.tabId
+      });
       this.logger.error('Failed to refresh tabs after heartbeat monitoring stopped', error);
     }
 
-    console.log('[heartbeat debug] Popup session ended, cleanup completed');
+    console.log('[stop heartbeat debug] Heartbeat stop pipeline completed');
     this.logger.debug('Popup session ended, performing cleanup if needed');
   }
 
@@ -437,12 +470,9 @@ class BackgroundController {
    * Refresh all tabs with the specified hostname by disabling and re-enabling them
    */
   async refreshTabsForHostname(hostname) {
-    console.log('[heartbeat debug] refreshTabsForHostname called for:', hostname);
-
     try {
       // Get all tabs
       const allTabs = await this.tabManager.getAllTabs();
-      console.log('[heartbeat debug] Total tabs found:', allTabs.length);
 
       const matchingTabs = allTabs.filter(tab => {
         if (!tab.url) return false;
@@ -452,66 +482,45 @@ class BackgroundController {
           const cleanTabHostname = tabHostname.replace(/^www\./, '');
           const matches = cleanTabHostname === hostname;
 
-          if (matches) {
-            console.log('[heartbeat debug] Found matching tab:', {
-              id: tab.id,
-              url: tab.url,
-              hostname: cleanTabHostname
-            });
-          }
-
           return matches;
         } catch (error) {
-          console.warn('[heartbeat debug] Failed to parse tab URL:', tab.url, error);
           return false;
         }
       });
 
-      console.log('[heartbeat debug] Matching tabs for hostname', hostname, ':', matchingTabs.length);
-
       if (matchingTabs.length === 0) {
-        console.log('[heartbeat debug] No matching tabs found for hostname:', hostname);
         return;
       }
 
       // Step 1: Send DISABLE message to all matching tabs
-      console.log('[heartbeat debug] Step 1: Sending DISABLE message to', matchingTabs.length, 'tabs');
 
       const disablePromises = matchingTabs.map(async (tab) => {
         try {
-          console.log('[heartbeat debug] Sending DISABLE to tab:', tab.id);
           await this.tabManager.sendMessageToTab(tab.id, {
             type: MESSAGE_TYPES.DISABLE
           });
-          console.log('[heartbeat debug] DISABLE sent to tab:', tab.id);
         } catch (error) {
-          console.warn('[heartbeat debug] Failed to send DISABLE to tab:', tab.id, error);
+          // Failed to send disable message to tab
         }
       });
 
       await Promise.all(disablePromises);
-      console.log('[heartbeat debug] All DISABLE messages sent');
 
       // Small delay to ensure disable messages are processed
       await new Promise(resolve => setTimeout(resolve, 100));
 
       // Step 2: Send ENABLE message to all matching tabs
-      console.log('[heartbeat debug] Step 2: Sending ENABLE message to', matchingTabs.length, 'tabs');
-
       const enablePromises = matchingTabs.map(async (tab) => {
         try {
-          console.log('[heartbeat debug] Sending ENABLE to tab:', tab.id);
           await this.tabManager.sendMessageToTab(tab.id, {
             type: MESSAGE_TYPES.ENABLE
           });
-          console.log('[heartbeat debug] ENABLE sent to tab:', tab.id);
         } catch (error) {
-          console.warn('[heartbeat debug] Failed to send ENABLE to tab:', tab.id, error);
+          // Failed to send enable message to tab
         }
       });
 
       await Promise.all(enablePromises);
-      console.log('[heartbeat debug] All ENABLE messages sent');
 
       this.logger.info('Tabs refreshed for hostname', {
         hostname,
@@ -520,7 +529,6 @@ class BackgroundController {
       });
 
     } catch (error) {
-      console.error('[heartbeat debug] Error in refreshTabsForHostname:', error);
       this.logger.error('Failed to refresh tabs for hostname', {
         hostname,
         error: error.message

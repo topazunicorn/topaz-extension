@@ -63,9 +63,6 @@ class MessageRouter {
       return;
     }
 
-    console.log('🔍 [MESSAGE_ROUTER] Message type:', messageType);
-    console.log('🔍 [MESSAGE_ROUTER] Available handlers:', Array.from(this.handlers.keys()));
-
     this.logger.debug(`Received message: ${messageType}`, {
       from: sender.tab?.id || 'extension',
       url: sender.tab?.url
