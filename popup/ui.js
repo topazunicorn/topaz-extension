@@ -380,6 +380,11 @@ function setupSimpleModeTabs() {
   elements.simpleBlacklistTab.addEventListener('click', () => {
     setSimpleModeActiveTab('blacklist');
   });
+  
+  // Set initial placeholder text (whitelist is active by default)
+  if (elements.simpleAddItemInput) {
+    elements.simpleAddItemInput.placeholder = 'content to unblock...';
+  }
 }
 
 // Set up customization toggle
@@ -606,6 +611,15 @@ function setSimpleModeActiveTab(tabName) {
       elements.simpleBlacklistContent.classList.add('active');
     }
   }
+  
+  // Update placeholder text based on active tab
+  if (elements.simpleAddItemInput) {
+    if (tabName === 'whitelist') {
+      elements.simpleAddItemInput.placeholder = 'content to unblock...';
+    } else {
+      elements.simpleAddItemInput.placeholder = 'content to block...';
+    }
+  }
 }
 
 // Set up simple mode add item functionality
@@ -773,6 +787,16 @@ function renderEditForm() {
   // Set active tab
   setActiveTab(state.activeTab || 'whitelist');
   
+  // Set initial placeholder text based on active tab
+  if (elements.editAddItemInput) {
+    const activeTab = state.activeTab || 'whitelist';
+    if (activeTab === 'whitelist') {
+      elements.editAddItemInput.placeholder = 'content to unblock...';
+    } else {
+      elements.editAddItemInput.placeholder = 'content to block...';
+    }
+  }
+  
   // Render tags
   renderTagChips();
   
@@ -858,6 +882,15 @@ function setActiveTab(tabName) {
     } else {
       elements.editWhitelistContent.classList.remove('active');
       elements.editBlacklistContent.classList.add('active');
+    }
+  }
+  
+  // Update placeholder text based on active tab
+  if (elements.editAddItemInput) {
+    if (tabName === 'whitelist') {
+      elements.editAddItemInput.placeholder = 'content to unblock...';
+    } else {
+      elements.editAddItemInput.placeholder = 'content to block...';
     }
   }
 }
