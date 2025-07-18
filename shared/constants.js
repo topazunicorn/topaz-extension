@@ -181,24 +181,24 @@ export const CONFIG = {
 
 export const DEFAULT_TAGS = {
   'youtube.com': {
-    defaultWhitelist: ['educational', 'tutorial', 'news', 'documentary'],
-    defaultBlacklist: ['clickbait', 'gossip', 'drama', 'reaction', 'youtube shorts', 'youtube playables']
+    defaultWhitelist: ['educational', 'tutorial', 'documentary'],
+    defaultBlacklist: ['anything with little long term value to a user', 'clickbait', 'gossip', 'drama', 'TV/movie clips', 'brainrot', 'music', 'reaction', 'youtube shorts', 'youtube playables']
   },
   'twitter.com': {
-    defaultWhitelist: ['news', 'professional', 'educational'],
-    defaultBlacklist: ['drama', 'controversy', 'spam']
+    defaultWhitelist: ['educational'],
+    defaultBlacklist: ['drama', 'controversy', 'spam', 'nsfw', 'politics', 'hate speech', 'racism']
   },
   'x.com': {
-    defaultWhitelist: ['news', 'professional', 'educational'],
-    defaultBlacklist: ['drama', 'controversy', 'spam']
+    defaultWhitelist: ['educational'],
+    defaultBlacklist: ['spam', 'nsfw', 'politics', 'hate speech', 'racism', 'low quality content']
   },
   'linkedin.com': {
     defaultWhitelist: ['professional', 'career', 'networking', 'industry'],
-    defaultBlacklist: ['personal', 'political', 'controversial']
+    defaultBlacklist: ['personal', 'political', 'controversial', 'word soup', 'anything with little long term value to a user']
   },
   'reddit.com': {
     defaultWhitelist: ['educational', 'informative', 'discussion'],
-    defaultBlacklist: ['memes', 'drama', 'toxic', 'nsfw']
+    defaultBlacklist: ['memes', 'drama', 'toxic', 'nsfw', 'shitposts']
   }
 };
 
