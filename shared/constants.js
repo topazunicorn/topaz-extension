@@ -252,13 +252,13 @@ export const DEFAULT_PROFILES = [
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: "http://localhost:8000",//'https://topaz-backend-devlo-611481283314.us-west1.run.app',
+  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };
 
 export const API_CONFIG = {
-  GRID_CHUNK_SIZE: 300000000
+  GRID_CHUNK_SIZE: 3000000000
 }
 
 // UI element IDs (popup-specific)
