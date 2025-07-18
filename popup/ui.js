@@ -21,6 +21,7 @@ const elements = {
   simpleWhitelistChips: null,
   simpleBlacklistChips: null,
   simpleAddItemInput: null,
+  simpleSendButton: null,
   simpleResetButton: null,
   blockedCount: null,
   totalBlocked: null,
@@ -38,6 +39,7 @@ const elements = {
   editWhitelistChips: null,
   editBlacklistChips: null,
   editAddItemInput: null,
+  editSendButton: null,
   editResetButton: null,
   websitePills: null
 };
@@ -61,6 +63,7 @@ function cacheElements() {
   elements.simpleWhitelistChips = document.getElementById('simpleWhitelistChips');
   elements.simpleBlacklistChips = document.getElementById('simpleBlacklistChips');
   elements.simpleAddItemInput = document.getElementById('simpleAddItemInput');
+  elements.simpleSendButton = document.getElementById('simpleSendButton');
   elements.simpleResetButton = document.getElementById('simpleResetButton');
   elements.blockedCount = document.getElementById('blockedCount');
   elements.totalBlocked = document.getElementById('totalBlocked');
@@ -78,6 +81,7 @@ function cacheElements() {
   elements.editWhitelistChips = document.getElementById('editWhitelistChips');
   elements.editBlacklistChips = document.getElementById('editBlacklistChips');
   elements.editAddItemInput = document.getElementById('editAddItemInput');
+  elements.editSendButton = document.getElementById('editSendButton');
   elements.editResetButton = document.getElementById('editResetButton');
   elements.websitePills = document.querySelectorAll('.website-pill');
 }
@@ -521,6 +525,14 @@ function updateCustomizationState(isEnabled) {
       resetButton.style.pointerEvents = 'auto';
     }
     
+    // Enable send button
+    const sendButton = chipSystem.querySelector('.send-button');
+    if (sendButton) {
+      sendButton.disabled = false;
+      sendButton.style.opacity = '1';
+      sendButton.style.pointerEvents = 'auto';
+    }
+    
     // Enable tab buttons
     const whitelistTab = chipSystem.querySelector('#simpleWhitelistTab');
     const blacklistTab = chipSystem.querySelector('#simpleBlacklistTab');
@@ -568,6 +580,14 @@ function updateCustomizationState(isEnabled) {
       resetButton.disabled = true;
       resetButton.style.opacity = '0.4';
       resetButton.style.pointerEvents = 'none';
+    }
+    
+    // Disable send button
+    const sendButton = chipSystem.querySelector('.send-button');
+    if (sendButton) {
+      sendButton.disabled = true;
+      sendButton.style.opacity = '0.4';
+      sendButton.style.pointerEvents = 'none';
     }
     // Disable tab buttons
     const whitelistTab = chipSystem.querySelector('#simpleWhitelistTab');
@@ -632,6 +652,13 @@ function setupSimpleModeAddItem() {
       addItemToSimpleMode();
     }
   });
+  
+  // Handle send button
+  if (elements.simpleSendButton) {
+    elements.simpleSendButton.addEventListener('click', () => {
+      addItemToSimpleMode();
+    });
+  }
   
   // Handle reset button
   if (elements.simpleResetButton) {
