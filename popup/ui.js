@@ -666,6 +666,12 @@ function createProfileChip(profile) {
   }
   
   chip.className = className;
+  
+  // Add tooltip for default profiles in edit mode
+  if (profile.isDefault && state.isEditMode) {
+    chip.title = 'Default cannot be changed';
+  }
+  
   chip.innerHTML = `
     <span class="profile-name">${escapeHtml(profile.profileName)}</span>
   `;
@@ -681,8 +687,8 @@ function createProfileChip(profile) {
       // Check if trying to edit a default profile
       if (profile.isDefault) {
         window.ui.showDialog({
-          title: 'Error',
-          message: 'Cannot edit default profile',
+          title: 'Not Allowed',
+          message: 'Default cannot be changed',
           buttons: [{ text: 'OK', primary: true }]
         });
         return;
