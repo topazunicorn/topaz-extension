@@ -469,7 +469,7 @@ body {
 .profile-chip.disabled {
     background: #2a2a2a;
     color: #cccccc;
-    border: 2px solid #444444;
+    border: 1px solid #444444;
 }
 
 .profile-chip.disabled:hover {
