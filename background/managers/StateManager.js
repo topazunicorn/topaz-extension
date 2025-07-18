@@ -145,7 +145,7 @@ class StateManager {
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
-      
+        
       await chrome.storage.local.set(dataToSave);
       this.logger.debug('State saved to storage', dataToSave);
       
@@ -428,6 +428,19 @@ class StateManager {
    * Take a snapshot of current profile state for comparison
    */
   takeProfileSnapshot() {
+    console.log('[stop heartbeat debug] Taking profile snapshot for change detection', {
+      profileCount: this.state.profiles.length,
+      enabledProfiles: this.state.profiles.filter(p => p.isEnabled).map(p => p.profileName),
+      snapshot: this.state.profiles.map(p => ({
+        name: p.profileName,
+        enabled: p.isEnabled,
+        whitelistCount: p.whitelistTags?.length || 0,
+        blacklistCount: p.blacklistTags?.length || 0,
+        customWhitelistCount: p.customWhitelist?.length || 0,
+        customBlacklistCount: p.customBlacklist?.length || 0,
+        websiteCount: p.allowedWebsites?.length || 0
+      }))
+    });
     this.profileSnapshot = JSON.parse(JSON.stringify(this.state.profiles));
   }
 
@@ -436,20 +449,95 @@ class StateManager {
    * Returns true if refresh is needed
    */
   hasRelevantProfileChanges() {
-    if (!this.profileSnapshot) return false;
+    console.log('[stop heartbeat debug] Starting detailed profile change analysis...');
+    
+    if (!this.profileSnapshot) {
+      console.log('[stop heartbeat debug] Profile change analysis: NO SNAPSHOT EXISTS - returning false');
+      return false;
+    }
+    
     const current = this.state.profiles;
     const snapshot = this.profileSnapshot;
-    if (current.length !== snapshot.length) return true;
+    
+    console.log('[stop heartbeat debug] Profile counts:', {
+      current: current.length,
+      snapshot: snapshot.length
+    });
+    
+    if (current.length !== snapshot.length) {
+      console.log('[stop heartbeat debug] Profile change detected: COUNT MISMATCH - refresh needed');
+      return true;
+    }
+    
     for (let i = 0; i < current.length; i++) {
       const curr = current[i];
       const snap = snapshot.find(p => p.profileName === curr.profileName);
-      if (!snap) return true;
-      if (curr.isEnabled !== snap.isEnabled) return true;
-      if (JSON.stringify(curr.whitelistTags?.sort()) !== JSON.stringify(snap.whitelistTags?.sort())) return true;
-      if (JSON.stringify(curr.blacklistTags?.sort()) !== JSON.stringify(snap.blacklistTags?.sort())) return true;
-      if (JSON.stringify(curr.allowedWebsites?.sort()) !== JSON.stringify(snap.allowedWebsites?.sort())) return true;
+      
+      console.log('[stop heartbeat debug] Analyzing profile:', curr.profileName);
+      
+      if (!snap) {
+        console.log('[stop heartbeat debug] Profile change detected: NEW PROFILE FOUND - refresh needed');
+        return true;
+      }
+      
+      if (curr.isEnabled !== snap.isEnabled) {
+        console.log('[stop heartbeat debug] Profile change detected: ENABLED STATE CHANGED', {
+          profile: curr.profileName,
+          was: snap.isEnabled,
+          now: curr.isEnabled
+        });
+        return true;
+      }
+      
+      if (JSON.stringify(curr.whitelistTags?.sort()) !== JSON.stringify(snap.whitelistTags?.sort())) {
+        console.log('[stop heartbeat debug] Profile change detected: WHITELIST TAGS CHANGED', {
+          profile: curr.profileName,
+          was: snap.whitelistTags,
+          now: curr.whitelistTags
+        });
+        return true;
+      }
+      
+      if (JSON.stringify(curr.blacklistTags?.sort()) !== JSON.stringify(snap.blacklistTags?.sort())) {
+        console.log('[stop heartbeat debug] Profile change detected: BLACKLIST TAGS CHANGED', {
+          profile: curr.profileName,
+          was: snap.blacklistTags,
+          now: curr.blacklistTags
+        });
+        return true;
+      }
+      
+      if (JSON.stringify(curr.allowedWebsites?.sort()) !== JSON.stringify(snap.allowedWebsites?.sort())) {
+        console.log('[stop heartbeat debug] Profile change detected: ALLOWED WEBSITES CHANGED', {
+          profile: curr.profileName,
+          was: snap.allowedWebsites,
+          now: curr.allowedWebsites
+        });
+        return true;
+      }
+      
+      if (JSON.stringify(curr.customWhitelist?.sort()) !== JSON.stringify(snap.customWhitelist?.sort())) {
+        console.log('[stop heartbeat debug] Profile change detected: CUSTOM WHITELIST CHANGED', {
+          profile: curr.profileName,
+          was: snap.customWhitelist,
+          now: curr.customWhitelist
+        });
+        return true;
+      }
+      
+      if (JSON.stringify(curr.customBlacklist?.sort()) !== JSON.stringify(snap.customBlacklist?.sort())) {
+        console.log('[stop heartbeat debug] Profile change detected: CUSTOM BLACKLIST CHANGED', {
+          profile: curr.profileName,
+          was: snap.customBlacklist,
+          now: curr.customBlacklist
+        });
+        return true;
+      }
+      
+      console.log('[stop heartbeat debug] Profile unchanged:', curr.profileName);
     }
     
+    console.log('[stop heartbeat debug] Profile change analysis: NO CHANGES DETECTED - refresh not needed');
     return false;
   }
 
