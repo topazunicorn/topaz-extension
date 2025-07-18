@@ -152,10 +152,22 @@ function setupEventListeners() {
     editAddItemInput.addEventListener('keypress', handleAddItemKeypress);
   }
   
+  // Send button for edit mode
+  const editSendButton = document.getElementById('editSendButton');
+  if (editSendButton) {
+    editSendButton.addEventListener('click', handleEditSendButtonClick);
+  }
+  
   // Reset button
   const editResetButton = document.getElementById('editResetButton');
   if (editResetButton) {
     editResetButton.addEventListener('click', handleResetProfile);
+  }
+  
+  // Simple mode send button
+  const simpleSendButton = document.getElementById('simpleSendButton');
+  if (simpleSendButton) {
+    simpleSendButton.addEventListener('click', handleSimpleSendButtonClick);
   }
   
   // Website pills
@@ -498,6 +510,29 @@ function handleAddItemKeypress(e) {
     if (value) {
       addTag(value);
       e.target.value = '';
+    }
+  }
+}
+
+// Handle edit mode send button click
+function handleEditSendButtonClick() {
+  const editAddItemInput = document.getElementById('editAddItemInput');
+  if (editAddItemInput) {
+    const value = editAddItemInput.value.trim();
+    if (value) {
+      addTag(value);
+      editAddItemInput.value = '';
+    }
+  }
+}
+
+// Handle simple mode send button click
+function handleSimpleSendButtonClick() {
+  const simpleAddItemInput = document.getElementById('simpleAddItemInput');
+  if (simpleAddItemInput && !simpleAddItemInput.disabled) {
+    const value = simpleAddItemInput.value.trim();
+    if (value) {
+      addItemToSimpleMode();
     }
   }
 }

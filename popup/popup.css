@@ -868,16 +868,55 @@ body {
     align-items: center;
 }
 
+.edit-chip-system .input-with-button {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
 .edit-chip-system .add-item-input {
     flex: 1;
     background: #1a1a1a;
     border: 1px solid #333;
     border-radius: 6px;
-    padding: 6px 8px;
+    padding: 6px 36px 6px 8px;
     color: white;
     font-size: 10px;
     outline: none;
     transition: all 0.2s ease;
+    height: 26px;
+    box-sizing: border-box;
+}
+
+.edit-chip-system .send-button {
+    position: absolute;
+    right: 2px;
+    background: none;
+    border: none;
+    color: #999;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.edit-chip-system .send-button:hover {
+    color: #ff9823;
+}
+
+.edit-chip-system .send-button:active {
+    transform: scale(0.95);
+}
+
+.edit-chip-system .send-button svg {
+    width: 12px;
+    height: 12px;
 }
 
 .edit-chip-system .add-item-input:focus {
@@ -1278,16 +1317,50 @@ body {
     align-items: center;
 }
 
+.input-with-button {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
 .add-item-input {
     flex: 1;
     background: #1a1a1a;
     border: 1px solid #333;
     border-radius: 6px;
-    padding: 8px 10px;
+    padding: 8px 40px 8px 10px;
     color: white;
     font-size: 11px;
     outline: none;
     transition: all 0.2s ease;
+    height: 32px;
+    box-sizing: border-box;
+}
+
+.send-button {
+    position: absolute;
+    right: 4px;
+    background: none;
+    border: none;
+    color: #999;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.send-button:hover {
+    color: #ff9823;
+}
+
+.send-button:active {
+    transform: scale(0.95);
 }
 
 .add-item-input:focus {
@@ -2719,16 +2792,60 @@ body {
     transition: opacity 0.3s ease;
 }
 
+.simple-chip-system .input-with-button {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
 .simple-chip-system .add-item-input {
     flex: 1;
     background: #1a1a1a;
     border: 1px solid #333;
     border-radius: 6px;
-    padding: 6px 8px;
+    padding: 6px 36px 6px 8px;
     color: white;
     font-size: 11px;
     outline: none;
     transition: all 0.3s ease;
+    height: 26px;
+    box-sizing: border-box;
+}
+
+.simple-chip-system .send-button {
+    position: absolute;
+    right: 2px;
+    background: none;
+    border: none;
+    color: #999;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.simple-chip-system .send-button:hover:not(:disabled) {
+    color: #ff9823;
+}
+
+.simple-chip-system .send-button:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.simple-chip-system .send-button:disabled {
+    cursor: not-allowed;
+    color: #555;
+}
+
+.simple-chip-system .send-button svg {
+    width: 12px;
+    height: 12px;
 }
 
 .simple-chip-system .add-item-input:focus:not(:disabled) {
