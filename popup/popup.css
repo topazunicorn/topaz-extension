@@ -984,11 +984,11 @@ body {
     transform: translateY(0);
 }
 
-/* Website Pills - Default Orange Theme */
+/* Website Pills - Default Grey Theme for untoggled, Orange for active */
 .website-pill {
-    background: rgba(255, 152, 35, 0.15);
-    color: #ff9823;
-    border-color: rgba(255, 152, 35, 0.3);
+    background: rgba(102, 102, 102, 0.15);
+    color: #666;
+    border-color: rgba(102, 102, 102, 0.3);
 }
 
 .website-pill.active {
