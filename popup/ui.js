@@ -374,20 +374,22 @@ function createSimpleChip(tag) {
 }
 
 // Set up simple mode tabs
-function setupSimpleModeTabs() {
+async function setupSimpleModeTabs() {
   if (!elements.simpleWhitelistTab || !elements.simpleBlacklistTab) return;
   
-  elements.simpleWhitelistTab.addEventListener('click', () => {
-    setSimpleModeActiveTab('whitelist');
+  elements.simpleWhitelistTab.addEventListener('click', async () => {
+    await setSimpleModeActiveTab('whitelist');
   });
   
-  elements.simpleBlacklistTab.addEventListener('click', () => {
-    setSimpleModeActiveTab('blacklist');
+  elements.simpleBlacklistTab.addEventListener('click', async () => {
+    await setSimpleModeActiveTab('blacklist');
   });
   
   // Set initial placeholder text (whitelist is active by default)
   if (elements.simpleAddItemInput) {
-    elements.simpleAddItemInput.placeholder = 'content to unblock...';
+    const domain = await getCurrentDomain();
+    const domainText = domain ? ` for ${domain}` : '';
+    elements.simpleAddItemInput.placeholder = `content to unblock${domainText}...`;
   }
 }
 
@@ -614,7 +616,7 @@ function updateCustomizationState(isEnabled) {
 }
 
 // Set active tab in simple mode
-function setSimpleModeActiveTab(tabName) {
+async function setSimpleModeActiveTab(tabName) {
   // Update tab buttons
   if (elements.simpleWhitelistTab && elements.simpleBlacklistTab) {
     elements.simpleWhitelistTab.classList.toggle('active', tabName === 'whitelist');
@@ -634,10 +636,12 @@ function setSimpleModeActiveTab(tabName) {
   
   // Update placeholder text based on active tab
   if (elements.simpleAddItemInput) {
+    const domain = await getCurrentDomain();
+    const domainText = domain ? ` for ${domain}` : '';
     if (tabName === 'whitelist') {
-      elements.simpleAddItemInput.placeholder = 'content to unblock...';
+      elements.simpleAddItemInput.placeholder = `content to unblock${domainText}...`;
     } else {
-      elements.simpleAddItemInput.placeholder = 'content to block...';
+      elements.simpleAddItemInput.placeholder = `content to block${domainText}...`;
     }
   }
 }
@@ -798,7 +802,7 @@ function updateEditButtonState() {
 }
 
 // Render edit form
-function renderEditForm() {
+async function renderEditForm() {
   const { state } = window.appState;
   const tempData = state.tempProfileData;
   
@@ -812,15 +816,17 @@ function renderEditForm() {
   }
   
   // Set active tab
-  setActiveTab(state.activeTab || 'whitelist');
+  await setActiveTab(state.activeTab || 'whitelist');
   
   // Set initial placeholder text based on active tab
   if (elements.editAddItemInput) {
+    const domain = await getCurrentDomain();
+    const domainText = domain ? ` for ${domain}` : '';
     const activeTab = state.activeTab || 'whitelist';
     if (activeTab === 'whitelist') {
-      elements.editAddItemInput.placeholder = 'content to unblock...';
+      elements.editAddItemInput.placeholder = `content to unblock${domainText}...`;
     } else {
-      elements.editAddItemInput.placeholder = 'content to block...';
+      elements.editAddItemInput.placeholder = `content to block${domainText}...`;
     }
   }
   
@@ -894,7 +900,7 @@ function renderWebsitePills() {
 }
 
 // Set active tab in edit mode
-function setActiveTab(tabName) {
+async function setActiveTab(tabName) {
   // Update tab buttons
   if (elements.editWhitelistTab && elements.editBlacklistTab) {
     elements.editWhitelistTab.classList.toggle('active', tabName === 'whitelist');
@@ -914,10 +920,12 @@ function setActiveTab(tabName) {
   
   // Update placeholder text based on active tab
   if (elements.editAddItemInput) {
+    const domain = await getCurrentDomain();
+    const domainText = domain ? ` for ${domain}` : '';
     if (tabName === 'whitelist') {
-      elements.editAddItemInput.placeholder = 'content to unblock...';
+      elements.editAddItemInput.placeholder = `content to unblock${domainText}...`;
     } else {
-      elements.editAddItemInput.placeholder = 'content to block...';
+      elements.editAddItemInput.placeholder = `content to block${domainText}...`;
     }
   }
 }
@@ -1005,6 +1013,20 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+// Get current domain for placeholder text
+async function getCurrentDomain() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) return '';
+    
+    const url = new URL(tab.url);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    return hostname;
+  } catch (error) {
+    return '';
+  }
 }
 
 // Dialog/notification functions
