@@ -172,7 +172,6 @@ export const STORAGE_KEYS = {
   PROFILES: 'profiles'
 };
 
-// Configuration
 export const CONFIG = {
   STAGING_WEBSITE: 'https://my.topazblock.com',
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
@@ -180,7 +179,6 @@ export const CONFIG = {
   TAB_ENABLE_RETRY_DELAY: 500
 };
 
-// Default tags for websites
 export const DEFAULT_TAGS = {
   'youtube.com': {
     defaultWhitelist: ['educational', 'tutorial', 'news', 'documentary'],
@@ -203,6 +201,54 @@ export const DEFAULT_TAGS = {
     defaultBlacklist: ['memes', 'drama', 'toxic', 'nsfw']
   }
 };
+
+// Default profiles for new installations
+export const DEFAULT_PROFILES = [
+  {
+    profileName: "YouTube",
+    whitelistTags: DEFAULT_TAGS['youtube.com'].defaultWhitelist,
+    blacklistTags: DEFAULT_TAGS['youtube.com'].defaultBlacklist,
+    customWhitelist: [],
+    customBlacklist: [],
+    allowedWebsites: ['youtube.com'],
+    isEnabled: true,
+    colour: "#ff0000",
+    isDefault: true
+  },
+  {
+    profileName: "Twitter",
+    whitelistTags: DEFAULT_TAGS['twitter.com'].defaultWhitelist,
+    blacklistTags: DEFAULT_TAGS['twitter.com'].defaultBlacklist,
+    customWhitelist: [],
+    customBlacklist: [],
+    allowedWebsites: ['twitter.com', 'x.com'],
+    isEnabled: false,
+    colour: "#1da1f2",
+    isDefault: true
+  },
+  {
+    profileName: "LinkedIn",
+    whitelistTags: DEFAULT_TAGS['linkedin.com'].defaultWhitelist,
+    blacklistTags: DEFAULT_TAGS['linkedin.com'].defaultBlacklist,
+    customWhitelist: [],
+    customBlacklist: [],
+    allowedWebsites: ['linkedin.com'],
+    isEnabled: false,
+    colour: "#0077b5",
+    isDefault: true
+  },
+  {
+    profileName: "Reddit",
+    whitelistTags: DEFAULT_TAGS['reddit.com'].defaultWhitelist,
+    blacklistTags: DEFAULT_TAGS['reddit.com'].defaultBlacklist,
+    customWhitelist: [],
+    customBlacklist: [],
+    allowedWebsites: ['reddit.com'],
+    isEnabled: false,
+    colour: "#ff4500",
+    isDefault: true
+  }
+];
 
 // API endpoints
 export const API_ENDPOINTS = {

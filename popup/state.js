@@ -6,6 +6,9 @@ const state = {
   isExtensionEnabled: true,
   isPowerUserMode: false,
   
+  // User settings
+  isCustomizationEnabled: false, // Default to disabled (matches StateManager default)
+  
   // UI state
   currentView: 'main', // 'main' | 'edit'
   isEditMode: false,
@@ -174,6 +177,8 @@ function toggleProfileEnabled(profileName) {
     }
   }
 }
+
+
 
 // Export for use in other files
 window.appState = {

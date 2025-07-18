@@ -99,9 +99,6 @@ function renderCurrentView() {
     }
   } 
 
-
-
-
 // Render extension toggle button
 function renderExtensionToggle() {
   const { state } = window.appState;
@@ -188,11 +185,30 @@ function renderProfilesGrid() {
   // Clear existing profiles
   elements.profilesGrid.innerHTML = '';
   
-  // Create profile chips
-  state.profiles.forEach(profile => {
-    const chip = createProfileChip(profile);
-    elements.profilesGrid.appendChild(chip);
-  });
+  // In power user mode, consolidate default profiles into one
+  if (state.isPowerUserMode) {
+    // Create a single default profile button
+    const defaultProfile = {
+      profileName: "Default",
+      isEnabled: state.profiles.some(p => p.isDefault && p.isEnabled),
+      isDefault: true,
+      colour: "#ff9823" // Use the orange theme color
+    };
+    const defaultChip = createProfileChip(defaultProfile);
+    elements.profilesGrid.appendChild(defaultChip);
+    
+    // Add non-default profiles
+    state.profiles.filter(profile => !profile.isDefault).forEach(profile => {
+      const chip = createProfileChip(profile);
+      elements.profilesGrid.appendChild(chip);
+    });
+  } else {
+    // In non-power user mode, show all profiles as before
+    state.profiles.forEach(profile => {
+      const chip = createProfileChip(profile);
+      elements.profilesGrid.appendChild(chip);
+    });
+  }
   
   // Add "New Profile" button only in edit mode
   if (state.isEditMode) {
@@ -247,34 +263,59 @@ function hideSimpleModeSection() {
 }
 
 // Render simple mode content
-function renderSimpleModeContent() {
+async function renderSimpleModeContent() {  
   const { state } = window.appState;
   
-  // Set up customization toggle (only if not already set up)
   if (!elements.simpleCustomizationToggle._isSetup) {
-    setupCustomizationToggle();
+    await setupCustomizationToggle();
     elements.simpleCustomizationToggle._isSetup = true;
+  } else {
+    // Update toggle state to match current app state and site restrictions
+    if (elements.simpleCustomizationToggle) {
+      const isOnAllowedSite = await isCurrentSiteAllowed();
+      
+      if (!isOnAllowedSite) {
+        // On non-allowed sites, force toggle to OFF and disable it (don't update state)
+        elements.simpleCustomizationToggle.checked = false;
+        elements.simpleCustomizationToggle.disabled = true;
+        updateCustomizationState(false);
+      } else {
+        // On allowed sites, use the actual state value
+        elements.simpleCustomizationToggle.checked = state.isCustomizationEnabled;
+        elements.simpleCustomizationToggle.disabled = false;
+        updateCustomizationState(state.isCustomizationEnabled);
+      }
+    }
   }
-  
-  // Set up tab switching (only if not already set up)
   if (!elements.simpleWhitelistTab._isSetup) {
     setupSimpleModeTabs();
     if (elements.simpleWhitelistTab) elements.simpleWhitelistTab._isSetup = true;
     if (elements.simpleBlacklistTab) elements.simpleBlacklistTab._isSetup = true;
   }
+  // Check if we're on an allowed website first
+  const isOnAllowedSite = await isCurrentSiteAllowed();
   
-  // Get current profile data (use first enabled profile or default)
-  const currentProfile = state.profiles.find(p => p.isEnabled) || state.profiles[0];
-  
-  if (currentProfile) {
-    // Render whitelist chips
-    renderSimpleChips(currentProfile.whitelistTags || [], elements.simpleWhitelistChips);
+  if (!isOnAllowedSite) {
+    // On non-allowed sites, show no chips at all
+    renderSimpleChips([], elements.simpleWhitelistChips);
+    renderSimpleChips([], elements.simpleBlacklistChips);
+  } else {
+    // On allowed sites, proceed with normal logic
+    // Find the current website's default profile
+    const currentProfile = await getCurrentWebsiteProfile(state.profiles);
     
-    // Render blacklist chips
-    renderSimpleChips(currentProfile.blacklistTags || [], elements.simpleBlacklistChips);
+    // Check if we should show custom tags based on customization toggle
+    const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
+    
+    if (currentProfile && shouldShowCustomTags) {
+      renderSimpleChips(currentProfile.customWhitelist || [], elements.simpleWhitelistChips);
+      renderSimpleChips(currentProfile.customBlacklist || [], elements.simpleBlacklistChips);
+    } else {
+      // Show empty lists when customization is off
+      renderSimpleChips([], elements.simpleWhitelistChips);
+      renderSimpleChips([], elements.simpleBlacklistChips);
+    }
   }
-  
-  // Set up add item functionality (only if not already set up)
   if (!elements.simpleAddItemInput._isSetup) {
     setupSimpleModeAddItem();
     if (elements.simpleAddItemInput) elements.simpleAddItemInput._isSetup = true;
@@ -294,7 +335,7 @@ function renderSimpleChips(tags, container) {
   
   // Apply disabled state if customization is turned off
   const { state } = window.appState;
-  const isCustomizationEnabled = state?.isCustomizationEnabled !== false; // default to true
+  const isCustomizationEnabled = state.isCustomizationEnabled;
   
   if (!isCustomizationEnabled) {
     const allChips = container.querySelectorAll('.chip');
@@ -342,7 +383,7 @@ function setupSimpleModeTabs() {
 }
 
 // Set up customization toggle
-function setupCustomizationToggle() {
+async function setupCustomizationToggle() {
   console.log('Setting up customization toggle...');
   
   if (!elements.simpleCustomizationToggle) {
@@ -352,29 +393,61 @@ function setupCustomizationToggle() {
   
   console.log('Toggle element found:', elements.simpleCustomizationToggle);
   
-  // Set initial state (you can customize this based on your app state)
+  // Check if we're on an allowed website
+  const isOnAllowedSite = await isCurrentSiteAllowed();
+  
+  // Set initial state based on loaded app state and current site
   const { state } = window.appState;
-  const isCustomizationEnabled = state.isCustomizationEnabled !== undefined ? state.isCustomizationEnabled : true;
-  elements.simpleCustomizationToggle.checked = isCustomizationEnabled;
+  const isCustomizationEnabled = state.isCustomizationEnabled;
   
-  console.log('Initial toggle state:', isCustomizationEnabled);
-  
-  // Update UI based on toggle state
-  updateCustomizationState(isCustomizationEnabled);
-  
-  // Handle toggle changes - use both change and click events for better compatibility
-  const handleToggleChange = (e) => {
+  if (!isOnAllowedSite) {
+    // On non-allowed sites, force toggle to OFF and disable it (don't update state)
+    elements.simpleCustomizationToggle.checked = false;
+    elements.simpleCustomizationToggle.disabled = true;
+    updateCustomizationState(false);
+  } else {
+    // On allowed sites, use the actual state value
+    elements.simpleCustomizationToggle.checked = isCustomizationEnabled;
+    elements.simpleCustomizationToggle.disabled = false;
+    updateCustomizationState(isCustomizationEnabled);
+  }
+  const handleToggleChange = async (e) => {
     console.log('Toggle event triggered:', e.type, 'checked:', e.target.checked);
     const isEnabled = e.target.checked;
     console.log('Customization toggle changed:', isEnabled);
     
-    // Update app state
-    if (window.appState && window.appState.state) {
-      window.appState.state.isCustomizationEnabled = isEnabled;
+    // Check if we're on an allowed site before allowing toggle changes
+    const isOnAllowedSite = await isCurrentSiteAllowed();
+    if (!isOnAllowedSite) {
+      console.log('Toggle change blocked: not on allowed site');
+      // Revert toggle to OFF and keep it disabled
+      e.target.checked = false;
+      e.target.disabled = true;
+      updateCustomizationState(false);
+      return;
     }
     
-    // Update UI
+    // Update local app state
+    if (window.appState && window.appState.state) {
+      window.appState.updateState({ isCustomizationEnabled: isEnabled });
+    }
     updateCustomizationState(isEnabled);
+    if (window.backgroundAPI && window.backgroundAPI.saveUserSettings) {
+      console.log('Saving customization toggle to background...');
+      window.backgroundAPI.saveUserSettings({ customizationToggle: isEnabled })
+        .then((result) => {
+          console.log('Customization toggle saved to background successfully:', result);
+        })
+        .catch(error => {
+          console.error('Failed to save customization toggle to background:', error);
+          // Revert the toggle state on error
+          elements.simpleCustomizationToggle.checked = !isEnabled;
+          window.appState.updateState({ isCustomizationEnabled: !isEnabled });
+          updateCustomizationState(!isEnabled);
+        });
+    } else {
+      console.warn('Background API not available, toggle change not persisted');
+    }
     
     // Call external handler if available
     if (window.onCustomizationToggleChange) {
@@ -491,7 +564,6 @@ function updateCustomizationState(isEnabled) {
       resetButton.style.opacity = '0.4';
       resetButton.style.pointerEvents = 'none';
     }
-    
     // Disable tab buttons
     const whitelistTab = chipSystem.querySelector('#simpleWhitelistTab');
     const blacklistTab = chipSystem.querySelector('#simpleBlacklistTab');
@@ -589,6 +661,9 @@ function createProfileChip(profile) {
   if (state.isEditMode) {
     className += ' edit-mode';
   }
+  if (profile.isDefault) {
+    className += ' default-profile';
+  }
   
   chip.className = className;
   chip.innerHTML = `
@@ -602,20 +677,37 @@ function createProfileChip(profile) {
       e.preventDefault();
       e.stopPropagation();
       console.log('Edit mode chip clicked:', profile.profileName);
+      
+      // Check if trying to edit a default profile
+      if (profile.isDefault) {
+        window.ui.showDialog({
+          title: 'Error',
+          message: 'Cannot edit default profile',
+          buttons: [{ text: 'OK', primary: true }]
+        });
+        return;
+      }
+      
       window.startEditMode(profile.profileName);
     });
   } else {
     // In normal mode, clicking toggles the profile
-    chip.addEventListener('click', (e) => {
+    chip.addEventListener('click', async (e) => {
       e.preventDefault();
       e.stopPropagation();
       console.log('Toggle profile clicked:', profile.profileName);
-      window.toggleProfile(profile.profileName);
+      
+      // Special handling for default profiles in power user mode
+      if (profile.isDefault && state.isPowerUserMode) {
+        await window.toggleDefaultProfile(profile.profileName);
+      } else {
+        window.toggleProfile(profile.profileName);
+      }
     });
   }
   
-  // Add context menu for edit/delete (only in edit mode)
-  if (state.isEditMode) {
+  // Add context menu for edit/delete (only in edit mode and not for default profiles)
+  if (state.isEditMode && !profile.isDefault) {
     chip.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       window.showProfileContextMenu(e, profile.profileName);
@@ -764,6 +856,84 @@ function setActiveTab(tabName) {
   }
 }
 
+// Check if current site is in the allowed list
+async function isCurrentSiteAllowed() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) {
+      console.log('No active tab or URL found');
+      return false;
+    }
+    
+    const url = new URL(tab.url);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    
+    // List of allowed extension sites
+    const allowedSites = ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'];
+    
+    const isOnAllowedSite = allowedSites.some(site => {
+      return hostname === site || hostname.endsWith('.' + site);
+    });
+    
+    console.log('Checking current site:', hostname, 'allowed:', isOnAllowedSite);
+    return isOnAllowedSite;
+    
+  } catch (error) {
+    console.error('Failed to check current site:', error);
+    return false;
+  }
+}
+
+// Check if we should show custom tags based on customization toggle and current site
+async function shouldShowCustomTagsForCurrentSite(isCustomizationEnabled) {
+  // If customization is enabled, always show custom tags
+  if (isCustomizationEnabled) {
+    return true;
+  }
+  
+  // If customization is disabled, only show custom tags if we're on an allowed site
+  return await isCurrentSiteAllowed();
+}
+
+// Get the current website's matching default profile
+async function getCurrentWebsiteProfile(profiles) {
+  try {
+    // Get current tab URL
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) {
+      console.log('No active tab or URL found, using first enabled profile');
+      return profiles.find(p => p.isEnabled) || profiles[0];
+    }
+    
+    const url = new URL(tab.url);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    
+    // Find matching default profile for this site that is also enabled
+    const matchingProfile = profiles.find(profile => {
+      return profile.isDefault && 
+             profile.isEnabled &&
+             profile.allowedWebsites && 
+             profile.allowedWebsites.some(website => {
+               const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
+               return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
+             });
+    });
+    if (matchingProfile) {
+      console.log('Found matching default profile for current site:', matchingProfile.profileName);
+      return matchingProfile;
+    } else {
+      console.log('No matching default profile found for site:', hostname);
+      // Fallback to first enabled profile or first profile
+      return profiles.find(p => p.isEnabled) || profiles[0];
+    }
+    
+  } catch (error) {
+    console.error('Failed to get current website profile:', error);
+    // Fallback to first enabled profile or first profile
+    return profiles.find(p => p.isEnabled) || profiles[0];
+  }
+}
+
 // Helper functions
 function escapeHtml(text) {
   const div = document.createElement('div');
@@ -901,6 +1071,8 @@ window.ui = {
   setupCustomizationToggle,
   updateCustomizationState,
   setupSimpleModeAddItem,
+  isCurrentSiteAllowed,
+  shouldShowCustomTagsForCurrentSite,
   addItemToSimpleMode,
   renderEditForm,
   renderTagChips,
@@ -937,11 +1109,24 @@ window.debugElements = function() {
   console.log('DOM element:', document.getElementById('simpleCustomizationToggle'));
 };
 
+// Debug function to test site checking
+window.debugSite = async function() {
+  console.log('Testing site checking...');
+  const isAllowed = await isCurrentSiteAllowed();
+  console.log('Is current site allowed:', isAllowed);
+  
+  const shouldShow = await shouldShowCustomTagsForCurrentSite(true);
+  console.log('Should show custom tags (customization ON):', shouldShow);
+  
+  const shouldShowOff = await shouldShowCustomTagsForCurrentSite(false);
+  console.log('Should show custom tags (customization OFF):', shouldShowOff);
+};
+
 // Simple Mode Tag Management Functions
 // These functions handle adding, removing, and resetting tags in simple mode
 
 // Remove a tag from simple mode
-window.removeTagFromSimpleMode = function(tag) {
+window.removeTagFromSimpleMode = async function(tag) {
   console.log('Removing tag from simple mode:', tag);
   
   const { state } = window.appState;
@@ -950,30 +1135,58 @@ window.removeTagFromSimpleMode = function(tag) {
     return;
   }
   
-  // Get current profile (first enabled or first available)
-  const currentProfile = state.profiles.find(p => p.isEnabled) || state.profiles[0];
+  // Check if we're on an allowed site first
+  const isOnAllowedSite = await isCurrentSiteAllowed();
+  if (!isOnAllowedSite) {
+    console.warn('Custom tag modification not allowed: not on allowed site');
+    return;
+  }
+  
+  // Check if we should allow custom tag modification
+  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
+  if (!shouldShowCustomTags) {
+    console.warn('Custom tag modification not allowed: customization disabled');
+    return;
+  }
+  
+  // Get current website's default profile
+  const currentProfile = await getCurrentWebsiteProfile(state.profiles);
   if (!currentProfile) {
     console.warn('No current profile found');
     return;
   }
   
-  // Remove from both whitelist and blacklist
-  if (currentProfile.whitelistTags) {
-    currentProfile.whitelistTags = currentProfile.whitelistTags.filter(t => t !== tag);
+  // Remove from both custom whitelist and blacklist
+  if (currentProfile.customWhitelist) {
+    currentProfile.customWhitelist = currentProfile.customWhitelist.filter(t => t !== tag);
   }
-  if (currentProfile.blacklistTags) {
-    currentProfile.blacklistTags = currentProfile.blacklistTags.filter(t => t !== tag);
+  if (currentProfile.customBlacklist) {
+    currentProfile.customBlacklist = currentProfile.customBlacklist.filter(t => t !== tag);
+  }
+  
+  // Update the state
+  window.appState.updateState({ profiles: state.profiles });
+  
+  // Save to background
+  if (window.backgroundAPI && window.backgroundAPI.saveProfiles) {
+    window.backgroundAPI.saveProfiles(state.profiles)
+      .then((result) => {
+        console.log('Profiles saved to background after tag removal:', result);
+      })
+      .catch(error => {
+        console.error('Failed to save profiles to background after tag removal:', error);
+      });
   }
   
   // Re-render the chips
-  renderSimpleChips(currentProfile.whitelistTags || [], elements.simpleWhitelistChips);
-  renderSimpleChips(currentProfile.blacklistTags || [], elements.simpleBlacklistChips);
+  renderSimpleChips(currentProfile.customWhitelist || [], elements.simpleWhitelistChips);
+  renderSimpleChips(currentProfile.customBlacklist || [], elements.simpleBlacklistChips);
   
   console.log('Tag removed successfully');
 };
 
 // Add a tag to simple mode
-window.addTagToSimpleMode = function(value, listType) {
+window.addTagToSimpleMode = async function(value, listType) {
   console.log('Adding tag to simple mode:', value, 'to', listType);
   
   if (!value || !value.trim()) {
@@ -987,8 +1200,22 @@ window.addTagToSimpleMode = function(value, listType) {
     return;
   }
   
-  // Get current profile (first enabled or first available)
-  const currentProfile = state.profiles.find(p => p.isEnabled) || state.profiles[0];
+  // Check if we're on an allowed site first
+  const isOnAllowedSite = await isCurrentSiteAllowed();
+  if (!isOnAllowedSite) {
+    console.warn('Custom tag modification not allowed: not on allowed site');
+    return;
+  }
+  
+  // Check if we should allow custom tag modification
+  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
+  if (!shouldShowCustomTags) {
+    console.warn('Custom tag modification not allowed: customization disabled');
+    return;
+  }
+  
+  // Get current website's default profile
+  const currentProfile = await getCurrentWebsiteProfile(state.profiles);
   if (!currentProfile) {
     console.warn('No current profile found');
     return;
@@ -997,32 +1224,32 @@ window.addTagToSimpleMode = function(value, listType) {
   const trimmedValue = value.trim();
   
   // Initialize arrays if they don't exist
-  if (!currentProfile.whitelistTags) {
-    currentProfile.whitelistTags = [];
+  if (!currentProfile.customWhitelist) {
+    currentProfile.customWhitelist = [];
   }
-  if (!currentProfile.blacklistTags) {
-    currentProfile.blacklistTags = [];
+  if (!currentProfile.customBlacklist) {
+    currentProfile.customBlacklist = [];
   }
   
   // Add to the appropriate list
   if (listType === 'whitelist') {
-    // Check if already exists in whitelist
-    if (!currentProfile.whitelistTags.includes(trimmedValue)) {
-      currentProfile.whitelistTags.push(trimmedValue);
-      // Remove from blacklist if it exists there
-      currentProfile.blacklistTags = currentProfile.blacklistTags.filter(t => t !== trimmedValue);
+    // Check if already exists in custom whitelist
+    if (!currentProfile.customWhitelist.includes(trimmedValue)) {
+      currentProfile.customWhitelist.push(trimmedValue);
+      // Remove from custom blacklist if it exists there
+      currentProfile.customBlacklist = currentProfile.customBlacklist.filter(t => t !== trimmedValue);
     } else {
-      console.log('Tag already exists in whitelist');
+      console.log('Tag already exists in custom whitelist');
       return;
     }
   } else if (listType === 'blacklist') {
-    // Check if already exists in blacklist
-    if (!currentProfile.blacklistTags.includes(trimmedValue)) {
-      currentProfile.blacklistTags.push(trimmedValue);
-      // Remove from whitelist if it exists there
-      currentProfile.whitelistTags = currentProfile.whitelistTags.filter(t => t !== trimmedValue);
+    // Check if already exists in custom blacklist
+    if (!currentProfile.customBlacklist.includes(trimmedValue)) {
+      currentProfile.customBlacklist.push(trimmedValue);
+      // Remove from custom whitelist if it exists there
+      currentProfile.customWhitelist = currentProfile.customWhitelist.filter(t => t !== trimmedValue);
     } else {
-      console.log('Tag already exists in blacklist');
+      console.log('Tag already exists in custom blacklist');
       return;
     }
   } else {
@@ -1030,15 +1257,29 @@ window.addTagToSimpleMode = function(value, listType) {
     return;
   }
   
+  // Update the state
+  window.appState.updateState({ profiles: state.profiles });
+  
+  // Save to background
+  if (window.backgroundAPI && window.backgroundAPI.saveProfiles) {
+    window.backgroundAPI.saveProfiles(state.profiles)
+      .then((result) => {
+        console.log('Profiles saved to background after tag addition:', result);
+      })
+      .catch(error => {
+        console.error('Failed to save profiles to background after tag addition:', error);
+      });
+  }
+  
   // Re-render the chips
-  renderSimpleChips(currentProfile.whitelistTags || [], elements.simpleWhitelistChips);
-  renderSimpleChips(currentProfile.blacklistTags || [], elements.simpleBlacklistChips);
+  renderSimpleChips(currentProfile.customWhitelist || [], elements.simpleWhitelistChips);
+  renderSimpleChips(currentProfile.customBlacklist || [], elements.simpleBlacklistChips);
   
   console.log('Tag added successfully');
 };
 
 // Reset simple mode to defaults
-window.resetSimpleMode = function() {
+window.resetSimpleMode = async function() {
   console.log('Resetting simple mode to defaults');
   
   const { state } = window.appState;
@@ -1047,8 +1288,22 @@ window.resetSimpleMode = function() {
     return;
   }
   
-  // Get current profile (first enabled or first available)
-  const currentProfile = state.profiles.find(p => p.isEnabled) || state.profiles[0];
+  // Check if we're on an allowed site first
+  const isOnAllowedSite = await isCurrentSiteAllowed();
+  if (!isOnAllowedSite) {
+    console.warn('Custom tag modification not allowed: not on allowed site');
+    return;
+  }
+  
+  // Check if we should allow custom tag modification
+  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
+  if (!shouldShowCustomTags) {
+    console.warn('Custom tag modification not allowed: customization disabled');
+    return;
+  }
+  
+  // Get current website's default profile
+  const currentProfile = await getCurrentWebsiteProfile(state.profiles);
   if (!currentProfile) {
     console.warn('No current profile found');
     return;
@@ -1070,9 +1325,23 @@ window.resetSimpleMode = function() {
         text: 'Reset',
         primary: true,
         onClick: () => {
-          // Reset the lists
-          currentProfile.whitelistTags = [];
-          currentProfile.blacklistTags = [];
+          // Reset the custom lists
+          currentProfile.customWhitelist = [];
+          currentProfile.customBlacklist = [];
+          
+          // Update the state
+          window.appState.updateState({ profiles: state.profiles });
+          
+          // Save to background
+          if (window.backgroundAPI && window.backgroundAPI.saveProfiles) {
+            window.backgroundAPI.saveProfiles(state.profiles)
+              .then((result) => {
+                console.log('Profiles saved to background after reset:', result);
+              })
+              .catch(error => {
+                console.error('Failed to save profiles to background after reset:', error);
+              });
+          }
           
           // Re-render the chips
           renderSimpleChips([], elements.simpleWhitelistChips);
