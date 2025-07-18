@@ -1169,13 +1169,28 @@ window.removeTagFromSimpleMode = async function(tag) {
   
   // Save to background
   if (window.backgroundAPI && window.backgroundAPI.saveProfiles) {
-    window.backgroundAPI.saveProfiles(state.profiles)
-      .then((result) => {
+    try {
+      const result = await window.backgroundAPI.saveProfiles(state.profiles);
+      if (result.success) {
         console.log('Profiles saved to background after tag removal:', result);
-      })
-      .catch(error => {
-        console.error('Failed to save profiles to background after tag removal:', error);
+      } else {
+        console.error('Failed to save profiles to background after tag removal:', result.error);
+        // Show error notification to user
+        window.ui.showNotification({
+          type: 'error',
+          message: 'Failed to save changes: ' + result.error,
+          duration: 4000
+        });
+      }
+    } catch (error) {
+      console.error('Failed to save profiles to background after tag removal:', error);
+      // Show error notification to user
+      window.ui.showNotification({
+        type: 'error',
+        message: 'Failed to save changes: ' + error.message,
+        duration: 4000
       });
+    }
   }
   
   // Re-render the chips
@@ -1262,13 +1277,28 @@ window.addTagToSimpleMode = async function(value, listType) {
   
   // Save to background
   if (window.backgroundAPI && window.backgroundAPI.saveProfiles) {
-    window.backgroundAPI.saveProfiles(state.profiles)
-      .then((result) => {
+    try {
+      const result = await window.backgroundAPI.saveProfiles(state.profiles);
+      if (result.success) {
         console.log('Profiles saved to background after tag addition:', result);
-      })
-      .catch(error => {
-        console.error('Failed to save profiles to background after tag addition:', error);
+      } else {
+        console.error('Failed to save profiles to background after tag addition:', result.error);
+        // Show error notification to user
+        window.ui.showNotification({
+          type: 'error',
+          message: 'Failed to save changes: ' + result.error,
+          duration: 4000
+        });
+      }
+    } catch (error) {
+      console.error('Failed to save profiles to background after tag addition:', error);
+      // Show error notification to user
+      window.ui.showNotification({
+        type: 'error',
+        message: 'Failed to save changes: ' + error.message,
+        duration: 4000
       });
+    }
   }
   
   // Re-render the chips
@@ -1324,7 +1354,7 @@ window.resetSimpleMode = async function() {
       {
         text: 'Reset',
         primary: true,
-        onClick: () => {
+        onClick: async () => {
           // Reset the custom lists
           currentProfile.customWhitelist = [];
           currentProfile.customBlacklist = [];
@@ -1334,13 +1364,30 @@ window.resetSimpleMode = async function() {
           
           // Save to background
           if (window.backgroundAPI && window.backgroundAPI.saveProfiles) {
-            window.backgroundAPI.saveProfiles(state.profiles)
-              .then((result) => {
+            try {
+              const result = await window.backgroundAPI.saveProfiles(state.profiles);
+              if (result.success) {
                 console.log('Profiles saved to background after reset:', result);
-              })
-              .catch(error => {
-                console.error('Failed to save profiles to background after reset:', error);
+              } else {
+                console.error('Failed to save profiles to background after reset:', result.error);
+                // Show error notification to user
+                window.ui.showNotification({
+                  type: 'error',
+                  message: 'Failed to save reset changes: ' + result.error,
+                  duration: 4000
+                });
+                return true; // Close dialog anyway
+              }
+            } catch (error) {
+              console.error('Failed to save profiles to background after reset:', error);
+              // Show error notification to user
+              window.ui.showNotification({
+                type: 'error',
+                message: 'Failed to save reset changes: ' + error.message,
+                duration: 4000
               });
+              return true; // Close dialog anyway
+            }
           }
           
           // Re-render the chips
