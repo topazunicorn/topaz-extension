@@ -249,7 +249,7 @@ body {
 .toggle-button {
     background: #4a4a4a;
     border: 2px solid #5a5a5a;
-    border-radius: 16px;
+    border-radius: 6px;
     padding: 16px 20px;
     cursor: pointer;
     transition: all 0.3s ease;
@@ -349,7 +349,7 @@ body {
 .profiles-section {
     display: block;
     background: #252525;
-    border-radius: 10px;
+    border-radius: 6px;
     padding: 12px;
     flex: 1;
     min-height: 0;
@@ -1148,7 +1148,7 @@ body {
     padding: 8px;
     align-content: flex-start;
     background: #252525;
-    border-radius: 10px;
+    border-radius: 6px;
     margin-top: 8px;
 }
 
@@ -1188,7 +1188,7 @@ body {
     flex-direction: column;
     flex: 1;
     background: #252525;
-    border-radius: 10px;
+    border-radius: 6px;
     padding: 12px;
     margin-top: 8px;
 }
@@ -1538,7 +1538,7 @@ body {
 
 .stat-item {
     background: #252525;
-    border-radius: 8px;
+    border-radius: 6px;
     padding: 10px;
     text-align: center;
     transition: background-color 0.3s ease;
@@ -2567,7 +2567,7 @@ body {
 .simple-mode-section {
     display: block;
     background: #252525;
-    border-radius: 10px;
+    border-radius: 6px;
     padding: 12px;
     flex: 1;
     min-height: 0;
