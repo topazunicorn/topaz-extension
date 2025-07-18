@@ -18,8 +18,9 @@ class StateManager {
       isPowerUserMode: false,
       customizationToggle: false
     };
-    // Profile snapshot for change detection
+    // State snapshots for change detection
     this.profileSnapshot = null;
+    this.stateSnapshot = null;
     this.logger.info('StateManager initialized');
   }
 
@@ -425,13 +426,15 @@ class StateManager {
   }
 
   /**
-   * Take a snapshot of current profile state for comparison
+   * Take a snapshot of current state for comparison
    */
   takeProfileSnapshot() {
-    console.log('[stop heartbeat debug] Taking profile snapshot for change detection', {
+    console.log('[stop heartbeat debug] Taking state snapshot for change detection', {
       profileCount: this.state.profiles.length,
       enabledProfiles: this.state.profiles.filter(p => p.isEnabled).map(p => p.profileName),
-      snapshot: this.state.profiles.map(p => ({
+      isPowerUserMode: this.state.isPowerUserMode,
+      customizationToggle: this.state.customizationToggle,
+      profiles: this.state.profiles.map(p => ({
         name: p.profileName,
         enabled: p.isEnabled,
         whitelistCount: p.whitelistTags?.length || 0,
@@ -441,7 +444,13 @@ class StateManager {
         websiteCount: p.allowedWebsites?.length || 0
       }))
     });
-    this.profileSnapshot = JSON.parse(JSON.stringify(this.state.profiles));
+    this.stateSnapshot = {
+      profiles: JSON.parse(JSON.stringify(this.state.profiles)),
+      isPowerUserMode: this.state.isPowerUserMode,
+      customizationToggle: this.state.customizationToggle
+    };
+    // Keep backward compatibility
+    this.profileSnapshot = this.stateSnapshot.profiles;
   }
 
   /**
@@ -449,11 +458,29 @@ class StateManager {
    * Returns true if refresh is needed
    */
   hasRelevantProfileChanges() {
-    console.log('[stop heartbeat debug] Starting detailed profile change analysis...');
+    console.log('[stop heartbeat debug] Starting detailed state change analysis...');
     
-    if (!this.profileSnapshot) {
-      console.log('[stop heartbeat debug] Profile change analysis: NO SNAPSHOT EXISTS - returning false');
+    if (!this.profileSnapshot || !this.stateSnapshot) {
+      console.log('[stop heartbeat debug] State change analysis: NO SNAPSHOT EXISTS - returning false');
       return false;
+    }
+    
+    // Check power user mode changes
+    if (this.state.isPowerUserMode !== this.stateSnapshot.isPowerUserMode) {
+      console.log('[stop heartbeat debug] State change detected: POWER USER MODE CHANGED', {
+        was: this.stateSnapshot.isPowerUserMode,
+        now: this.state.isPowerUserMode
+      });
+      return true;
+    }
+    
+    // Check customization toggle changes
+    if (this.state.customizationToggle !== this.stateSnapshot.customizationToggle) {
+      console.log('[stop heartbeat debug] State change detected: CUSTOMIZATION TOGGLE CHANGED', {
+        was: this.stateSnapshot.customizationToggle,
+        now: this.state.customizationToggle
+      });
+      return true;
     }
     
     const current = this.state.profiles;
@@ -537,7 +564,7 @@ class StateManager {
       console.log('[stop heartbeat debug] Profile unchanged:', curr.profileName);
     }
     
-    console.log('[stop heartbeat debug] Profile change analysis: NO CHANGES DETECTED - refresh not needed');
+    console.log('[stop heartbeat debug] State change analysis: NO CHANGES DETECTED - refresh not needed');
     return false;
   }
 
