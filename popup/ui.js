@@ -820,13 +820,11 @@ async function renderEditForm() {
   
   // Set initial placeholder text based on active tab
   if (elements.editAddItemInput) {
-    const domain = await getCurrentDomain();
-    const domainText = domain ? ` for ${domain}` : '';
     const activeTab = state.activeTab || 'whitelist';
     if (activeTab === 'whitelist') {
-      elements.editAddItemInput.placeholder = `content to unblock${domainText}...`;
+      elements.editAddItemInput.placeholder = 'content to unblock...';
     } else {
-      elements.editAddItemInput.placeholder = `content to block${domainText}...`;
+      elements.editAddItemInput.placeholder = 'content to block...';
     }
   }
   
@@ -920,12 +918,10 @@ async function setActiveTab(tabName) {
   
   // Update placeholder text based on active tab
   if (elements.editAddItemInput) {
-    const domain = await getCurrentDomain();
-    const domainText = domain ? ` for ${domain}` : '';
     if (tabName === 'whitelist') {
-      elements.editAddItemInput.placeholder = `content to unblock${domainText}...`;
+      elements.editAddItemInput.placeholder = 'content to unblock...';
     } else {
-      elements.editAddItemInput.placeholder = `content to block${domainText}...`;
+      elements.editAddItemInput.placeholder = 'content to block...';
     }
   }
 }
