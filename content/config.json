@@ -62,7 +62,7 @@
     "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
     "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *", ".ytSuggestionComponentSuggestion", "ytd-popup-container"],
     "skipExtraction": true,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "twitter-home-explore": {
     "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)(/.*)?|/?$)",
@@ -76,7 +76,7 @@
       "[data-testid='DMDrawer']"
     ],
     "skipExtraction": false,
-    "hidingMethod": "highlighting"
+    "hidingMethod": "display"
   },
   "twitter": {
     "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com).*$",
