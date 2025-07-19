@@ -5,8 +5,8 @@
 }
 
 body {
-    width: 320px;
-    height: 340px;
+    width: 340px;
+    height: 450px;
     margin: 0;
     padding: 0;
     font-family:
@@ -19,14 +19,13 @@ body {
 
 .container {
     height: 100%;
-    padding-top: 12px;
-    padding-right: 12px;
-    padding-bottom: 12px;
-    padding-left: 12px;
+    padding-top: 20px;
+    padding-right: 10px;
+    padding-bottom: 16px;
+    padding-left: 10px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 6px;
     position: relative;
     overflow: hidden;
 }
@@ -37,9 +36,9 @@ body {
     justify-content: space-between;
     align-items: center;
     position: absolute;
-    top: 4px;
-    left: 8px;
-    right: 8px;
+    top: 8px;
+    left: 10px;
+    right: 10px;
     z-index: 10;
 }
 
@@ -49,6 +48,30 @@ body {
     font-weight: 400;
 }
 
+.settings-button {
+    background: none;
+    border: none;
+    color: #666;
+    cursor: pointer;
+    padding: 8px;
+    margin: -4px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.settings-button:hover {
+    color: #ff9823;
+    background: rgba(255, 152, 35, 0.1);
+}
+
+.settings-button:active {
+    transform: scale(0.95);
+}
+
+/* COMMENTED OUT: Auth functionality disabled
 .settings-icon {
     background: none;
     border: none;
@@ -70,8 +93,9 @@ body {
 .settings-icon:active {
     transform: scale(0.95);
 }
+*/
 
-/* Profile Overlay */
+/* COMMENTED OUT: Auth functionality disabled
 .profile-overlay {
     position: absolute;
     top: 0;
@@ -92,7 +116,9 @@ body {
 .profile-overlay.hidden {
     transform: translateX(100%);
 }
+*/
 
+/* COMMENTED OUT: Auth functionality disabled
 .profile-header {
     display: flex;
     align-items: center;
@@ -132,19 +158,21 @@ body {
 }
 
 .header-spacer {
-    width: 32px; /* Same width as back button for centering */
+    width: 32px;
 }
+*/
 
 /* Toggle Section */
 .toggle-section {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 16px 0 8px 0;
+    gap: 6px;
+    padding: 12px 0 6px 0;
+    margin: 0 6px;
 }
 
-/* Login Tip */
+/* COMMENTED OUT: Auth functionality disabled
 .login-tip {
     background: #252525;
     border: 1px solid #333;
@@ -217,19 +245,19 @@ body {
 .tip-login-button:active {
     transform: translateY(0);
 }
+*/
 
 .toggle-button {
     background: #4a4a4a;
     border: 2px solid #5a5a5a;
-    border-radius: 20px;
-    padding: 20px 24px;
+    border-radius: 6px;
+    padding: 16px 20px;
     cursor: pointer;
     transition: all 0.3s ease;
     font-family: inherit;
     font-size: 14px;
     font-weight: 600;
-    width: calc(100% - 24px);
-    margin: 0 12px;
+    width: 100%;
     outline: none;
     display: flex;
     align-items: center;
@@ -245,8 +273,8 @@ body {
 }
 
 .toggle-button .logo {
-    width: 48px;
-    height: 57px;
+    width: 40px;
+    height: 48px;
     transition: filter 0.3s ease;
     flex-shrink: 0;
 }
@@ -318,10 +346,1181 @@ body {
     border-color: #6a6a6a;
 }
 
+/* Profiles Section */
+.profiles-section {
+    display: block;
+    background: #252525;
+    border-radius: 6px;
+    padding: 12px;
+    flex: 1;
+    min-height: 0;
+    margin: 0 6px;
+}
+
+.profiles-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.profiles-header {
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.profiles-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+    text-align: center;
+    flex: 1;
+}
+
+.edit-profiles-button {
+    position: absolute;
+    right: 0;
+    background: #333;
+    border: 1px solid #444;
+    color: #999;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.edit-profiles-button:hover {
+    background: #444;
+    color: #ff9823;
+    border-color: #ff9823;
+}
+
+.edit-profiles-button:active {
+    transform: scale(0.95);
+}
+
+.profiles-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 2px 0;
+    align-content: flex-start;
+}
+
+.profile-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    text-transform: lowercase;
+    letter-spacing: 0.3px;
+    outline: none;
+    min-width: 80px;
+}
+
+.profile-chip:hover {
+    transform: translateY(-1px);
+}
+
+.profile-chip:active {
+    transform: translateY(0);
+}
+
+.profile-chip:focus {
+    outline: none;
+}
+
+.profile-chip.active {
+    font-weight: 700;
+}
+
+/* Profile chip state colors */
+.profile-chip.enabled {
+    background: #ff9823;
+    color: #000000;
+    border-color: #ff9823;
+    border: 2px solid #ff9823;
+}
+
+.profile-chip.enabled:hover {
+    background: #ffaa44;
+    border-color: #ffaa44;
+    transform: translateY(-2px);
+}
+
+.profile-chip.disabled {
+    background: #2a2a2a;
+    color: #cccccc;
+    border: 1px solid #444444;
+}
+
+.profile-chip.disabled:hover {
+    background: #333333;
+    border-color: #555555;
+    transform: translateY(-1px);
+}
+
+/* New profile button */
+.profile-chip.new-profile {
+    background: transparent;
+    border: 2px dashed #666;
+    color: #999;
+    font-style: italic;
+}
+
+.profile-chip.new-profile:hover {
+    border-color: #888;
+    color: #ccc;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+
+
+/* Edit mode styles */
+.profile-chip.edit-mode {
+    position: relative;
+    animation: pulse-edit 2s ease-in-out infinite;
+    cursor: pointer;
+    transform: scale(1.02);
+}
+
+.profile-chip.edit-mode:hover {
+    border-style: solid;
+    transform: scale(1.05);
+}
+
+/* Default profile styles - same as regular profiles */
+.profile-chip.default-profile {
+    /* No special styling - use default profile-chip styles */
+}
+
+/* Default profile in edit mode - darkened and disabled appearance but still clickable */
+.profile-chip.default-profile.edit-mode {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #2a2a2a !important;
+    color: #666 !important;
+    border-color: #333 !important;
+    animation: none; /* Disable the pulse animation */
+    transform: none; /* Disable any transform effects */
+    position: relative;
+}
+
+.profile-chip.default-profile.edit-mode:hover {
+    background: #2a2a2a !important;
+    border-color: #333 !important;
+    transform: none !important;
+    cursor: not-allowed;
+    opacity: 0.5; /* Slightly lighter on hover to show it's still interactive */
+}
+
+.profile-chip.default-profile.edit-mode:active {
+    transform: none !important;
+}
+
+.default-badge {
+    display: none; /* Hide the badge since we only have one default button */
+}
+
+.custom-pill {
+    background: transparent !important;
+    border: 2px dashed #666 !important;
+    color: #999 !important;
+    font-style: italic;
+    opacity: 0;
+    animation: fadeInCustomPill 0.3s ease-out forwards;
+}
+
+.custom-pill:hover {
+    border-color: #888 !important;
+    color: #ccc !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+}
+
+@keyframes fadeInCustomPill {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.edit-profiles-button.edit-active {
+    background: #ff9823;
+    color: #1a1a1a;
+}
+
+
+
+
+
+@keyframes pulse-edit {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
+
+/* Edit Page */
+.edit-page {
+    width: 340px;
+    height: 450px;
+    margin: 0;
+    padding: 8px 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #1a1a1a;
+    color: white;
+    overflow: hidden;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.edit-page.hidden {
+    display: none;
+}
+
+.edit-form-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.edit-form-container::-webkit-scrollbar {
+    width: 4px;
+}
+
+.edit-form-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.edit-form-container::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 2px;
+}
+
+.form-group {
+    margin-bottom: 12px;
+}
+
+.form-group:last-child {
+    margin-bottom: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.form-group label {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: #ccc;
+    margin-bottom: 4px;
+}
+
+.form-input,
+.form-textarea {
+    width: 100%;
+    background: #252525;
+    border: 1px solid #404040;
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #fff;
+    font-size: 12px;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+.form-input[type="color"] {
+    height: 36px;
+    padding: 4px;
+    cursor: pointer;
+}
+
+.form-input:focus,
+.form-textarea:focus {
+    outline: none;
+    border-color: #ff9823;
+    background: #1a1a1a;
+}
+
+.form-input::placeholder,
+.form-textarea::placeholder {
+    color: #666;
+}
+
+.form-textarea {
+    min-height: 60px;
+    max-height: 80px;
+    line-height: 1.3;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    margin-bottom: 0;
+    padding: 8px 0;
+}
+
+.form-checkbox {
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+    accent-color: #ff9823;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.checkbox-text {
+    font-size: 13px;
+    color: #ccc;
+    user-select: none;
+}
+
+.profile-name-display {
+    font-size: 14px;
+    color: #ccc;
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    background: #1a1a1a;
+    border-radius: 6px;
+    border: 1px solid #404040;
+}
+
+.delete-button-header {
+    background: #555;
+    border: none;
+    color: #ccc;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+.delete-button-header:hover {
+    background: #dc3545;
+    color: white;
+    transform: translateY(-1px);
+}
+
+.delete-button-header:active {
+    transform: translateY(0);
+}
+
+/* Edit chip system styles */
+.edit-chip-system {
+    background: #252525;
+    border: 1px solid #404040;
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 6px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.edit-chip-system .tab-buttons {
+    display: flex;
+    background: #1a1a1a;
+    border-radius: 6px;
+    padding: 3px;
+    gap: 2px;
+    margin-bottom: 8px;
+}
+
+.edit-chip-system .tab-button {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #999;
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.edit-chip-system .tab-button.active {
+    background: #ff9823;
+    color: black;
+}
+
+.edit-chip-system .tab-button:hover:not(.active) {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.edit-chip-system .tab-content {
+    flex: 1;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+}
+
+.edit-chip-system .tab-panel {
+    display: none;
+}
+
+.edit-chip-system .tab-panel.active {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.edit-chip-system .chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-height: 50px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+    background: #1a1a1a;
+    border-radius: 6px;
+    border: 1px solid #333;
+    align-content: flex-start;
+}
+
+.edit-chip-system .chips-container::-webkit-scrollbar {
+    width: 3px;
+}
+
+.edit-chip-system .chips-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.edit-chip-system .chips-container::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 2px;
+}
+
+.edit-chip-system .chip {
+    display: inline-flex;
+    align-items: center;
+    background: #333;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.edit-chip-system .chip:hover {
+    background: #cc4444;
+    transform: scale(0.95);
+}
+
+.edit-chip-system .chip-text {
+    white-space: nowrap;
+    max-width: 30ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+
+
+.edit-chip-system .add-item-container {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.edit-chip-system .input-with-button {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.edit-chip-system .add-item-input {
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 6px 36px 6px 8px;
+    color: white;   
+    font-size: 10px;
+    outline: none;
+    transition: all 0.2s ease;
+    height: 26px;
+    box-sizing: border-box;
+}
+
+.edit-chip-system .send-button {
+    position: absolute;
+    right: 2px;
+    background: none;
+    border: none;
+    color: #999;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.edit-chip-system .send-button:hover {
+    color: #ff9823;
+}
+
+.edit-chip-system .send-button:active {
+    transform: scale(0.95);
+}
+
+.edit-chip-system .send-button svg {
+    width: 12px;
+    height: 12px;
+}
+
+.edit-chip-system .add-item-input:focus {
+    border-color: #ff9823;
+    background: #0d0d0d;
+}
+
+.edit-chip-system .add-item-input::placeholder {
+    color: #666;
+}
+
+.edit-chip-system .reset-button {
+    background: #333;
+    border: 1px solid #444;
+    color: #999;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.edit-chip-system .reset-button:hover {
+    background: #444;
+    color: #4a9eff;
+    border-color: #4a9eff;
+}
+
+.edit-chip-system .reset-button:active {
+    transform: scale(0.95);
+}
+
+/* Website Pills */
+.website-pills-container {
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    margin-top: 6px;
+}
+
+.website-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    outline: none;
+    flex: 1;
+    min-width: 0;
+}
+
+.website-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+.website-pill:active {
+    transform: translateY(0);
+}
+
+/* Website Pills - Default Grey Theme for untoggled, Orange for active */
+.website-pill {
+    background: rgba(102, 102, 102, 0.15);
+    color: #666;
+    border-color: rgba(102, 102, 102, 0.3);
+}
+
+.website-pill.active {
+    background: #ff9823;
+    color: #1a1a1a;
+    border-color: #ff9823;
+}
+
+.website-pill svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+    transition: all 0.2s ease;
+}
+
+
+
+.edit-step {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    flex: 1;
+}
+
+.edit-step.hidden {
+    display: none;
+}
+
+.edit-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+    position: relative;
+}
+
+.edit-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+    text-align: center;
+    flex: 1;
+}
+
+.edit-title-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 1;
+}
+
+.edit-title-input {
+    background: #333;
+    border: 1px solid #555;
+    color: var(--edit-title-color, white);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    width: 50%;
+    margin: 0;
+    padding: 4px 8px;
+    outline: none;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.edit-color-picker {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #333;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+    background: none;
+    padding: 0;
+    overflow: hidden;
+    display: none;
+}
+
+.edit-color-picker:hover {
+    border-color: #666;
+    transform: scale(1.1);
+}
+
+.edit-color-picker::-webkit-color-swatch-wrapper {
+    padding: 0;
+    border: none;
+}
+
+.edit-color-picker::-webkit-color-swatch {
+    border: none;
+    border-radius: 2px;
+}
+
+.edit-title-input:focus {
+    background: var(--edit-title-color-transparent, rgba(255, 152, 35, 0.1));
+    border: 1px solid var(--edit-title-color, #ff9823);
+}
+
+.edit-title-input::placeholder {
+    color: #666;
+    font-weight: 500;
+}
+
+.back-button {
+    background: none;
+    border: none;
+    color: #999;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.back-button:hover {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.save-button {
+    background: #ff9823;
+    border: none;
+    color: black;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.save-button:hover {
+    background: #ffaa44;
+}
+
+.save-button:active {
+    transform: scale(0.95);
+}
+
+.header-spacer {
+    width: 28px;
+}
+
+.edit-profiles-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    align-content: flex-start;
+    background: #252525;
+    border-radius: 6px;
+    margin-top: 8px;
+}
+
+.edit-profile-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    text-transform: lowercase;
+    letter-spacing: 0.3px;
+}
+
+.edit-profile-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Unified orange theme for edit profile chips */
+.edit-profile-chip {
+    background: rgba(255, 152, 35, 0.15);
+    color: #ff9823;
+    border-color: rgba(255, 152, 35, 0.3);
+}
+
+.edit-profile-chip:hover {
+    background: rgba(255, 152, 35, 0.25);
+}
+
+.profile-config-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    background: #252525;
+    border-radius: 6px;
+    padding: 12px;
+    margin-top: 8px;
+}
+
+.tab-buttons {
+    display: flex;
+    background: #1a1a1a;
+    border-radius: 8px;
+    padding: 4px;
+    gap: 2px;
+    margin-bottom: 8px;
+}
+
+.tab-button {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #999;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.tab-button.active {
+    background: #ff9823;
+    color: black;
+}
+
+.tab-button:hover:not(.active) {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.tab-content {
+    flex: 1;
+    min-height: 50px;
+    margin-bottom: 8px;
+}
+
+.tab-panel {
+    display: none;
+}
+
+.tab-panel.active {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 2px 0;
+    align-content: flex-start;
+}
+
+.chips-container::-webkit-scrollbar {
+    width: 4px;
+}
+
+.chips-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.chips-container::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 2px;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    background: #333;
+    color: white;
+    padding: 4px 12px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.chip:hover {
+    background: #444;
+}
+
+.chip.new {
+    color: #ff9823;
+    border: 1px solid rgba(255, 152, 35, 0.3);
+    background: rgba(255, 152, 35, 0.1);
+}
+
+.chip.new:hover {
+    background: rgba(255, 152, 35, 0.2);
+}
+
+.chip.deleted {
+    background: rgba(51, 51, 51, 0.3);
+    color: rgba(255, 255, 255, 0.4);
+    opacity: 0.6;
+    text-decoration: line-through;
+    cursor: default;
+    pointer-events: none;
+}
+
+.chip.deleted:hover {
+    background: rgba(51, 51, 51, 0.3);
+}
+
+.chip-text {
+    white-space: nowrap;
+}
+
+.add-item-container {
+    margin-top: 0;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.input-with-button {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.add-item-input {
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 8px 40px 8px 10px;
+    color: white;
+    font-size: 11px;
+    outline: none;
+    transition: all 0.2s ease;
+    height: 32px;
+    box-sizing: border-box;
+}
+
+.send-button {
+    position: absolute;
+    right: 4px;
+    background: none;
+    border: none;
+    color: #999;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.send-button:hover {
+    color: #ff9823;
+}
+
+.send-button:active {
+    transform: scale(0.95);
+}
+
+.add-item-input:focus {
+    border-color: #ff9823;
+    background: #0d0d0d;
+}
+
+.add-item-input::placeholder {
+    color: #666;
+}
+
+.clear-button {
+    background: #333;
+    border: 1px solid #444;
+    color: #999;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.clear-button:hover {
+    background: #444;
+    color: #ff6b6b;
+    border-color: #ff6b6b;
+}
+
+.clear-button:active {
+    transform: scale(0.95);
+}
+
+.empty-list-message {
+    color: #666;
+    font-size: 10px;
+    font-style: italic;
+    text-align: center;
+    padding: 15px 0;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Confirmation Popup */
+.confirmation-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+}
+
+.confirmation-overlay.visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.confirmation-popup {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 20px;
+    width: 280px;
+    text-align: center;
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+}
+
+.confirmation-overlay.visible .confirmation-popup {
+    transform: scale(1);
+}
+
+.confirmation-icon {
+    color: #ff6b6b;
+    margin-bottom: 12px;
+}
+
+.confirmation-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    margin: 0 0 8px 0;
+}
+
+.confirmation-message {
+    font-size: 13px;
+    color: #999;
+    margin: 0 0 20px 0;
+    line-height: 1.4;
+}
+
+.confirmation-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+.confirmation-button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.confirmation-button.cancel {
+    background: #333;
+    color: white;
+}
+
+.confirmation-button.cancel:hover {
+    background: #444;
+}
+
+.confirmation-button.confirm {
+    background: #ff6b6b;
+    color: white;
+}
+
+.confirmation-button.confirm:hover {
+    background: #ff5252;
+}
+
+.confirmation-button:active {
+    transform: scale(0.95);
+}
+
+
+
+.empty-list-message {
+    color: #666;
+    font-size: 10px;
+    font-style: italic;
+    text-align: center;
+    padding: 15px 0;
+}
+
 /* Stats Section */
 .stats-section {
     display: block;
     margin-top: auto;
+    margin-left: 6px;
+    margin-right: 6px;
+    flex-shrink: 0;
 }
 
 .stats-header h3 {
@@ -335,13 +1534,13 @@ body {
 .stats-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    gap: 8px;
 }
 
 .stat-item {
     background: #252525;
-    border-radius: 10px;
-    padding: 12px;
+    border-radius: 6px;
+    padding: 10px;
     text-align: center;
     transition: background-color 0.3s ease;
 }
@@ -364,7 +1563,7 @@ body {
     font-weight: 500;
 }
 
-/* Profile Section */
+/* COMMENTED OUT: Auth functionality disabled
 .profile-section {
     padding: 24px 16px;
 }
@@ -381,7 +1580,6 @@ body {
     display: none;
 }
 
-/* Profile Loading State */
 .profile-loading {
     display: flex;
     flex-direction: column;
@@ -470,7 +1668,6 @@ body {
     transform: translateY(0);
 }
 
-/* Logged in profile state */
 .profile-avatar {
     margin-bottom: 8px;
 }
@@ -499,6 +1696,7 @@ body {
     color: #999;
     margin: 0 0 24px 0;
 }
+*/
 
 /* Blocked Items Section */
 .blocked-items-section {
@@ -618,4 +1816,1082 @@ body {
     .stat-item {
         padding: 12px;
     }
+}
+/* Modal Dialog Styles - Shared by Edit Profile and Settings */
+.dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+    padding: 20px;
+}
+
+.dialog-overlay.visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.edit-profile-dialog {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow: hidden;
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.dialog-overlay.visible .edit-profile-dialog {
+    transform: scale(1);
+}
+
+.dialog-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+
+.dialog-header h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+}
+
+.dialog-close {
+    background: none;
+    border: none;
+    color: #999;
+    font-size: 18px;
+    font-weight: 400;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.dialog-close:hover {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.dialog-content {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.dialog-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.dialog-content::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.dialog-content::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 3px;
+}
+
+.dialog-footer {
+    padding: 16px 20px;
+    border-top: 1px solid #333;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    flex-shrink: 0;
+}
+
+.dialog-cancel,
+.dialog-save,
+.dialog-delete {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.dialog-cancel {
+    background: #333;
+    color: white;
+}
+
+.dialog-cancel:hover {
+    background: #444;
+}
+
+.dialog-save {
+    background: #ff9823;
+    color: #1a1a1a;
+}
+
+.dialog-save:hover {
+    background: #ffaa44;
+}
+
+.dialog-save:disabled {
+    background: #666;
+    color: #999;
+    cursor: not-allowed;
+}
+
+.dialog-delete {
+    background: #dc3545;
+    color: white;
+}
+
+.dialog-delete:hover {
+    background: #c82333;
+}
+
+.dialog-cancel:active,
+.dialog-save:active,
+.dialog-delete:active {
+    transform: scale(0.95);
+}
+
+/* Responsive adjustments for smaller screens */
+@media (max-width: 350px) {
+    .dialog-overlay {
+        padding: 12px;
+    }
+    
+    .dialog-header,
+    .dialog-footer {
+        padding: 12px 16px;
+    }
+    
+    .dialog-content {
+        padding: 12px 16px;
+    }
+    
+    .form-group {
+        margin-bottom: 12px;
+    }
+    
+    .form-textarea {
+        min-height: 60px;
+        max-height: 100px;
+    }
+}
+
+@media (max-height: 400px) {
+    .edit-profile-dialog {
+        max-height: 95vh;
+    }
+    
+    .form-textarea {
+        min-height: 50px;
+        max-height: 80px;
+    }
+}
+
+/* Settings Dialog Specific Styles */
+.settings-dialog {
+    max-width: 400px;
+}
+
+.settings-dialog .dialog-content {
+    min-height: 120px;
+}
+
+/* Settings Form Styling */
+.setting-item {
+    margin-bottom: 0;
+}
+
+.setting-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 16px;
+    border-radius: 8px;
+    background: #252525;
+    border: 1px solid #333;
+    transition: all 0.2s ease;
+}
+
+.setting-label:hover {
+    background: #2a2a2a;
+    border-color: #444;
+}
+
+.setting-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    line-height: 1.2;
+}
+
+/* Toggle Switch Styling */
+.toggle-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.toggle-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #444;
+    border: 1px solid #555;
+    border-radius: 24px;
+    transition: all 0.3s ease;
+}
+
+.toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 2px;
+    top: 2px;
+    background-color: #888;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+}
+
+.toggle-input:checked + .toggle-slider {
+    background-color: #ff9823;
+    border-color: #ff9823;
+}
+
+.toggle-input:checked + .toggle-slider:before {
+    transform: translateX(20px);
+    background-color: white;
+}
+
+.toggle-slider:hover {
+    background-color: #4a4a4a;
+}
+
+.toggle-input:checked + .toggle-slider:hover {
+    background-color: #ffaa44;
+}
+
+.setting-description {
+    font-size: 12px;
+    color: #999;
+    margin-top: 8px;
+    line-height: 1.4;
+}
+
+/* Dialog Component Styles */
+.dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+}
+
+.dialog-overlay.visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.dialog {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    max-width: 500px;
+    width: 90%;
+    max-height: 80vh;
+    overflow: hidden;
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.dialog-overlay.visible .dialog {
+    transform: scale(1);
+}
+
+.dialog-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.dialog-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    margin: 0;
+}
+
+.dialog-close {
+    background: none;
+    border: none;
+    color: #999;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.dialog-close:hover {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.dialog-content {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.dialog-message {
+    font-size: 14px;
+    color: #ccc;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.dialog-footer {
+    padding: 16px 20px;
+    border-top: 1px solid #333;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.dialog-button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: #333;
+    color: white;
+}
+
+.dialog-button:hover {
+    background: #444;
+}
+
+.dialog-button.primary {
+    background: #ff9823;
+    color: #1a1a1a;
+}
+
+.dialog-button.primary:hover {
+    background: #ffaa44;
+}
+
+.dialog-button.danger {
+    background: #dc3545;
+    color: white;
+}
+
+.dialog-button.danger:hover {
+    background: #c82333;
+}
+
+/* Dialog type variations */
+.error-dialog .dialog-header {
+    border-bottom-color: #dc3545;
+}
+
+.error-dialog .dialog-title {
+    color: #ff6b6b;
+}
+
+/* Notification Component Styles */
+.notification-container {
+    position: fixed;
+    z-index: 10001;
+    pointer-events: none;
+    padding: 16px;
+}
+
+.notification-container.top-left {
+    top: 0;
+    left: 0;
+}
+
+.notification-container.top-center {
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.notification-container.top-right {
+    top: 0;
+    right: 0;
+}
+
+.notification-container.bottom-left {
+    bottom: 0;
+    left: 0;
+}
+
+.notification-container.bottom-center {
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.notification-container.bottom-right {
+    bottom: 0;
+    right: 0;
+}
+
+.notification {
+    background: #252525;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 300px;
+    max-width: 400px;
+    pointer-events: auto;
+    opacity: 0;
+    transform: translateY(-20px);
+    transition: all 0.3s ease;
+}
+
+.notification.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.notification.hiding {
+    opacity: 0;
+    transform: translateY(-20px);
+}
+
+.notification-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.notification-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.notification-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: white;
+    margin-bottom: 4px;
+}
+
+.notification-message {
+    font-size: 13px;
+    color: #ccc;
+    line-height: 1.4;
+}
+
+.notification-close {
+    background: none;
+    border: none;
+    color: #666;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.notification-close:hover {
+    color: #999;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+/* Notification type variations */
+.success-notification {
+    border-color: #28a745;
+}
+
+.success-notification .notification-icon {
+    color: #28a745;
+}
+
+.error-notification {
+    border-color: #dc3545;
+}
+
+.error-notification .notification-icon {
+    color: #dc3545;
+}
+
+.warning-notification {
+    border-color: #ffc107;
+}
+
+.warning-notification .notification-icon {
+    color: #ffc107;
+}
+
+.info-notification {
+    border-color: #17a2b8;
+}
+
+.info-notification .notification-icon {
+    color: #17a2b8;
+}
+
+/* Animation for stats updating */
+.stat-number.updating {
+    animation: pulse 0.3s ease;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* Simple Dialog System */
+.dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.dialog {
+    background: #2a2a2a;
+    border-radius: 8px;
+    min-width: 280px;
+    max-width: 400px;
+    margin: 20px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.dialog-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid #3a3a3a;
+}
+
+.dialog-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+}
+
+.dialog-content {
+    padding: 16px 20px;
+    color: #ccc;
+    line-height: 1.5;
+}
+
+.dialog-buttons {
+    padding: 12px 20px 20px;
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.dialog-button {
+    background: #3a3a3a;
+    border: none;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s ease;
+}
+
+.dialog-button:hover {
+    background: #4a4a4a;
+}
+
+.dialog-button.primary {
+    background: #ff9823;
+    color: white;
+}
+
+.dialog-button.primary:hover {
+    background: #e8851c;
+}
+
+/* Settings Form in Dialog */
+.settings-form {
+    max-width: 300px;
+}
+
+.settings-option {
+    margin-bottom: 16px;
+}
+
+.settings-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.settings-text {
+    font-size: 14px;
+    color: white;
+    flex: 1;
+}
+
+.settings-description {
+    font-size: 12px;
+    color: #999;
+    margin-top: 4px;
+}
+
+/* Simple Notification System */
+.notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    padding: 12px 16px;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    z-index: 1001;
+    max-width: 300px;
+    border-left: 3px solid #666;
+}
+
+.notification.success {
+    border-left-color: #4caf50;
+    background: #1b4332;
+}
+
+.notification.error {
+    border-left-color: #f44336;
+    background: #4a1e1e;
+}
+
+.notification.info {
+    border-left-color: #2196f3;
+    background: #1e3a8a;
+}
+
+.notification-content {
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+/* Context Menu */
+.context-menu {
+    background: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    z-index: 1002;
+    min-width: 120px;
+}
+
+.context-menu-item {
+    padding: 8px 12px;
+    font-size: 14px;
+    color: white;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.context-menu-item:hover {
+    background: #3a3a3a;
+}
+
+.context-menu-item:first-child {
+    border-radius: 4px 4px 0 0;
+}
+
+.context-menu-item:last-child {
+    border-radius: 0 0 4px 4px;
+}
+
+/* Simple Mode Section (Whitelist/Blacklist) */
+.simple-mode-section {
+    display: block;
+    background: #252525;
+    border-radius: 6px;
+    padding: 12px;
+    flex: 1;
+    min-height: 0;
+    margin: 0 6px;
+}
+
+.simple-mode-section.hidden {
+    display: none;
+}
+
+.simple-mode-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.simple-chip-system {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.simple-chip-system .customization-toggle-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 4px;
+    margin-bottom: 8px;
+}
+
+.simple-chip-system .customization-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #ccc;
+    user-select: none;
+}
+
+.simple-chip-system .toggle-switch {
+    position: relative;
+    width: 40px;
+    height: 20px;
+    flex-shrink: 0;
+    z-index: 1;
+}
+
+.simple-chip-system .toggle-input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.simple-chip-system .toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #444;
+    border: 1px solid #555;
+    border-radius: 20px;
+    transition: all 0.3s ease;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+.simple-chip-system .toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 14px;
+    width: 14px;
+    left: 2px;
+    top: 2px;
+    background-color: #888;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+}
+
+.simple-chip-system .toggle-input:checked + .toggle-slider {
+    background-color: #ff9823;
+    border-color: #ff9823;
+}
+
+.simple-chip-system .toggle-input:checked + .toggle-slider:before {
+    transform: translateX(18px);
+    background-color: white;
+}
+
+.simple-chip-system .toggle-slider:hover {
+    background-color: #4a4a4a;
+}
+
+.simple-chip-system .toggle-input:checked + .toggle-slider:hover {
+    background-color: #ffaa44;
+}
+
+.simple-chip-system .tab-buttons {
+    display: flex;
+    background: #1a1a1a;
+    border-radius: 6px;
+    padding: 3px;
+    gap: 2px;
+    margin-bottom: 8px;
+    transition: opacity 0.3s ease;
+}
+
+.simple-chip-system .tab-button {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #999;
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.simple-chip-system .tab-button:disabled {
+    cursor: not-allowed;
+}
+
+.simple-chip-system .tab-button.active {
+    background: #ff9823;
+    color: black;
+}
+
+.simple-chip-system .tab-button:hover:not(.active):not(:disabled) {
+    color: white;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.simple-chip-system .tab-content {
+    flex: 1;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    transition: opacity 0.3s ease;
+}
+
+.simple-chip-system .tab-panel {
+    display: none;
+    flex: 1;
+    min-height: 0;
+}
+
+.simple-chip-system .tab-panel.active {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.simple-chip-system .chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-height: 60px;
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    background: #1a1a1a;
+    border-radius: 6px;
+    border: 1px solid #333;
+    align-content: flex-start;
+    transition: opacity 0.3s ease;
+}
+
+.simple-chip-system .chips-container::-webkit-scrollbar {
+    width: 3px;
+}
+
+.simple-chip-system .chips-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.simple-chip-system .chips-container::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 2px;
+}
+
+.simple-chip-system .chip {
+    display: inline-flex;
+    align-items: center;
+    background: #333;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.simple-chip-system .chip:hover:not(:disabled) {
+    background: #cc4444;
+    transform: scale(0.95);
+}
+
+.simple-chip-system .chip:disabled {
+    cursor: not-allowed;
+}
+
+.simple-chip-system .chip-text {
+    white-space: nowrap;
+    max-width: 25ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.simple-chip-system .add-item-container {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    transition: opacity 0.3s ease;
+}
+
+.simple-chip-system .input-with-button {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.simple-chip-system .add-item-input {
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 6px 36px 6px 8px;
+    color: white;
+    font-size: 11px;
+    outline: none;
+    transition: all 0.3s ease;
+    height: 26px;
+    box-sizing: border-box;
+}
+
+.simple-chip-system .send-button {
+    position: absolute;
+    right: 2px;
+    background: none;
+    border: none;
+    color: #999;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.simple-chip-system .send-button:hover:not(:disabled) {
+    color: #ff9823;
+}
+
+.simple-chip-system .send-button:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.simple-chip-system .send-button:disabled {
+    cursor: not-allowed;
+    color: #555;
+}
+
+.simple-chip-system .send-button svg {
+    width: 12px;
+    height: 12px;
+}
+
+.simple-chip-system .add-item-input:focus:not(:disabled) {
+    border-color: #ff9823;
+    background: #0d0d0d;
+}
+
+.simple-chip-system .add-item-input:disabled {
+    cursor: not-allowed;
+    background: #111;
+    color: #666;
+}
+
+.simple-chip-system .add-item-input::placeholder {
+    color: #666;
+}
+
+.simple-chip-system .reset-button {
+    background: #333;
+    border: 1px solid #444;
+    color: #999;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.simple-chip-system .reset-button:hover:not(:disabled) {
+    background: #444;
+    color: #4a9eff;
+    border-color: #4a9eff;
+}
+
+.simple-chip-system .reset-button:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.simple-chip-system .reset-button:disabled {
+    cursor: not-allowed;
+    background: #222;
+    color: #555;
+    border-color: #333;
 }

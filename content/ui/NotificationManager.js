@@ -8,6 +8,7 @@ class NotificationManager {
     this.fadeTimeout = null;
     this.blockedCount = 0;
     this.counterAnimationFrame = null;
+    this.enabled = true;
   }
 
   /**
@@ -16,6 +17,8 @@ class NotificationManager {
    * @param {number} startValue - Starting value for animation
    */
   show(count, startValue = null) {
+    if (!this.enabled) return;
+    
     if (this.notificationElement && document.contains(this.notificationElement)) {
       this.update(count);
       return;
@@ -91,7 +94,9 @@ class NotificationManager {
   incrementBlockedCount(delta) {
     const oldCount = this.blockedCount;
     this.blockedCount += delta;
-    this.show(delta, oldCount);
+    if (this.enabled) {
+      this.show(delta, oldCount);
+    }
   }
 
   /**
@@ -227,6 +232,70 @@ class NotificationManager {
   }
 
   /**
+   * Show error notification with message
+   * @param {string} errorMessage - Error message to display
+   * @param {string} errorType - Type of error for styling
+   */
+  showError(errorMessage, errorType = 'general') {
+    if (!this.enabled) return;
+    
+    // Hide any existing notification first
+    this.hide();
+
+    // Create error notification element
+    this.notificationElement = this.createErrorNotificationElement(errorMessage, errorType);
+    document.body.appendChild(this.notificationElement);
+
+    // Trigger animation after DOM insertion
+    setTimeout(() => {
+      this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_VISIBLE);
+    }, 10);
+
+    // Set longer timeout for error messages
+    this.notificationTimeout = setTimeout(() => {
+      this.hide();
+    }, TIMINGS.NOTIFICATION_DISPLAY * 2); // Double the normal display time for errors
+
+    this.resetFadeTimeout();
+  }
+
+  /**
+   * Create error notification DOM element
+   * @param {string} errorMessage - Error message to display
+   * @param {string} errorType - Type of error
+   * @returns {HTMLElement} Error notification element
+   */
+  createErrorNotificationElement(errorMessage, errorType) {
+    const notification = document.createElement('div');
+    notification.className = `${CSS_CLASSES.NOTIFICATION} ${CSS_CLASSES.NOTIFICATION_ERROR}`;
+
+    notification.addEventListener('click', () => this.hide());
+
+    const logo = document.createElement('img');
+    logo.className = 'topaz-notification-logo';
+    logo.src = chrome.runtime.getURL('topaz.svg');
+    logo.alt = 'Topaz';
+
+    const content = document.createElement('div');
+    content.className = 'topaz-notification-content';
+
+    const title = document.createElement('div');
+    title.className = `topaz-notification-title ${CSS_CLASSES.NOTIFICATION_ERROR_TITLE}`;
+    title.textContent = 'Topaz Error';
+
+    const message = document.createElement('div');
+    message.className = CSS_CLASSES.NOTIFICATION_ERROR_MESSAGE;
+    message.textContent = errorMessage;
+    
+    content.appendChild(title);
+    content.appendChild(message);
+    notification.appendChild(logo);
+    notification.appendChild(content);
+
+    return notification;
+  }
+
+  /**
    * Clear all timeouts
    */
   clearTimeouts() {
@@ -238,6 +307,17 @@ class NotificationManager {
     if (this.fadeTimeout) {
       clearTimeout(this.fadeTimeout);
       this.fadeTimeout = null;
+    }
+  }
+
+  /**
+   * Set whether notifications are enabled
+   * @param {boolean} enabled - Whether to show notifications
+   */
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.hide();
     }
   }
 

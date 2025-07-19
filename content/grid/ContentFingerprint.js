@@ -326,21 +326,6 @@ class ContentFingerprint {
             return { shouldDelete: false, reason: 'text_too_short' };
         }
         
-        const wordsToDelete = ["shorts", "playables"]
-        // Check for predefined words that trigger deletion
-        const normalizedText = this.normalizeText(text);
-        for (const word of wordsToDelete) {
-            if (normalizedText.includes(word.toLowerCase())) {
-                console.log(`🎯 AUTO-DELETE TRIGGERED: Found word "${word}" in text`);
-                console.groupEnd();
-                return { 
-                    shouldDelete: true, 
-                    reason: 'contains_delete_word',
-                    matchedWord: word
-                };
-            }
-        }
-
         const fingerprint = this.generateSimhash(text);
         console.log('Generated fingerprint:', fingerprint);
         

@@ -1,9 +1,11 @@
 // Message types for Chrome extension communication
 const MESSAGE_TYPES = {
   ANALYZE_GRID_STRUCTURE: "ANALYZE_GRID_STRUCTURE",
+  CHECK_ANALYSIS_REQUIRED: "CHECK_ANALYSIS_REQUIRED",
   CONTENT_BLOCKED: "CONTENT_BLOCKED",
   DISABLE: "DISABLE",
   ENABLE: "ENABLE",
+  ERROR: "ERROR",
   GET_CONFIG: "GET_CONFIG",
   HIDE_GRID_CHILDREN: "HIDE_GRID_CHILDREN",
   STOP_OBSERVING: "STOP_OBSERVING",
@@ -11,16 +13,16 @@ const MESSAGE_TYPES = {
   RESTORE_ALL_ELEMENTS: "RESTORE_ALL_ELEMENTS",
   GET_HIDDEN_ELEMENTS: "GET_HIDDEN_ELEMENTS",
   URL_CHANGED: "URL_CHANGED"
+  // COMMENTED OUT: Auth functionality disabled
+  // GET_AUTH_STATE: "GET_AUTH_STATE"
 };
 
-// Hiding methods for content blocking
 const HIDING_METHODS = {
   DISPLAY: "display",
   HEIGHT: "height",
   HIGHLIGHTING: "highlighting"
 };
 
-// CSS classes used by the extension
 const CSS_CLASSES = {
   BLURRED: "topaz-element-blurred",
   COLLAPSED: "topaz-collapsed-element",
@@ -30,22 +32,22 @@ const CSS_CLASSES = {
   NOTIFICATION_VISIBLE: "topaz-notification-visible",
   NOTIFICATION_HIDING: "topaz-notification-hiding",
   NOTIFICATION_FADED: "topaz-notification-faded",
-  NOTIFICATION_COUNTER_POP: "topaz-notification-counter-pop"
+  NOTIFICATION_COUNTER_POP: "topaz-notification-counter-pop",
+  NOTIFICATION_ERROR: "topaz-notification-error",
+  NOTIFICATION_ERROR_TITLE: "topaz-notification-error-title",
+  NOTIFICATION_ERROR_MESSAGE: "topaz-notification-error-message"
 };
 
-// Data attributes used by the extension
 const DATA_ATTRIBUTES = {
   BLUR_ID: "data-topaz-blur-id",
   STATE: "data-topaz-state"
 };
 
-// Element states
 const ELEMENT_STATES = {
   HIDDEN: "hidden",
   FLAGGED: "flagged"
 };
 
-// Tags to always ignore
 const HARDCODED_TAGS_TO_IGNORE = new Set([
   "SCRIPT",
   "STYLE",
@@ -53,7 +55,6 @@ const HARDCODED_TAGS_TO_IGNORE = new Set([
   "NOSCRIPT"
 ]);
 
-// Simple content tags for grid detection
 const SIMPLE_CONTENT_TAGS = new Set([
   "P", "SPAN", "A", "LI",
   "H1", "H2", "H3", "H4", "H5", "H6",
@@ -61,7 +62,6 @@ const SIMPLE_CONTENT_TAGS = new Set([
   "SUB", "SUP", "CODE", "IMG"
 ]);
 
-// Timing constants
 const TIMINGS = {
   MUTATION_DEBOUNCE: 500,
   ANALYSIS_TIMEOUT: 3000,
@@ -71,7 +71,6 @@ const TIMINGS = {
   COUNTER_ANIMATION_LONG: 800
 };
 
-// Grid validation constants
 const GRID_VALIDATION = {
   MIN_CHILDREN: 2,
   MIN_TEXT_LENGTH: 10,
