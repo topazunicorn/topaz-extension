@@ -90,6 +90,7 @@ class ExtensionController {
       }
     } catch (error) {
     }
+    console.time("[blur timing debug] enable duration");
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
     const shouldSkip = this.configManager.shouldSkipExtraction();
