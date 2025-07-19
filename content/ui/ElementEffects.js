@@ -17,6 +17,7 @@ class ElementEffects {
       return 0;
     }
 
+    console.log("BLUR"); console.trace();
     let successCount = 0;
 
     elements.forEach(({ id, element }) => {
@@ -139,14 +140,6 @@ class ElementEffects {
           break;
 
         case HIDING_METHODS.HIGHLIGHTING:
-          const gridContainer = element.parentElement;
-          if (gridContainer) {
-            gridContainer.style.border = "3px dotted #ff6b6b";
-            gridContainer.style.borderRadius = "8px";
-            gridContainer.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
-            gridContainer.setAttribute("data-topaz-grid-highlighted", "true");
-          }
-          // Also highlight the individual element
           element.style.border = "3px solid #ff6b6b";
           element.style.borderRadius = "8px";
           element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
@@ -168,6 +161,33 @@ class ElementEffects {
     });
 
     return successCount;
+  }
+
+  /**
+   * Hide elements matching the given CSS selectors using specified method
+   * @param {string[]} selectors - Array of CSS selectors
+   * @param {string} method - Hiding method (display, height, highlighting)
+   * @returns {number} Number of successfully hidden elements
+   */
+  hideElementsBySelectors(selectors, method = HIDING_METHODS.DISPLAY) {
+    if (!Array.isArray(selectors)) {
+      return 0;
+    }
+    let elementsToHide = [];
+    selectors.forEach(selector => {
+      const matchedElements = document.querySelectorAll(selector);
+      matchedElements.forEach(element => {
+        // Generate a unique ID if not already present
+        let id = element.getAttribute('data-topaz-id');
+        if (!id) {
+          id = 'topaz-' + Math.random().toString(36).substr(2, 9);
+          element.setAttribute('data-topaz-id', id);
+        }
+        elementsToHide.push({ id, element });
+      });
+    });
+
+    return this.hideElements(elementsToHide, method);
   }
 
   /**
@@ -217,14 +237,6 @@ class ElementEffects {
       }
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
-        // Remove highlighting from grid container
-        const gridContainer = element.parentElement;
-        if (gridContainer && document.contains(gridContainer)) {
-          gridContainer.style.removeProperty("border");
-          gridContainer.style.removeProperty("border-radius");
-          gridContainer.style.removeProperty("box-shadow");
-          gridContainer.removeAttribute("data-topaz-grid-highlighted");
-        }
         // Remove highlighting from individual element
         element.style.removeProperty("border");
         element.style.removeProperty("border-radius");
@@ -323,14 +335,6 @@ class ElementEffects {
       }
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
-        // Remove highlighting from grid container
-        const gridContainer = element.parentElement;
-        if (gridContainer && document.contains(gridContainer)) {
-          gridContainer.style.removeProperty("border");
-          gridContainer.style.removeProperty("border-radius");
-          gridContainer.style.removeProperty("box-shadow");
-          gridContainer.removeAttribute("data-topaz-grid-highlighted");
-        }
         // Remove highlighting from individual element
         element.style.removeProperty("border");
         element.style.removeProperty("border-radius");
@@ -358,19 +362,6 @@ class ElementEffects {
         restoredCount++;
       }
     });
-
-    // Clear all grid highlights if restoring all elements
-    if (!elements) {
-      const highlightedGrids = document.querySelectorAll(
-        "[data-topaz-grid-highlighted]",
-      );
-      highlightedGrids.forEach((grid) => {
-        grid.style.removeProperty("border");
-        grid.style.removeProperty("border-radius");
-        grid.style.removeProperty("box-shadow");
-        grid.removeAttribute("data-topaz-grid-highlighted");
-      });
-    }
 
     return restoredCount;
   }

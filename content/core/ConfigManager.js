@@ -11,34 +11,33 @@ class ConfigManager {
   getDefaultConfig() {
     return {
       tagsToIgnore: [],
-      tagsToCollapse: [],
-      command: null,
-      skipExtraction: false,
-      hidingMethod: HIDING_METHODS.DISPLAY
+      skipExtraction: true,
+      hidingMethod: HIDING_METHODS.DISPLAY,
+      showBlockCounter: true
     };
   }
 
-  /**
-   * Set configuration from URL - loads the correct config from config.json based on URL patterns
-   * @param {string} url - URL to match against patterns and apply config for
-   * @returns {Promise<boolean>} Success status
-   */
   async setConfigFromUrl(url) {
     try {
+      console.log('🔧 CONFIG: Loading config for URL:', url);
       await this.loadConfig();
-      
-      // Try to match URL against each site config's regex pattern
       let matchedConfig = null;
       let matchedSiteName = null;
+      
+      console.log('🔧 CONFIG: Available site configs:', Object.keys(this.siteConfigs));
       
       for (const [siteName, siteConfig] of Object.entries(this.siteConfigs)) {
         if (siteConfig.urlPattern) {
           try {
             const pattern = new RegExp(siteConfig.urlPattern);
+            console.log(`🔧 CONFIG: Testing ${siteName} pattern "${siteConfig.urlPattern}" against URL`);
             if (pattern.test(url)) {
               matchedConfig = siteConfig;
               matchedSiteName = siteName;
+              console.log(`✅ CONFIG: Matched config "${siteName}" with skipExtraction: ${siteConfig.skipExtraction}`);
               break;
+            } else {
+              console.log(`❌ CONFIG: No match for ${siteName}`);
             }
           } catch (regexError) {
             console.error('Invalid regex pattern for', siteName, ':', siteConfig.urlPattern, regexError);
@@ -47,11 +46,13 @@ class ConfigManager {
       }
       
       if (matchedConfig) {
+        console.log('🔧 CONFIG: Applying matched config:', matchedSiteName, matchedConfig);
         this.applyConfig(matchedConfig);
         return;
       }
       
       // No specific config found, use defaults
+      console.log('🔧 CONFIG: No config matched, using defaults');
       this.resetToDefaults();
     } catch (error) {
       console.error('Error loading config for URL:', url, error);
@@ -83,10 +84,6 @@ class ConfigManager {
     }
   }
 
-  /**
-   * Get current configuration
-   * @returns {Object} Current config
-   */
   getConfig() {
     return { ...this.config };
   }
@@ -98,6 +95,7 @@ class ConfigManager {
   getTagsToIgnore() {
     return [...this.config.tagsToIgnore];
   }
+
 
   /**
    * Check if extraction should be skipped
@@ -113,6 +111,14 @@ class ConfigManager {
    */
   getHidingMethod() {
     return this.config.hidingMethod;
+  }
+
+  /**
+   * Check if block counter should be shown
+   * @returns {boolean} Show block counter flag
+   */
+  getShowBlockCounter() {
+    return this.config.showBlockCounter !== false;
   }
 
   /**

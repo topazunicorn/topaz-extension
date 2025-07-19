@@ -1,18 +1,24 @@
 /**
  * Pure grid detection logic - no state management
- * Updated with "Highest Score v2" algorithm and enhanced dynamic programming
+ * NOW with dynamic programming (memoization) :)
  */
 class GridDetector {
   constructor() {
     this.tagsToIgnore = [];
+    // Memoization caches to store results of expensive computations
+    this.signatureCache = new Map();
+    this.ancestorCache = new Map();
   }
 
   setTagsToIgnore(tags) {
     this.tagsToIgnore = tags || [];
   }
 
-
   findAllGridContainers() {
+    // Clear caches at the start of each run to ensure data is not stale
+    this.signatureCache.clear();
+    this.ancestorCache.clear();
+
     const foundGrids = new Set();
     const allElements = Array.from(document.querySelectorAll("body *"));
 
@@ -25,7 +31,7 @@ class GridDetector {
     for (const element of allElements) {
       // Skip invisible or already processed elements
       if (element.offsetWidth === 0 || element.offsetHeight === 0) continue;
-      
+
       // Check if element matches any CSS selector to ignore
       if (this.matchesAnySelector(element, allSelectorsToIgnore)) {
         continue;
@@ -51,7 +57,7 @@ class GridDetector {
         if (this.matchesAnySelector(gridContainer, allSelectorsToIgnore)) {
           continue;
         }
-        
+
         foundGrids.add(gridContainer);
       }
     }
@@ -67,8 +73,11 @@ class GridDetector {
       : null;
   }
 
-
   findCardAncestor(anchorElement) {
+    if (this.ancestorCache.has(anchorElement)) {
+      return this.ancestorCache.get(anchorElement);
+    }
+
     let currentNode = anchorElement;
     let bestCandidate = null;
     let highestScore = 0;
@@ -107,7 +116,6 @@ class GridDetector {
         Math.min(matchCount, CLUSTER_SCORE_CAP) / CLUSTER_SCORE_CAP;
 
       // 2. Containment Score: Does this element look like a container?
-      // (A good container has complex children, not just simple text tags)
       const children = Array.from(currentNode.children);
       let containmentScore = 0.5; // Default score
       if (children.length > 0) {
@@ -115,7 +123,7 @@ class GridDetector {
           SIMPLE_CONTENT_TAGS.has(c.tagName),
         ).length;
         const simplicityRatio = simpleChildrenCount / children.length;
-        containmentScore = 1 - simplicityRatio; // Higher score for less simple children
+        containmentScore = 1 - simplicityRatio;
       }
 
       // Combine scores (cluster strength is more important)
@@ -126,11 +134,17 @@ class GridDetector {
         bestCandidate = currentNode;
       }
     }
+
+    this.ancestorCache.set(anchorElement, bestCandidate);
     return bestCandidate;
   }
 
   generateDeepSignature(el) {
     if (!el) return "";
+    if (this.signatureCache.has(el)) {
+      return this.signatureCache.get(el);
+    }
+
     const signatureParts = [el.tagName];
     const maxDepth = 3;
 
@@ -149,7 +163,10 @@ class GridDetector {
     const structure = sortedKeys.map((key) => `${key}:${counts[key]}`).join(",");
 
     signatureParts.push(structure);
-    return signatureParts.join("|");
+    const result = signatureParts.join("|");
+
+    this.signatureCache.set(el, result);
+    return result;
   }
 
   isGridValid(gridElement) {
@@ -178,7 +195,7 @@ class GridDetector {
       return [];
     }
     const children = Array.from(gridElement.children);
-    
+
     // Merge hardcoded tags with user-defined selectors
     const allSelectorsToIgnore = [
       ...HARDCODED_TAGS_TO_IGNORE,
@@ -186,22 +203,22 @@ class GridDetector {
     ];
 
     const validChildren = [];
-    
+
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
-      
+
       // Check if child matches any CSS selector to ignore
       if (this.matchesAnySelector(child, allSelectorsToIgnore)) {
         continue;
       }
-      
+
       if (child.offsetParent === null) {
         continue;
       }
-      
+
       validChildren.push(child);
     }
-    
+
     return validChildren;
   }
 
@@ -226,7 +243,7 @@ class GridDetector {
         console.warn(`Invalid CSS selector: ${selector}`, e);
       }
     }
-    
+
     return false;
   }
 }
