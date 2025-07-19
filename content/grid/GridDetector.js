@@ -212,9 +212,11 @@ class GridDetector {
         continue;
       }
 
+      /* 
       if (child.offsetParent === null) {
         continue;
       }
+      */
 
       validChildren.push(child);
     }

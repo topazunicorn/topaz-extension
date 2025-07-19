@@ -29,8 +29,8 @@ class ExtensionController {
     });
     this.eventBus.on(
       "message:hide-grid-children",
-      ({ gridInstructions, sendResponse }) => {
-        this.handleHideGridChildren(gridInstructions, sendResponse);
+      async ({ gridInstructions, sendResponse }) => {
+        await this.handleHideGridChildren(gridInstructions, sendResponse);
       },
     );
     this.eventBus.on("message:stop-observing", ({ sendResponse }) => {
@@ -448,7 +448,7 @@ class ExtensionController {
     );
   }
 
-  handleHideGridChildren(gridInstructions, sendResponse) {
+  async handleHideGridChildren(gridInstructions, sendResponse) {
     if (this.isDisabled) {
       sendResponse(
         this.messageHandler.createResponse(false, "Extension is disabled", {
@@ -470,6 +470,10 @@ class ExtensionController {
       return;
     }
     const clearedCount = this.elementEffects.clearAllBlurs();
+    
+    // First unhide ALL hidden content, then hide only what should be hidden
+    await this.elementEffects.restoreAllElements();
+    
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
     if (elementsToHide.length > 0) {
       const deletionResults = this.contentFingerprint.markFingerprintsAsDeleted(
