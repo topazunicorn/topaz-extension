@@ -104,6 +104,7 @@ class BackgroundController {
       [MESSAGE_TYPES.GET_PROFILE_DATA]: this.handleGetProfileData.bind(this),
       [MESSAGE_TYPES.GET_USER_SETTINGS]: this.handleGetUserSettings.bind(this),
       [MESSAGE_TYPES.UPDATE_USER_SETTINGS]: this.handleUpdateUserSettings.bind(this),
+      [MESSAGE_TYPES.GET_TOAST_ENABLED]: this.handleGetToastEnabled.bind(this),
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
       [MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA]: this.handleAccumulateProfileData.bind(this),
@@ -211,6 +212,33 @@ class BackgroundController {
       return {
         type: 'UPDATE_USER_SETTINGS_RESPONSE',
         success: false,
+        error: error.message
+      };
+    }
+  }
+
+  async handleGetToastEnabled(message, sender) {
+    this.logger.debug('Get toast enabled requested');
+
+    try {
+      const showBlockCounter = this.stateManager.isShowBlockCounterEnabled();
+
+      this.logger.debug('Toast enabled state retrieved', {
+        showBlockCounter
+      });
+
+      return {
+        type: 'GET_TOAST_ENABLED_RESPONSE',
+        success: true,
+        showBlockCounter
+      };
+
+    } catch (error) {
+      this.logger.error('Failed to get toast enabled state', error);
+      return {
+        type: 'GET_TOAST_ENABLED_RESPONSE',
+        success: false,
+        showBlockCounter: true, // Default to enabled
         error: error.message
       };
     }
@@ -487,13 +515,9 @@ class BackgroundController {
           return false;
         }
       });
-
       if (matchingTabs.length === 0) {
         return;
       }
-
-      // Step 1: Send DISABLE message to all matching tabs
-
       const disablePromises = matchingTabs.map(async (tab) => {
         try {
           await this.tabManager.sendMessageToTab(tab.id, {
@@ -767,6 +791,29 @@ class BackgroundController {
             return total + (grid.children ? grid.children.length : 0);
           }, 0)
         : 0;
+
+      console.log('🏷️ TAGS BEING SENT TO API:', {
+        hostname: cleanHostname,
+        mode: isPowerUserMode ? 'Power User' : 'Simple',
+        customizationEnabled: isCustomizationEnabled,
+        whitelistTags: whitelistToSend,
+        blacklistTags: blacklistToSend
+      });
+
+      console.log('📋 DETAILED TAG BREAKDOWN:', {
+        applicableProfiles: applicableProfiles.map(profile => ({
+          name: profile.profileName,
+          isDefault: profile.isDefault,
+          isEnabled: profile.isEnabled,
+          allowedWebsites: profile.allowedWebsites,
+          whitelistTags: profile.whitelistTags || [],
+          blacklistTags: profile.blacklistTags || [],
+          customWhitelist: profile.customWhitelist || [],
+          customBlacklist: profile.customBlacklist || []
+        })),
+        finalWhitelistTags: whitelistToSend,
+        finalBlacklistTags: blacklistToSend
+      });
 
       this.logger.info('Sending tags to API', {
         tabId,

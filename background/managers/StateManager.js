@@ -88,6 +88,26 @@ class StateManager {
       if (result[STORAGE_KEYS.PROFILES] !== undefined && Array.isArray(result[STORAGE_KEYS.PROFILES]) && result[STORAGE_KEYS.PROFILES].length > 0) {
         this.state.profiles = result[STORAGE_KEYS.PROFILES];
         
+        // Update default profiles with latest tags from constants while preserving custom tags
+        this.state.profiles.forEach(profile => {
+          if (profile.isDefault) {
+            const matchingDefaultProfile = DEFAULT_PROFILES.find(dp => dp.profileName === profile.profileName);
+            if (matchingDefaultProfile) {
+              // Preserve custom tags but update default tags from constants
+              const customWhitelist = profile.customWhitelist || [];
+              const customBlacklist = profile.customBlacklist || [];
+              
+              profile.whitelistTags = [...matchingDefaultProfile.whitelistTags];
+              profile.blacklistTags = [...matchingDefaultProfile.blacklistTags];
+              profile.customWhitelist = customWhitelist;
+              profile.customBlacklist = customBlacklist;
+              
+              this.logger.debug(`Updated default tags for profile: ${profile.profileName}`);
+              needsSave = true;
+            }
+          }
+        });
+        
         // Check for missing default profiles and add them
         const existingProfileNames = this.state.profiles.map(p => p.profileName);
         const missingDefaultProfiles = DEFAULT_PROFILES.filter(defaultProfile => 
@@ -343,7 +363,6 @@ class StateManager {
     if (updates.isDefault !== undefined) {
       profile.isDefault = Boolean(updates.isDefault);
     }
-
     await this.saveExtensionState();
     
     this.logger.info(`Profile updated: ${profileName}`, profile);
@@ -459,10 +478,6 @@ class StateManager {
     this.profileSnapshot = this.stateSnapshot.profiles;
   }
 
-  /**
-   * Check if there have been relevant changes since the snapshot
-   * Returns true if refresh is needed
-   */
   hasRelevantProfileChanges() {
     console.log('[stop heartbeat debug] Starting detailed state change analysis...');
     

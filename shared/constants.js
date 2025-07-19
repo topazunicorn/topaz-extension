@@ -29,6 +29,7 @@ export const MESSAGE_TYPES = {
   // User settings
   GET_USER_SETTINGS: 'GET_USER_SETTINGS',
   UPDATE_USER_SETTINGS: 'UPDATE_USER_SETTINGS',
+  GET_TOAST_ENABLED: 'GET_TOAST_ENABLED',
   // Heartbeat
   HEARTBEAT_PING: 'HEARTBEAT_PING',
   HEARTBEAT_PONG: 'HEARTBEAT_PONG'
@@ -173,7 +174,7 @@ export const STORAGE_KEYS = {
 };
 
 export const CONFIG = {
-  STAGING_WEBSITE: 'https://my.topazblock.com',
+  STAGING_WEBSITE: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
   TAB_ENABLE_MAX_RETRIES: 10,
   TAB_ENABLE_RETRY_DELAY: 500
@@ -181,12 +182,12 @@ export const CONFIG = {
 
 export const DEFAULT_TAGS = {
   'youtube.com': {
-    defaultWhitelist: ['educational', 'tutorial', 'documentary'],
-    defaultBlacklist: ['anything with little long term value to a user', 'clickbait', 'gossip', 'drama', 'TV/movie clips', 'brainrot', 'music', 'reaction', 'youtube shorts', 'youtube playables']
+    defaultWhitelist: [],
+    defaultBlacklist: ['anything with very little long term value to a user', 'clickbait/exaggerated titles','TV/movie clips', 'brainrot', 'youtube shorts', 'youtube playables']
   },
   'twitter.com': {
-    defaultWhitelist: ['educational'],
-    defaultBlacklist: ['drama', 'controversy', 'spam', 'nsfw', 'politics', 'hate speech', 'racism']
+    defaultWhitelist: [],
+    defaultBlacklist: ['drama', 'controversy', 'spam', 'nsfw', 'politics', 'hate speech', 'racism', 'low quality content']
   },
   'x.com': {
     defaultWhitelist: ['educational'],
@@ -252,7 +253,7 @@ export const DEFAULT_PROFILES = [
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'https://my.topazblock.com',
+  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };
