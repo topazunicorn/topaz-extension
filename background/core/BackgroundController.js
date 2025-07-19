@@ -497,7 +497,8 @@ class BackgroundController {
       const disablePromises = matchingTabs.map(async (tab) => {
         try {
           await this.tabManager.sendMessageToTab(tab.id, {
-            type: MESSAGE_TYPES.DISABLE
+            type: MESSAGE_TYPES.DISABLE,
+            revive: false // Don't revive content when refreshing due to profile changes
           });
         } catch (error) {
           // Failed to send disable message to tab

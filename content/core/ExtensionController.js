@@ -20,8 +20,8 @@ class ExtensionController {
       await this.handleDOMMutation(data);
     });
 
-    this.eventBus.on("message:disable", ({ sendResponse }) => {
-      this.handleDisable(sendResponse);
+    this.eventBus.on("message:disable", ({ revive, sendResponse }) => {
+      this.handleDisable(revive, sendResponse);
     });
 
     this.eventBus.on("message:enable", ({ config, sendResponse }) => {
@@ -100,11 +100,13 @@ class ExtensionController {
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
   }
 
-  async disable() {
+  async disable(revive = true) {
     this.isDisabled = true;
     this.domObserver.stopObserving();
     this.clearAnalysisTimeout();
-    await this.elementEffects.restoreAllElements();
+    if (revive) {
+      await this.elementEffects.restoreAllElements();
+    }
     this.gridManager.reset();
     this.contentFingerprint.clear();
     this.notificationManager.hide();
@@ -426,8 +428,8 @@ class ExtensionController {
     }
   }
 
-  handleDisable(sendResponse) {
-    this.disable();
+  handleDisable(revive = true, sendResponse) {
+    this.disable(revive);
     sendResponse(
       this.messageHandler.createResponse(
         true,
