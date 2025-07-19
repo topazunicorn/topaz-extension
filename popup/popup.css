@@ -2595,8 +2595,8 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 4px;
-    margin-bottom: 8px;
+    padding: 4px 4px;
+    margin-bottom: 4px;
 }
 
 .simple-chip-system .customization-label {
