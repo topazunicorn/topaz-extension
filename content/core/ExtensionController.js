@@ -89,43 +89,17 @@ class ExtensionController {
         return;
       }
     } catch (error) {
-      console.warn("🧠 TOPAZ INITIAL: Could not check extension enabled state, proceeding with initialization", error);
     }
-    // COMMENTED OUT: Login functionality disabled
-    // try {
-    //   const response = await this.messageHandler.sendMessageToBackground({ type: MESSAGE_TYPES.GET_AUTH_STATE });
-
-    //   if (!response?.authState?.isAuthenticated) {
-    //     console.log("🧠 TOPAZ INITIAL: User not authenticated, skipping initial extraction");
-    //     this.isDisabled = true;
-    //     this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
-    //     console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
-    //     return;
-    //   }
-    // } catch (error) {
-    //   console.warn("🧠 TOPAZ INITIAL: Could not check authentication status, proceeding with initialization", error);
-    // }
-
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
-    console.timeEnd("🧠 TOPAZ INITIAL: Config Loading");
-
     const shouldSkip = this.configManager.shouldSkipExtraction();
-    console.log('🔧 CONFIG: shouldSkipExtraction:', shouldSkip);
-    console.log('🔧 CONFIG: Current config:', this.configManager.getConfig());
-    
     if (!shouldSkip) {
-      console.time("🧠 TOPAZ INITIAL: Grid Detection");
       await this.performInitialExtraction();
-      console.timeEnd("🧠 TOPAZ INITIAL: Grid Detection");
-    } else {
-      console.log('🚫 TOPAZ INITIAL: Skipping extraction due to config');
     }
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
   }
 
   async disable() {
-    console.log("🧠 TOPAZ DISABLE: Disabling extension");
     this.isDisabled = true;
     this.domObserver.stopObserving();
     this.clearAnalysisTimeout();
@@ -137,22 +111,18 @@ class ExtensionController {
   }
 
   async performInitialExtraction() {
-    if (this.isDisabled || this.configManager.shouldSkipExtraction()) {
-      return;
-    }
-    console.log("🧠 TOPAZ INITIAL: Performing initial extraction");
-    
-    // Check if analysis is required before doing any work
     const analysisRequired = await this.checkAnalysisRequired();
     if (!analysisRequired) {
-      console.log("🚫 TOPAZ INITIAL: No active profiles, skipping extraction");
       return;
     }
     
     this.gridManager.findAllGridContainers();
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
-    this.elementEffects.blurElements(elementsToBlur);
+    console.log("[blur timing debug] About to blur", elementsToBlur.length, "elements");
+    const blurredCount = this.elementEffects.blurElements(elementsToBlur);
+    console.log("[blur timing debug] Blurred", blurredCount, "elements successfully");
+    console.timeEnd("[blur timing debug] DOM content loaded to blur completion");
 
     const allGrids = this.gridManager.getAllGrids();
     const gridStructure = {
@@ -161,24 +131,11 @@ class ExtensionController {
       grids: []
     };
 
-    console.group(`🚀 INITIAL EXTRACTION: Processing ${allGrids.length} detected grids`);
     for (const grid of allGrids) {
-      console.group(`🔍 INITIAL GRID ANALYSIS: Grid ${grid.id} with ${grid.children.length} children`);
-      console.log('Grid element:', grid.element);
-      console.log('Grid text preview:', grid.element.innerText.substring(0, 100) + '...');
-
       const childrenToAnalyze = [];
-
       for (const child of grid.children) {
-        console.group(`🔍 Child ${child.id} initial analysis check`);
-        console.log('Child element:', child.element);
-        console.log('Child text:', child.text);
-
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
-
         if (autoDeleteResult.shouldDelete) {
-          console.log(`🗑️ AUTO-DELETE: Child ${child.id} matches previously deleted content (${autoDeleteResult.reason})`);
-
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
@@ -198,14 +155,8 @@ class ExtensionController {
           }
         } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
           childrenToAnalyze.push(child);
-          console.log(`✅ QUEUED FOR INITIAL ANALYSIS: Child ${child.id}`);
-        } else {
-          console.log(`❌ SKIPPED (DUPLICATE): Child ${child.id}`);
         }
-        console.groupEnd();
       }
-
-      console.log(`📋 INITIAL ANALYSIS SUMMARY: ${childrenToAnalyze.length}/${grid.children.length} children queued for analysis`);
 
       if (childrenToAnalyze.length > 0) {
         gridStructure.grids.push({
@@ -217,30 +168,14 @@ class ExtensionController {
             text: child.text
           }))
         });
-        console.log(`📤 ADDED TO INITIAL ANALYSIS QUEUE: Grid ${grid.id} with ${childrenToAnalyze.length} children`);
-      } else {
-        console.log(`🚫 GRID SKIPPED: No new content for initial analysis`);
       }
-      console.groupEnd();
     }
-    console.groupEnd();
 
     gridStructure.totalGrids = gridStructure.grids.length;
 
     if (gridStructure.totalGrids > 0) {
-      console.group(`📤 SENDING FOR INITIAL ANALYSIS: ${gridStructure.totalGrids} grids with content`);
-
-      let totalChildrenForAnalysis = 0;
-      gridStructure.grids.forEach(grid => {
-        totalChildrenForAnalysis += grid.children.length;
-        console.log(`Grid ${grid.id}: ${grid.children.length} children`);
-      });
-
-      console.log(`📊 FINAL INITIAL ANALYSIS SUMMARY: ${totalChildrenForAnalysis} total children being sent for analysis`);
-
       this.sendGridStructureForAnalysis(gridStructure);
 
-      console.time("🧠 TOPAZ INITIAL: Storing fingerprints");
       for (const gridData of gridStructure.grids) {
         const grid = this.gridManager.getGridById(gridData.id);
         if (grid) {
@@ -253,19 +188,11 @@ class ExtensionController {
           }
 
           if (elementsToStore.length > 0) {
-            const results = this.contentFingerprint.storeFingerprints(elementsToStore);
-            console.log(`📝 TOPAZ INITIAL: Stored ${results.stored} fingerprints for grid ${grid.id}`);
+            this.contentFingerprint.storeFingerprints(elementsToStore);
           }
         }
       }
-      console.timeEnd("🧠 TOPAZ INITIAL: Storing fingerprints");
-      console.groupEnd();
-    } else {
-      console.log(`🚫 NO INITIAL ANALYSIS NEEDED: All content was duplicate or no grids detected`);
     }
-
-    const stats = this.contentFingerprint.getStats();
-    console.log(`📊 TOPAZ Initial Fingerprint Stats: ${stats.totalFingerprints} unique fingerprints stored, ${stats.deletedFingerprints} deleted fingerprints tracked (threshold: ${stats.hammingThreshold}, min length: ${stats.minTextLength})`);
 
     this.domObserver.startObserving();
   }
@@ -278,68 +205,22 @@ class ExtensionController {
   }
 
   async handleDOMMutation(data) {
-    // Log detailed mutation information with actual DOM objects
-    console.group(`🔄 DOM MUTATION DETECTED - ${data.mutations?.length || 0} mutations`);
-    console.log('Full mutation data:', data);
-    console.log('Timestamp:', data.timestamp);
-
-    /*if (data.mutations && data.mutations.length > 0) {
-      data.mutations.forEach((mutation, index) => {
-        console.group(`Mutation ${index + 1}/${data.mutations.length} - Type: ${mutation.type}`);
-        console.log('Target element:', mutation.target);
-        console.log('Target tagName:', mutation.target?.tagName);
-        console.log('Target className:', mutation.target?.className);
-        console.log('Target id:', mutation.target?.id);
-
-        if (mutation.addedNodes && mutation.addedNodes.length > 0) {
-          console.log(`Added nodes (${mutation.addedNodes.length}):`, mutation.addedNodes);
-          mutation.addedNodes.forEach((node, nodeIndex) => {
-            if (node.nodeType === Node.ELEMENT_NODE) {
-              console.log(`  Added element ${nodeIndex + 1}: ${node.tagName} (class: ${node.className}, id: ${node.id})`);
-            }
-          });
-        }
-
-        if (mutation.removedNodes && mutation.removedNodes.length > 0) {
-          console.log(`Removed nodes (${mutation.removedNodes.length}):`, mutation.removedNodes);
-          mutation.removedNodes.forEach((node, nodeIndex) => {
-            if (node.nodeType === Node.ELEMENT_NODE) {
-              console.log(`  Removed element ${nodeIndex + 1}: ${node.tagName} (class: ${node.className}, id: ${node.id})`);
-            }
-          });
-        }
-
-        if (mutation.attributeName) {
-          console.log('Attribute changed:', mutation.attributeName);
-          console.log('Old value:', mutation.oldValue);
-          console.log('New value:', mutation.target?.getAttribute(mutation.attributeName));
-        }
-
-        console.groupEnd();
-      });
-      }*/
-    console.groupEnd();
-
-    console.log(`[Topaz mutation] DOM mutation triggered - Extension disabled: ${this.isDisabled}, Skip extraction: ${this.configManager.shouldSkipExtraction()}`);
-
     if (this.isDisabled) {
-      console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extension is disabled`);
       return;
     }
 
     if (this.configManager.shouldSkipExtraction()) {
-      console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: Extraction should be skipped (likely due to URL filtering or configuration)`);
       return;
     }
     
     // Check if analysis is required before doing any work
+    console.time("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     const analysisRequired = await this.checkAnalysisRequired();
+    console.timeEnd("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     if (!analysisRequired) {
-      console.log(`[Topaz mutation] 🚫 MUTATION SKIPPED: No active profiles`);
       return;
     }
     
-    console.log(`[Topaz mutation] ✅ Processing DOM mutation - URL: ${window.location.href}`);
     const previousGrids = this.gridManager.getAllGrids().map((grid) => ({
       id: grid.id,
       element: grid.element,
@@ -347,7 +228,9 @@ class ExtensionController {
         grid.children.map((child) => [child.id, child.text]),
       ),
     }));
+    console.time("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const newGrids = this.gridManager.findAllGridContainers();
+    console.timeEnd("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const currentGrids = this.gridManager.getAllGrids();
     const gridStructure = [];
     for (const grid of newGrids) {
@@ -472,10 +355,6 @@ class ExtensionController {
     }
 
     if (gridStructure.length > 0) {
-      let totalChildrenForAnalysis = 0;
-      gridStructure.forEach(grid => {
-        totalChildrenForAnalysis += grid.children.length;
-      });
       const analysisData = {
         timestamp: new Date().toISOString(),
         totalGrids: gridStructure.length,
@@ -500,6 +379,7 @@ class ExtensionController {
       }
     }
   }
+  
   async checkAnalysisRequired() {
     try {
       const response = await this.messageHandler
@@ -511,7 +391,6 @@ class ExtensionController {
       return response.analysisRequired;
     } catch (error) {
       // If check fails, assume analysis is required and continue
-      console.warn('Failed to check if analysis is required, assuming analysis is needed:', error);
       return true;
     }
   }
@@ -528,40 +407,7 @@ class ExtensionController {
       this.analysisTimeout = null;
     }, TIMINGS.ANALYSIS_TIMEOUT);
 
-    // Check if analysis is required
-    const analysisRequired = await this.checkAnalysisRequired();
-    if (!analysisRequired) {
-      return;
-    }
 
-    console.groupCollapsed(
-      "%c📡 API REQUEST SENT - Grid Analysis",
-      "color: white; background: #2563eb; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
-    );
-
-    if (gridStructure && gridStructure.grids) {
-      gridStructure.grids.forEach((grid, index) => {
-        const gridObj = this.gridManager.getGridById(grid.id);
-        console.log(
-          `Grid ${index + 1} DOM element:`,
-          gridObj ? gridObj.element : `Grid not found for ID: ${grid.id}`,
-        );
-        if (grid.children && grid.children.length > 0) {
-          console.groupCollapsed("Children DOM elements:");
-          grid.children.forEach((child) => {
-            const result = this.gridManager.findChildById(child.id);
-            console.log(
-              `  ${child.id}:`,
-              result
-                ? result.child.element
-                : `Element not found for ID: ${child.id}`,
-            );
-          });
-          console.groupEnd();
-        }
-      });
-    }
-    console.groupEnd();
     this.messageHandler
       .sendMessageToBackground({
         type: MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE,
@@ -736,8 +582,6 @@ class ExtensionController {
   }
 
   handleError(errorMessage, errorType, sendResponse) {
-    console.log(`🚨 TOPAZ ERROR: ${errorType}:`, errorMessage);
-    
     // Show error notification using the notification manager
     this.notificationManager.showError(errorMessage, errorType);
     

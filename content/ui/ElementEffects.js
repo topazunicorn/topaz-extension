@@ -17,6 +17,7 @@ class ElementEffects {
       return 0;
     }
 
+    console.log("BLUR"); console.trace();
     let successCount = 0;
 
     elements.forEach(({ id, element }) => {
