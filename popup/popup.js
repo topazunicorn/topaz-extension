@@ -69,6 +69,7 @@ async function loadInitialData() {
         isExtensionEnabled: settings.extensionEnabled ?? true,
         isPowerUserMode: settings.isPowerUserMode ?? false,
         isCustomizationEnabled: settings.customizationToggle ?? false,
+        showBlockCounter: settings.showBlockCounter ?? true,
         profiles: settings.profiles || [],
         blockedCount: settings.blockedCount ?? 0,
         totalBlocked: settings.totalBlocked ?? 0
@@ -235,6 +236,18 @@ function handleSettingsOpen() {
             Enable profile management and advanced features
           </div>
         </div>
+        <div class="settings-option">
+          <div class="settings-label">
+            <span class="settings-text">In-Browser Block Counter</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="blockCounterToggle" class="toggle-input" ${state.showBlockCounter ? 'checked' : ''}>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="settings-description">
+            Show toast notifications when content is blocked
+          </div>
+        </div>
       </div>
     `;
     
@@ -278,11 +291,14 @@ function handleSettingsOpen() {
 // Handle settings save
 async function handleSettingsSave() {
   const powerUserToggle = document.getElementById('powerUserModeToggle');
+  const blockCounterToggle = document.getElementById('blockCounterToggle');
   const newPowerUserMode = powerUserToggle?.checked || false;
+  const newShowBlockCounter = blockCounterToggle?.checked ?? true;
   
   try {
     const newSettings = {
       isPowerUserMode: newPowerUserMode,
+      showBlockCounter: newShowBlockCounter,
       extensionEnabled: window.appState.state.isExtensionEnabled,
       profiles: window.appState.state.profiles // Already an array
     };
@@ -290,7 +306,10 @@ async function handleSettingsSave() {
     const result = await window.backgroundAPI.saveUserSettings(newSettings);
     
     if (result.success) {
-      window.appState.updateState({ isPowerUserMode: newPowerUserMode });
+      window.appState.updateState({ 
+        isPowerUserMode: newPowerUserMode,
+        showBlockCounter: newShowBlockCounter
+      });
       window.ui.showNotification({
         type: 'success',
         message: 'Settings saved successfully',

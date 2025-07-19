@@ -8,6 +8,7 @@ const state = {
   
   // User settings
   isCustomizationEnabled: false, // Default to disabled (matches StateManager default)
+  showBlockCounter: true, // Default to enabled
   
   // UI state
   currentView: 'main', // 'main' | 'edit'

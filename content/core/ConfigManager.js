@@ -12,7 +12,8 @@ class ConfigManager {
     return {
       tagsToIgnore: [],
       skipExtraction: true,
-      hidingMethod: HIDING_METHODS.DISPLAY
+      hidingMethod: HIDING_METHODS.DISPLAY,
+      showBlockCounter: true
     };
   }
 
@@ -110,6 +111,14 @@ class ConfigManager {
    */
   getHidingMethod() {
     return this.config.hidingMethod;
+  }
+
+  /**
+   * Check if block counter should be shown
+   * @returns {boolean} Show block counter flag
+   */
+  getShowBlockCounter() {
+    return this.config.showBlockCounter !== false;
   }
 
   /**

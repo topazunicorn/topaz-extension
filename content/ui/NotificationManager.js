@@ -8,6 +8,7 @@ class NotificationManager {
     this.fadeTimeout = null;
     this.blockedCount = 0;
     this.counterAnimationFrame = null;
+    this.enabled = true;
   }
 
   /**
@@ -16,6 +17,8 @@ class NotificationManager {
    * @param {number} startValue - Starting value for animation
    */
   show(count, startValue = null) {
+    if (!this.enabled) return;
+    
     if (this.notificationElement && document.contains(this.notificationElement)) {
       this.update(count);
       return;
@@ -91,7 +94,9 @@ class NotificationManager {
   incrementBlockedCount(delta) {
     const oldCount = this.blockedCount;
     this.blockedCount += delta;
-    this.show(delta, oldCount);
+    if (this.enabled) {
+      this.show(delta, oldCount);
+    }
   }
 
   /**
@@ -232,6 +237,8 @@ class NotificationManager {
    * @param {string} errorType - Type of error for styling
    */
   showError(errorMessage, errorType = 'general') {
+    if (!this.enabled) return;
+    
     // Hide any existing notification first
     this.hide();
 
@@ -300,6 +307,17 @@ class NotificationManager {
     if (this.fadeTimeout) {
       clearTimeout(this.fadeTimeout);
       this.fadeTimeout = null;
+    }
+  }
+
+  /**
+   * Set whether notifications are enabled
+   * @param {boolean} enabled - Whether to show notifications
+   */
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.hide();
     }
   }
 

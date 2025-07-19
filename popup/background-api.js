@@ -88,7 +88,6 @@ const backgroundAPI = {
       return { success: false, error: error.message };
     }
   },
-  
   // Toggle extension enabled/disabled
   async toggleExtension(enabled) {
     try {
