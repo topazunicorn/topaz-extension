@@ -75,6 +75,9 @@ class ExtensionController {
       this.gridManager.setTagsToIgnore(config.tagsToIgnore);
       this.domObserver.setTagsToIgnore(config.tagsToIgnore);
     }
+    if (config.showBlockCounter !== undefined) {
+      this.notificationManager.setEnabled(config.showBlockCounter);
+    }
   }
   async enable() {
     try {
@@ -184,7 +187,9 @@ class ExtensionController {
 
           if (hiddenCount > 0) {
             console.log(`✅ AUTO-HIDDEN: Child ${child.id}`);
-            this.notificationManager.incrementBlockedCount(hiddenCount);
+            if (this.configManager.getShowBlockCounter()) {
+              this.notificationManager.incrementBlockedCount(hiddenCount);
+            }
             this.messageHandler.sendMessageToBackground({
               type: MESSAGE_TYPES.CONTENT_BLOCKED,
               blockedCount: hiddenCount,
@@ -359,7 +364,9 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            this.notificationManager.incrementBlockedCount(hiddenCount);
+            if (this.configManager.getShowBlockCounter()) {
+              this.notificationManager.incrementBlockedCount(hiddenCount);
+            }
             this.messageHandler.sendMessageToBackground({
               type: MESSAGE_TYPES.CONTENT_BLOCKED,
               blockedCount: hiddenCount,
@@ -414,7 +421,9 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            this.notificationManager.incrementBlockedCount(hiddenCount);
+            if (this.configManager.getShowBlockCounter()) {
+              this.notificationManager.incrementBlockedCount(hiddenCount);
+            }
             this.messageHandler.sendMessageToBackground({
               type: MESSAGE_TYPES.CONTENT_BLOCKED,
               blockedCount: hiddenCount,
@@ -436,7 +445,9 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            this.notificationManager.incrementBlockedCount(hiddenCount);
+            if (this.configManager.getShowBlockCounter()) {
+              this.notificationManager.incrementBlockedCount(hiddenCount);
+            }
             this.messageHandler.sendMessageToBackground({
               type: MESSAGE_TYPES.CONTENT_BLOCKED,
               blockedCount: hiddenCount,
@@ -623,7 +634,9 @@ class ExtensionController {
     );
 
     if (markedCount > 0) {
-      this.notificationManager.incrementBlockedCount(markedCount);
+      if (this.configManager.getShowBlockCounter()) {
+        this.notificationManager.incrementBlockedCount(markedCount);
+      }
       this.messageHandler.sendMessageToBackground({
         type: MESSAGE_TYPES.CONTENT_BLOCKED,
         blockedCount: markedCount,
