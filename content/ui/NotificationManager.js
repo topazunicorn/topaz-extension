@@ -11,11 +11,6 @@ class NotificationManager {
     this.enabled = true;
   }
 
-  /**
-   * Show notification with blocked count
-   * @param {number} count - Number of items blocked
-   * @param {number} startValue - Starting value for animation
-   */
   show(count, startValue = null) {
     if (!this.enabled) return;
     
@@ -259,12 +254,6 @@ class NotificationManager {
     this.resetFadeTimeout();
   }
 
-  /**
-   * Create error notification DOM element
-   * @param {string} errorMessage - Error message to display
-   * @param {string} errorType - Type of error
-   * @returns {HTMLElement} Error notification element
-   */
   createErrorNotificationElement(errorMessage, errorType) {
     const notification = document.createElement('div');
     notification.className = `${CSS_CLASSES.NOTIFICATION} ${CSS_CLASSES.NOTIFICATION_ERROR}`;

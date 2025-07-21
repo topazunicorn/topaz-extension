@@ -183,7 +183,7 @@ export const CONFIG = {
 export const DEFAULT_TAGS = {
   'youtube.com': {
     defaultWhitelist: [],
-    defaultBlacklist: ['anything with very little long term value to a user', 'clickbait/exaggerated titles','TV/movie clips', 'brainrot', 'youtube shorts', 'youtube playables']
+    defaultBlacklist: ['anything with very little long term value to a user', 'clickbait/exaggerated titles','TV/movie clips', 'brainrot', 'youtube shorts', 'youtube playables', 'shorts', 'playables']
   },
   'twitter.com': {
     defaultWhitelist: [],
@@ -271,9 +271,8 @@ export const UI_ELEMENTS = {
 
 // Timing constants
 export const TIMINGS = {
-  CONTENT_SCRIPT_TIMEOUT: 300,
-  HEARTBEAT_INTERVAL: 50,
-  HEARTBEAT_TIMEOUT: 100,
+  HEARTBEAT_INTERVAL: 10,
+  HEARTBEAT_TIMEOUT: 30,
   UI_ANIMATION_DURATION: 300
 };
 
@@ -283,7 +282,6 @@ export const RETRY_CONFIG = {
   retryDelay: 500,
   contentScriptTimeout: 200
 };
-
 // List types
 export const LIST_TYPES = {
   WHITELIST: 'whitelist',
