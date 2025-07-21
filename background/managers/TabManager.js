@@ -12,20 +12,12 @@ class TabManager {
     this.setupEventListeners();
   }
 
-  /**
-   * Setup Chrome tab event listeners
-   */
   setupEventListeners() {
     chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       this.handleTabUpdated(tabId, changeInfo, tab);
     });
-
-    this.logger.info('Tab event listeners setup');
   }
 
-  /**
-   * Handle tab update events
-   */
   async handleTabUpdated(tabId, changeInfo, tab) {
     if (changeInfo.url) {
       try {
@@ -40,9 +32,6 @@ class TabManager {
     }
   }
 
-  /**
-   * Handle tab removal
-   */
   handleTabRemoved(tabId) {
     this.stateManager.removeTab(tabId);
     this.eventBus.emit(EVENTS.TAB_REMOVED, { tabId });
@@ -104,9 +93,6 @@ class TabManager {
     });
   }
 
-  /**
-   * Send message to all tabs
-   */
   async sendMessageToAllTabs(message) {
     const tabs = await this.getAllTabs();
     const promises = tabs.map(tab => 
