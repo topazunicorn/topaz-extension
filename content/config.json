@@ -1,164 +1,115 @@
 {
-    "youtube": {
-    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/?$",
-    "tagsToIgnore": [
-      "ytd-continuation-item-renderer",
-      "body",
-      "video",
-      "html5-video-container",
-      "video-stream",
-      "ytd-app",
-      ".ytSuggestionComponentSuggestion",
-      "ytd-popup-container *",
-      "ytd-miniplayer *",
-      "ytd-comments *",
-      "yt-live-chat-app *",
-      "ytd-playlist-panel-renderer *"
-    ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "youtube-results": {
-    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/results\\?.*search_query=.*$",
-    "tagsToIgnore": [
-      "ytd-continuation-item-renderer",
-      "body",
-      "video",
-      "html5-video-container",
-      "video-stream",
-      ".ytSuggestionComponentSuggestion",
-      "ytd-popup-container *"
-    ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "youtubeChannel": {
-    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com(/channel/[\\w-]+|/@\\w[\\w.-]*)(/.*)?$",
-    "tagsToIgnore": [
-        "ytd-two-column-browse-results-renderer[page-subtype=\"channels\"] *",
-      ".ytSuggestionComponentSuggestion",
-      "ytd-popup-container"
-    ],
-    "skipExtraction": true,
-    "hidingMethod": "display"
-  },
-  "youtubeViewer": {
-    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/watch\\?.*v=.*$",
-    "tagsToIgnore": [
-      "video-stream",
-      "ytd-app",
-      "ytd-continuation-item-renderer",
-      ".ytSuggestionComponentSuggestion",
-      "ytd-popup-container *",
-      "ytd-miniplayer *",
-      "ytd-comments *",
-      "yt-live-chat-app *",
-      "ytd-playlist-panel-renderer *"
-    ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "youtubeSubscriptions": {
-    "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/feed/subscriptions/?$",
-    "tagsToIgnore": ["div#contents.ytd-rich-grid-renderer *", ".ytSuggestionComponentSuggestion", "ytd-popup-container"],
-    "skipExtraction": true,
-    "hidingMethod": "display"
-  },
-  "twitter-home-explore": {
-    "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)(/.*)?|/?$)",
-    "tagsToIgnore": [
-      "script",
-      "style",
-      "link",
-      "noscript",
-      "body",
-      "tablist",
-      "[data-testid='DMDrawer']"
-    ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "twitter": {
-    "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com).*$",
-    "tagsToIgnore": [
-      "script",
-      "style",
-      "link",
-      "noscript",
-      "body",
-      "tablist"
-    ],
-    "skipExtraction": true,
-    "hidingMethod": "height"
-  },
-  "linkedin-feed-notifications": {
-    "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
-    "tagsToIgnore": [
-      "[id^=\"vjs-\"], [class*=\"vjs-\"]",
-      "aside:has([aria-label=\"Side Bar\"])",
-      "header",
-      "footer",
-      "div.msg-overlay-list-bubble",
-      "div.msg-convo-wrapper",
-      ".feed-skip-link__container",
-      "h2"
-    ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "linkedin-other": {
-    "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com(?!/feed|/notifications).*$",
-    "tagsToIgnore": [
-      "[id^=\"vjs-\"], [class*=\"vjs-\"]",
-      "aside:has([aria-label=\"Side Bar\"])",
-      "header",
-      "footer",
-      "div.msg-overlay-list-bubble",
-      "div.msg-convo-wrapper",
-      ".feed-skip-link__container",
-      "h2"
-    ],
-    "skipExtraction": true,
-    "hidingMethod": "display"
-  },
-  "reddit-homepage": {
-    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/?(?:\\?.*)?$",
-    "tagsToIgnore": [".border-b-neutral-border-weak",
-    "shreddit-comment-tree-ad",
-    ".rounded-2",
-    ".mt-0"
+  "youtube": {
+  "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/?$",
+  "tagsToIgnore": [
+    "ytd-continuation-item-renderer",
+    "body",
+    "video",
+    "html5-video-container",
+    "video-stream",
+    "ytd-app",
+    ".ytSuggestionComponentSuggestion",
+    "ytd-popup-container *",
+    "ytd-miniplayer *",
+    "ytd-comments *",
+    "yt-live-chat-app *",
+    "ytd-playlist-panel-renderer *"
   ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "reddit-subreddits": {
-    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/r/[^/]+/?$",
-    "tagsToIgnore": [".border-b-neutral-border-weak",
-    "shreddit-comment-tree-ad",
-    ".rounded-2",
-    ".mt-0"
+  "skipExtraction": false,
+  "hidingMethod": "display"
+},
+"youtube-results": {
+  "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/results\\?.*search_query=.*$",
+  "tagsToIgnore": [
+    "ytd-continuation-item-renderer",
+    "body",
+    "video",
+    "html5-video-container",
+    "video-stream",
+    ".ytSuggestionComponentSuggestion",
+    "ytd-popup-container *"
   ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },
-  "reddit-search": {
-    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/search.*$",
-    "tagsToIgnore": [".border-b-neutral-border-weak",
-    "shreddit-comment-tree-ad",
-    ".rounded-2",
-    ".mt-0"
+  "skipExtraction": false,
+  "hidingMethod": "display"
+},
+"youtubeViewer": {
+  "urlPattern": "^(https?://)?(www\\.)?youtube\\.com/watch\\?.*v=.*$",
+  "tagsToIgnore": [
+    "video-stream",
+    "ytd-app",
+    "ytd-continuation-item-renderer",
+    ".ytSuggestionComponentSuggestion",
+    "ytd-popup-container *",
+    "ytd-miniplayer *",
+    "ytd-comments *",
+    "yt-live-chat-app *",
+    "ytd-playlist-panel-renderer *"
   ],
-    "skipExtraction": false,
-    "hidingMethod": "display"
-  },  
-  "reddit-other": {
-    "urlPattern": "^(https?://)?(www\\.)?reddit\\.com.*$",
-    "tagsToIgnore": [".border-b-neutral-border-weak",
-    "shreddit-comment-tree-ad",
-    ".rounded-2",
-    ".mt-0"
+  "skipExtraction": false,
+  "hidingMethod": "display"
+},
+"twitter-home-explore": {
+  "urlPattern": "^(https?://)?((www\\.)?twitter\\.com|x\\.com)(/?(home|explore)(/.*)?|/?$)",
+  "tagsToIgnore": [
+    "script",
+    "style",
+    "link",
+    "noscript",
+    "body",
+    "tablist",
+    "[data-testid='DMDrawer'] *",
+    "[role='banner'] *"
   ],
-    "skipExtraction": true,
-      "hidingMethod": "display"
-  }
+  "skipExtraction": false,
+  "hidingMethod": "height"
+},
+"linkedin-feed-notifications": {
+  "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
+  "tagsToIgnore": [
+    "[id^=\"vjs-\"], [class*=\"vjs-\"]",
+    "aside:has([aria-label=\"Side Bar\"])",
+    "header",
+    "footer",
+    "div.msg-overlay-list-bubble",
+    "div.msg-convo-wrapper",
+    ".feed-skip-link__container",
+    "h2",
+    ".global-nav__content",
+    ".global-nav__nav",
+    ".global-nav__primary-items",
+    ".scaffold-layout__sidebar *"
+  ],
+  "skipExtraction": false,
+  "hidingMethod": "display"
+},
+"reddit-homepage": {
+  "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/?(?:\\?.*)?$",
+  "tagsToIgnore": [".border-b-neutral-border-weak",
+  "shreddit-comment-tree-ad",
+  ".rounded-2",
+  ".mt-0"
+],
+  "skipExtraction": false,
+  "hidingMethod": "display"
+},
+"reddit-subreddits": {
+  "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/r/[^/]+/?$",
+  "tagsToIgnore": [".border-b-neutral-border-weak",
+  "shreddit-comment-tree-ad",
+  ".rounded-2",
+  ".mt-0"
+],
+  "skipExtraction": false,
+  "hidingMethod": "display"
+},
+"reddit-search": {
+  "urlPattern": "^(https?://)?(www\\.)?reddit\\.com/search.*$",
+  "tagsToIgnore": [".border-b-neutral-border-weak",
+  "shreddit-comment-tree-ad",
+  ".rounded-2",
+  ".mt-0"
+],
+  "skipExtraction": false,
+  "hidingMethod": "display"
+}
 }
