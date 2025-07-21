@@ -149,14 +149,11 @@ body {
 
 .container {
     height: 100%;
-    padding-top: var(--space-4xl);
-    padding-right: var(--space-xl);
+    padding: 0 var(--space-xl);
     padding-bottom: var(--space-3xl);
-    padding-left: var(--space-xl);
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
-    position: relative;
     overflow: hidden;
 }
 
@@ -165,17 +162,18 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    position: absolute;
-    top: var(--space-lg);
-    left: var(--space-xl);
-    right: var(--space-xl);
-    z-index: var(--z-overlay);
 }
 
 .version-number {
     font-size: var(--font-size-xs);
     color: var(--text-subtle);
     font-weight: var(--font-weight-normal);
+}
+
+.top-bar-buttons {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
 }
 
 .settings-button {
@@ -198,6 +196,33 @@ body {
 }
 
 .settings-button:active {
+    transform: scale(0.95);
+}
+
+.zap-button {
+    background: transparent;
+    border: none;
+    color: var(--color-primary);
+    cursor: pointer;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    transition: var(--transition-all);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-lg);
+    line-height: 1;
+}
+
+.zap-button:hover {
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    transform: translateY(-1px);
+}
+
+.zap-button:active {
     transform: scale(0.95);
 }
 
@@ -298,7 +323,7 @@ body {
     flex-direction: column;
     align-items: center;
     gap: var(--space-md);
-    padding: var(--space-2xl) 0 var(--space-md) 0;
+    padding: 0 0 var(--space-md) 0;
     margin: 0 var(--space-md);
 }
 

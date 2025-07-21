@@ -11,6 +11,7 @@ class ConfigManager {
   getDefaultConfig() {
     return {
       tagsToIgnore: [],
+      tagsToCollapse: [],
       skipExtraction: true,
       hidingMethod: HIDING_METHODS.DISPLAY,
       showBlockCounter: true
@@ -96,6 +97,13 @@ class ConfigManager {
     return [...this.config.tagsToIgnore];
   }
 
+  /**
+   * Get tags to collapse
+   * @returns {Array<string>} Tags to collapse
+   */
+  getTagsToCollapse() {
+    return [...this.config.tagsToCollapse];
+  }
 
   /**
    * Check if extraction should be skipped

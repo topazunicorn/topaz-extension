@@ -78,6 +78,9 @@ class ExtensionController {
     if (config.showBlockCounter !== undefined) {
       this.notificationManager.setEnabled(config.showBlockCounter);
     }
+    if (config.tagsToCollapse) {
+      this.autoCollapseElements();
+    }
   }
 
   /**
@@ -114,6 +117,10 @@ class ExtensionController {
     console.time("[blur timing debug] enable duration");
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
+    
+    // Auto-collapse elements based on config
+    await this.autoCollapseElements();
+    
     const shouldSkip = this.configManager.shouldSkipExtraction();
     if (!shouldSkip) {
       await this.performInitialExtraction();
@@ -225,6 +232,9 @@ class ExtensionController {
     this.gridManager.reset();
     this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
+    
+    // Auto-collapse elements for the new URL
+    await this.autoCollapseElements();
   }
 
   async handleDOMMutation(data) {
@@ -404,6 +414,9 @@ class ExtensionController {
         }
       }
     }
+    
+    // Auto-collapse any new elements that match tagsToCollapse selectors
+    await this.autoCollapseElements();
   }
   
   async checkAnalysisRequired() {
@@ -615,6 +628,39 @@ class ExtensionController {
     
     if (sendResponse) {
       sendResponse(this.messageHandler.createResponse(true, "Error notification displayed"));
+    }
+  }
+
+  /**
+   * Automatically collapse elements based on tagsToCollapse config
+   */
+  async autoCollapseElements() {
+    const tagsToCollapse = this.configManager.getTagsToCollapse();
+    
+    if (!tagsToCollapse || tagsToCollapse.length === 0) {
+      return;
+    }
+    
+    console.log('🔧 AUTO-COLLAPSE: Hiding elements matching selectors:', tagsToCollapse);
+    
+    const hidingMethod = this.configManager.getHidingMethod();
+    const hiddenCount = this.elementEffects.hideElementsBySelectors(tagsToCollapse, hidingMethod);
+    
+    if (hiddenCount > 0) {
+      console.log(`✅ AUTO-COLLAPSE: Hidden ${hiddenCount} elements`);
+      
+      // Update block counter if enabled
+      const toastEnabled = await this.isToastEnabled();
+      if (toastEnabled) {
+        this.notificationManager.incrementBlockedCount(hiddenCount);
+      }
+      
+      // Report to background
+      this.messageHandler.sendMessageToBackground({
+        type: MESSAGE_TYPES.CONTENT_BLOCKED,
+        blockedCount: hiddenCount,
+        currentUrl: window.location.href,
+      });
     }
   }
 

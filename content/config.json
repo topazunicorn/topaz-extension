@@ -15,6 +15,7 @@
     "yt-live-chat-app *",
     "ytd-playlist-panel-renderer *"
   ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -29,6 +30,7 @@
     ".ytSuggestionComponentSuggestion",
     "ytd-popup-container *"
   ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -45,6 +47,7 @@
     "yt-live-chat-app *",
     "ytd-playlist-panel-renderer *"
   ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -60,6 +63,7 @@
     "[data-testid='DMDrawer'] *",
     "[role='banner'] *"
   ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "height"
 },
@@ -79,6 +83,7 @@
     ".global-nav__primary-items",
     ".scaffold-layout__sidebar *"
   ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -89,6 +94,7 @@
   ".rounded-2",
   ".mt-0"
 ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -99,6 +105,7 @@
   ".rounded-2",
   ".mt-0"
 ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -109,6 +116,7 @@
   ".rounded-2",
   ".mt-0"
 ],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 }
