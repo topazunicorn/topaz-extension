@@ -178,6 +178,7 @@ function toggleProfileEnabled(profileName) {
     }
   }
 }
+
 // Export for use in other files
 window.appState = {
   state,
