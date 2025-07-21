@@ -184,10 +184,8 @@ function setupEventListeners() {
 async function handleExtensionToggle() {
   const { state } = window.appState;
   const newEnabled = !state.isExtensionEnabled;
-  
   try {
     const result = await window.backgroundAPI.toggleExtension(newEnabled);
-    
     if (result.success) {
       window.appState.updateState({ isExtensionEnabled: result.enabled });
       window.ui.showNotification({
