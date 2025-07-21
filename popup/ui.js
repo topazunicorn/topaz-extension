@@ -111,6 +111,19 @@ function renderExtensionToggle() {
   
   if (!elements.enableToggle || !elements.toggleStatus) return;
   
+  // On first render, temporarily disable transitions to prevent flash
+  if (!elements.enableToggle._initialRenderDone) {
+    elements.enableToggle.style.transition = 'none';
+    elements.enableToggle._initialRenderDone = true;
+    
+    // Re-enable transitions after a frame
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        elements.enableToggle.style.transition = '';
+      });
+    });
+  }
+  
   if (state.isExtensionEnabled) {
     elements.enableToggle.classList.add('enabled');
     elements.enableToggle.classList.remove('disabled');
