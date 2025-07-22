@@ -209,7 +209,7 @@ class ExtensionController {
               elementsToStore.push(child.element);
             }
           }
-
+      
           if (elementsToStore.length > 0) {
             this.contentFingerprint.storeFingerprints(elementsToStore);
           }
@@ -223,7 +223,7 @@ class ExtensionController {
   async handleUrlChanged(url) {
     this.clearAnalysisTimeout();
     this.gridManager.reset();
-    this.contentFingerprint.clear();
+    //this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
   }
 
