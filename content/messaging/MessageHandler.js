@@ -63,7 +63,8 @@ class MessageHandler {
    * Handle DISABLE message
    */
   handleDisable(message, sendResponse) {
-    this.eventBus.emit('message:disable', { sendResponse });
+    const revive = message.revive !== undefined ? message.revive : true; // Default to true
+    this.eventBus.emit('message:disable', { revive, sendResponse });
   }
 
   /**

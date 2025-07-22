@@ -64,6 +64,7 @@ function cacheElements() {
   elements.simpleBlacklistChips = document.getElementById('simpleBlacklistChips');
   elements.simpleAddItemInput = document.getElementById('simpleAddItemInput');
   elements.simpleSendButton = document.getElementById('simpleSendButton');
+  elements.simpleSaveButton = document.getElementById('simpleSaveButton');
   elements.simpleResetButton = document.getElementById('simpleResetButton');
   elements.blockedCount = document.getElementById('blockedCount');
   elements.totalBlocked = document.getElementById('totalBlocked');
@@ -82,6 +83,7 @@ function cacheElements() {
   elements.editBlacklistChips = document.getElementById('editBlacklistChips');
   elements.editAddItemInput = document.getElementById('editAddItemInput');
   elements.editSendButton = document.getElementById('editSendButton');
+  elements.editSaveTagsButton = document.getElementById('editSaveTagsButton');
   elements.editResetButton = document.getElementById('editResetButton');
   elements.websitePills = document.querySelectorAll('.website-pill');
 }
@@ -108,6 +110,19 @@ function renderExtensionToggle() {
   const { state } = window.appState;
   
   if (!elements.enableToggle || !elements.toggleStatus) return;
+
+  // On first render, temporarily disable transitions to prevent flash
+  if (!elements.enableToggle._initialRenderDone) {
+    elements.enableToggle.style.transition = 'none';
+    elements.enableToggle._initialRenderDone = true;
+
+    // Re-enable transitions after a frame
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        elements.enableToggle.style.transition = '';
+      });
+    });
+  }
   
   if (state.isExtensionEnabled) {
     elements.enableToggle.classList.add('enabled');
@@ -498,6 +513,7 @@ function updateCustomizationState(isEnabled) {
   const tabContent = chipSystem.querySelector('.tab-content');
   const addItemContainer = chipSystem.querySelector('.add-item-container');
   const addItemInput = chipSystem.querySelector('.add-item-input');
+  const saveButton = chipSystem.querySelector('.save-button');
   const resetButton = chipSystem.querySelector('.reset-button');
   
   if (isEnabled) {
@@ -520,6 +536,11 @@ function updateCustomizationState(isEnabled) {
     if (addItemInput) {
       addItemInput.disabled = false;
       addItemInput.style.opacity = '1';
+    }
+    if (saveButton) {
+      saveButton.disabled = false;
+      saveButton.style.opacity = '1';
+      saveButton.style.pointerEvents = 'auto';
     }
     if (resetButton) {
       resetButton.disabled = false;
@@ -577,6 +598,11 @@ function updateCustomizationState(isEnabled) {
     if (addItemInput) {
       addItemInput.disabled = true;
       addItemInput.style.opacity = '0.4';
+    }
+    if (saveButton) {
+      saveButton.disabled = true;
+      saveButton.style.opacity = '0.4';
+      saveButton.style.pointerEvents = 'none';
     }
     if (resetButton) {
       resetButton.disabled = true;

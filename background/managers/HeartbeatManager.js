@@ -18,9 +18,9 @@ class HeartbeatManager {
     this.popupTabId = null;
     
     // Configuration
-    this.HEARTBEAT_INTERVAL = 100; // 100ms
-    this.HEARTBEAT_TIMEOUT = 300; // 300ms timeout for response
-    this.MAX_MISSED_BEATS = 3; // Allow 3 missed beats before considering popup closed
+    this.HEARTBEAT_INTERVAL = 10; // 10ms
+    this.HEARTBEAT_TIMEOUT = 50; // 100ms timeout for response
+    this.MAX_MISSED_BEATS = 5; // Allow 3 missed beats before considering popup closed
     this.missedBeats = 0;
     this.setupEventListeners();
   }
@@ -125,6 +125,10 @@ class HeartbeatManager {
     this.logger.debug(`Missed heartbeat ${this.missedBeats}/${this.MAX_MISSED_BEATS}`);
 
     if (this.missedBeats >= this.MAX_MISSED_BEATS) {
+      // Start timing from missed heartbeat detection
+      console.time('⏱️ HEARTBEAT_TO_ENABLE_COMPLETE');
+      console.log('⏱️ TIMING START: Missed heartbeat detected, starting timer');
+      
       this.logger.info('Popup appears to be closed (missed heartbeats)');
       this.stopHeartbeatMonitoring();
     } else {

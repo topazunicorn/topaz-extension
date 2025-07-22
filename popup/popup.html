@@ -13,21 +13,14 @@
                 <button id="settingsButton" class="settings-button" title="Settings">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"></circle>
-                        <path d="M12 1v6"></path>
-                        <path d="M12 17v6"></path>
-                        <path d="M1 12h6"></path>
-                        <path d="M17 12h6"></path>
-                        <path d="M20.2 7.8l-4.2 4.2"></path>
-                        <path d="M8 8l-4.2-4.2"></path>
-                        <path d="M20.2 16.2l-4.2-4.2"></path>
-                        <path d="M8 16l-4.2 4.2"></path>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                     </svg>
                 </button>
             </div>
 
             <!-- Main toggle button -->
             <div class="toggle-section">
-                <button id="enableToggle" class="toggle-button enabled">
+                <button id="enableToggle" class="toggle-button">
                     <div class="button-content">
                         <img src="../topaz.svg" alt="Topaz Logo" class="logo" />
                         <div class="button-text">
@@ -38,7 +31,6 @@
                         </div>
                     </div>
                 </button>
-                
                 <!-- COMMENTED OUT: Auth functionality disabled
                 <div id="loginTip" class="login-tip hidden">
                     <div class="tip-content">
@@ -95,34 +87,38 @@
                         </div>
                         
                         <div class="tab-buttons">
-                            <button id="simpleWhitelistTab" class="tab-button active" type="button">Whitelist</button>
-                            <button id="simpleBlacklistTab" class="tab-button" type="button">Blacklist</button>
+                            <button id="simpleBlacklistTab" class="tab-button active" type="button">Block</button>
+                            <button id="simpleWhitelistTab" class="tab-button" type="button">Keep</button>
                         </div>
                         
                         <div class="tab-content">
-                            <div id="simpleWhitelistContent" class="tab-panel active">
-                                <div class="chips-container" id="simpleWhitelistChips">
-                                    <!-- Whitelist chips will be populated here -->
+                            <div id="simpleBlacklistContent" class="tab-panel active">
+                                <div class="chips-container" id="simpleBlacklistChips">
+                                    <!-- Block chips will be populated here -->
                                 </div>
                             </div>
                             
-                            <div id="simpleBlacklistContent" class="tab-panel">
-                                <div class="chips-container" id="simpleBlacklistChips">
-                                    <!-- Blacklist chips will be populated here -->
+                            <div id="simpleWhitelistContent" class="tab-panel">
+                                <div class="chips-container" id="simpleWhitelistChips">
+                                    <!-- Keep chips will be populated here -->
                                 </div>
                             </div>
                         </div>
                         
                         <div class="add-item-container">
                             <div class="input-with-button">
-                                <input type="text" id="simpleAddItemInput" class="add-item-input" placeholder="content to unblock...">
+                                <input type="text" id="simpleAddItemInput" class="add-item-input" placeholder="content to block...">
                                 <button id="simpleSendButton" class="send-button" type="button" title="Send">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <line x1="22" y1="2" x2="11" y2="13"></line>
-                                        <polygon points="22,2 15,22 11,13 2,9"></polygon>
+                                        <path d="M3 3l18 9-18 9v-7l13-2-13-2z"></path>
                                     </svg>
                                 </button>
                             </div>
+                            <button id="simpleSaveButton" class="save-button" type="button" title="Save changes">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20,6 9,17 4,12"></polyline>
+                                </svg>
+                            </button>
                             <button id="simpleResetButton" class="reset-button" type="button" title="Reset to original">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <polyline points="3,6 5,6 21,6"></polyline>
@@ -337,34 +333,38 @@
                 <div class="form-group">
                     <div class="edit-chip-system">
                         <div class="tab-buttons">
-                            <button id="editWhitelistTab" class="tab-button active" type="button">Whitelist</button>
-                            <button id="editBlacklistTab" class="tab-button" type="button">Blacklist</button>
+                            <button id="editBlacklistTab" class="tab-button active" type="button">Block</button>
+                            <button id="editWhitelistTab" class="tab-button" type="button">Keep</button>
                         </div>
                         
                         <div class="tab-content">
-                            <div id="editWhitelistContent" class="tab-panel active">
-                                <div class="chips-container" id="editWhitelistChips">
-                                    <!-- Whitelist chips will be populated here -->
+                            <div id="editBlacklistContent" class="tab-panel active">
+                                <div class="chips-container" id="editBlacklistChips">
+                                    <!-- Block chips will be populated here -->
                                 </div>
                             </div>
                             
-                            <div id="editBlacklistContent" class="tab-panel">
-                                <div class="chips-container" id="editBlacklistChips">
-                                    <!-- Blacklist chips will be populated here -->
+                            <div id="editWhitelistContent" class="tab-panel">
+                                <div class="chips-container" id="editWhitelistChips">
+                                    <!-- Keep chips will be populated here -->
                                 </div>
                             </div>
                         </div>
                         
                         <div class="add-item-container">
                             <div class="input-with-button">
-                                <input type="text" id="editAddItemInput" class="add-item-input" placeholder="content to unblock...">
+                                <input type="text" id="editAddItemInput" class="add-item-input" placeholder="content to block...">
                                 <button id="editSendButton" class="send-button" type="button" title="Send">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <line x1="22" y1="2" x2="11" y2="13"></line>
-                                        <polygon points="22,2 15,22 11,13 2,9"></polygon>
+                                        <path d="M3 3l18 9-18 9v-7l13-2-13-2z"></path>
                                     </svg>
                                 </button>
                             </div>
+                            <button id="editSaveTagsButton" class="save-button" type="button" title="Save changes">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20,6 9,17 4,12"></polyline>
+                                </svg>
+                            </button>
                             <button id="editResetButton" class="reset-button" type="button" title="Reset to original">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <polyline points="3,6 5,6 21,6"></polyline>

@@ -20,8 +20,8 @@ class ExtensionController {
       await this.handleDOMMutation(data);
     });
 
-    this.eventBus.on("message:disable", ({ sendResponse }) => {
-      this.handleDisable(sendResponse);
+    this.eventBus.on("message:disable", ({ revive, sendResponse }) => {
+      this.handleDisable(revive, sendResponse);
     });
 
     this.eventBus.on("message:enable", ({ config, sendResponse }) => {
@@ -79,6 +79,27 @@ class ExtensionController {
       this.notificationManager.setEnabled(config.showBlockCounter);
     }
   }
+
+  /**
+   * Check if toast notifications are enabled by querying background
+   */
+  async isToastEnabled() {
+    try {
+      const response = await this.messageHandler.sendMessageToBackground({
+        type: MESSAGE_TYPES.GET_TOAST_ENABLED
+      });
+
+      if (response.success) {
+        return response.showBlockCounter;
+      } else {
+        console.warn('Failed to get toast enabled state, defaulting to true:', response.error);
+        return true; // Default to enabled if we can't get the setting
+      }
+    } catch (error) {
+      console.error('Error checking toast enabled state:', error);
+      return true; // Default to enabled if there's an error
+    }
+  }
   async enable() {
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
@@ -100,11 +121,13 @@ class ExtensionController {
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
   }
 
-  async disable() {
+  async disable(revive = true) {
     this.isDisabled = true;
     this.domObserver.stopObserving();
     this.clearAnalysisTimeout();
-    await this.elementEffects.restoreAllElements();
+    if (revive) {
+      await this.elementEffects.restoreAllElements();
+    }
     this.gridManager.reset();
     this.contentFingerprint.clear();
     this.notificationManager.hide();
@@ -142,10 +165,9 @@ class ExtensionController {
             id: child.id,
             element: child.element
           }], hidingMethod);
-
           if (hiddenCount > 0) {
-            console.log(`✅ AUTO-HIDDEN: Child ${child.id}`);
-            if (this.configManager.getShowBlockCounter()) {
+            const toastEnabled = await this.isToastEnabled();
+            if (toastEnabled) {
               this.notificationManager.incrementBlockedCount(hiddenCount);
             }
             this.messageHandler.sendMessageToBackground({
@@ -187,7 +209,7 @@ class ExtensionController {
               elementsToStore.push(child.element);
             }
           }
-
+      
           if (elementsToStore.length > 0) {
             this.contentFingerprint.storeFingerprints(elementsToStore);
           }
@@ -201,7 +223,7 @@ class ExtensionController {
   async handleUrlChanged(url) {
     this.clearAnalysisTimeout();
     this.gridManager.reset();
-    this.contentFingerprint.clear();
+    //this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
   }
 
@@ -248,7 +270,8 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            if (this.configManager.getShowBlockCounter()) {
+            const toastEnabled = await this.isToastEnabled();
+            if (toastEnabled) {
               this.notificationManager.incrementBlockedCount(hiddenCount);
             }
             this.messageHandler.sendMessageToBackground({
@@ -305,7 +328,8 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            if (this.configManager.getShowBlockCounter()) {
+            const toastEnabled = await this.isToastEnabled();
+            if (toastEnabled) {
               this.notificationManager.incrementBlockedCount(hiddenCount);
             }
             this.messageHandler.sendMessageToBackground({
@@ -329,7 +353,8 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            if (this.configManager.getShowBlockCounter()) {
+            const toastEnabled = await this.isToastEnabled();
+            if (toastEnabled) {
               this.notificationManager.incrementBlockedCount(hiddenCount);
             }
             this.messageHandler.sendMessageToBackground({
@@ -426,8 +451,8 @@ class ExtensionController {
     }
   }
 
-  handleDisable(sendResponse) {
-    this.disable();
+  handleDisable(revive = true, sendResponse) {
+    this.disable(revive);
     sendResponse(
       this.messageHandler.createResponse(
         true,
@@ -468,6 +493,8 @@ class ExtensionController {
       return;
     }
     const clearedCount = this.elementEffects.clearAllBlurs();
+    
+
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
     if (elementsToHide.length > 0) {
       const deletionResults = this.contentFingerprint.markFingerprintsAsDeleted(

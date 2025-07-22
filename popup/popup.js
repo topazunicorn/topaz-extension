@@ -171,6 +171,18 @@ function setupEventListeners() {
     simpleSendButton.addEventListener('click', handleSimpleSendButtonClick);
   }
   
+  // Simple mode save button
+  const simpleSaveButton = document.getElementById('simpleSaveButton');
+  if (simpleSaveButton) {
+    simpleSaveButton.addEventListener('click', handleSimpleSaveButtonClick);
+  }
+  
+  // Edit mode save tags button
+  const editSaveTagsButton = document.getElementById('editSaveTagsButton');
+  if (editSaveTagsButton) {
+    editSaveTagsButton.addEventListener('click', handleEditSaveTagsButtonClick);
+  }
+  
   // Website pills
   const websitePills = document.querySelectorAll('.website-pill');
   websitePills.forEach(pill => {
@@ -184,10 +196,8 @@ function setupEventListeners() {
 async function handleExtensionToggle() {
   const { state } = window.appState;
   const newEnabled = !state.isExtensionEnabled;
-  
   try {
     const result = await window.backgroundAPI.toggleExtension(newEnabled);
-    
     if (result.success) {
       window.appState.updateState({ isExtensionEnabled: result.enabled });
       window.ui.showNotification({
@@ -554,6 +564,18 @@ function handleSimpleSendButtonClick() {
       addItemToSimpleMode();
     }
   }
+}
+
+// Handle simple mode save button click
+function handleSimpleSaveButtonClick() {
+  console.log('Simple save button clicked - closing popup');
+  window.close();
+}
+
+// Handle edit mode save tags button click
+function handleEditSaveTagsButtonClick() {
+  console.log('Edit save tags button clicked - closing popup');
+  window.close();
 }
 
 // Add tag to current list
