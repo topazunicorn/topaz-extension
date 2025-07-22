@@ -1101,8 +1101,8 @@ body {
 
 .edit-chip-system .reset-button:hover {
     background: var(--border-secondary);
-    color: var(--color-info);
-    border-color: var(--color-info);
+    color: var(--color-error);
+    border-color: var(--color-error);
 }
 
 .edit-chip-system .reset-button:active {
@@ -3068,8 +3068,8 @@ body {
 
 .simple-chip-system .reset-button:hover:not(:disabled) {
     background: var(--border-secondary);
-    color: var(--color-info);
-    border-color: var(--color-info);
+    color: var(--color-error);
+    border-color: var(--color-error);
 }
 
 .simple-chip-system .reset-button:active:not(:disabled) {
