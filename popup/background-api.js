@@ -11,7 +11,8 @@ const MESSAGE_TYPES = {
   HEARTBEAT_PING: 'HEARTBEAT_PING',
   HEARTBEAT_PONG: 'HEARTBEAT_PONG',
   UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
-  RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS'
+  RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
+  ZAP_MODE_TOGGLE: 'ZAP_MODE_TOGGLE'
 };
 
 // Simple message sending with timeout and retry
@@ -222,6 +223,28 @@ const backgroundAPI = {
       };
     } catch (error) {
       console.error('Failed to restore all elements:', error);
+      return { success: false, error: error.message };
+    }
+  },
+  
+  // Toggle zap mode on/off
+  async toggleZapMode() {
+    try {
+      console.log('⚡ Sending zap mode toggle to background...');
+      
+      const response = await sendMessage({
+        type: MESSAGE_TYPES.ZAP_MODE_TOGGLE
+      });
+      
+      console.log('⚡ Background response for zap mode toggle:', response);
+      
+      return {
+        success: response?.success || false,
+        enabled: response?.enabled || false,
+        error: response?.error
+      };
+    } catch (error) {
+      console.error('Failed to toggle zap mode:', error);
       return { success: false, error: error.message };
     }
   }

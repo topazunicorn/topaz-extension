@@ -72,7 +72,8 @@ async function loadInitialData() {
         showBlockCounter: settings.showBlockCounter ?? true,
         profiles: settings.profiles || [],
         blockedCount: settings.blockedCount ?? 0,
-        totalBlocked: settings.totalBlocked ?? 0
+        totalBlocked: settings.totalBlocked ?? 0,
+        isZapModeEnabled: settings.zapModeEnabled ?? false
       });
     } else {
     }
@@ -107,6 +108,15 @@ function setupEventListeners() {
     console.log('✅ Settings button event listener added');
   } else {
     console.warn('⚠️ Settings button element not found');
+  }
+  
+  const zapButton = document.getElementById('zapButton');
+  console.log('⚡ Zap button element:', zapButton);
+  if (zapButton) {
+    zapButton.addEventListener('click', handleZapClick);
+    console.log('✅ Zap button event listener added');
+  } else {
+    console.warn('⚠️ Zap button element not found');
   }
   const editProfilesButton = document.getElementById('editProfilesButton');
   if (editProfilesButton) {
@@ -295,6 +305,37 @@ function handleSettingsOpen() {
   } catch (error) {
     console.error('❌ Error in handleSettingsOpen:', error);
     console.error('Stack trace:', error.stack);
+  }
+}
+
+// Handle zap button click
+async function handleZapClick() {
+  console.log('⚡ Zap button clicked - toggling zap mode');
+  
+  try {
+    const result = await window.backgroundAPI.toggleZapMode();
+    
+    if (result.success) {
+      // Update popup state with new zap mode state
+      window.appState.updateState({ isZapModeEnabled: result.enabled });
+      
+      // Update UI to reflect zap mode state
+      if (window.ui && window.ui.renderZapButton) {
+        window.ui.renderZapButton();
+      }
+      
+      window.ui.showNotification({
+        type: 'success',
+        message: `Zap mode ${result.enabled ? 'enabled' : 'disabled'}`,
+        duration: 2000
+      });
+      console.log('✅ Zap mode toggled successfully:', result.enabled);
+    } else {
+      throw new Error(result.error || 'Failed to toggle zap mode');
+    }
+  } catch (error) {
+    console.error('❌ Failed to toggle zap mode:', error);
+    showError('Failed to toggle zap mode: ' + error.message);
   }
 }
 

@@ -5,6 +5,7 @@ const state = {
   // Extension state
   isExtensionEnabled: true,
   isPowerUserMode: false,
+  isZapModeEnabled: false, // Zap mode state
   
   // User settings
   isCustomizationEnabled: false, // Default to disabled (matches StateManager default)

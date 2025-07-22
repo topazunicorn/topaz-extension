@@ -108,6 +108,7 @@ class BackgroundController {
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
       [MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA]: this.handleAccumulateProfileData.bind(this),
+      [MESSAGE_TYPES.ZAP_MODE_TOGGLE]: this.handleZapModeToggle.bind(this),
       // COMMENTED OUT: Auth functionality disabled
       // [MESSAGE_TYPES.GET_AUTH_STATE]: this.handleGetAuthState.bind(this),
       // [MESSAGE_TYPES.LOGIN]: this.handleLogin.bind(this),
@@ -372,6 +373,59 @@ class BackgroundController {
       success: true,
       message: 'Heartbeat monitoring started'
     };
+  }
+
+  async handleZapModeToggle(message, sender) {
+    try {
+      this.logger.debug('Zap mode toggle requested', {
+        senderId: sender.id,
+        tabId: sender.tab?.id
+      });
+
+      // Get current zap mode state from storage or default to false
+      const currentState = await this.stateManager.getZapModeState() || false;
+      const newState = !currentState;
+
+      // Update zap mode state
+      await this.stateManager.setZapModeState(newState);
+
+      // Send zap mode toggle message to all content scripts
+      const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (activeTab && activeTab.id) {
+        try {
+          await chrome.tabs.sendMessage(activeTab.id, {
+            type: 'ZAP_MODE_TOGGLE',
+            enabled: newState
+          });
+          this.logger.debug('Zap mode message sent to content script', {
+            tabId: activeTab.id,
+            enabled: newState
+          });
+        } catch (error) {
+          this.logger.warn('Failed to send zap mode message to content script', {
+            error: error.message,
+            tabId: activeTab.id
+          });
+        }
+      }
+
+      return {
+        success: true,
+        enabled: newState,
+        message: `Zap mode ${newState ? 'enabled' : 'disabled'}`
+      };
+
+    } catch (error) {
+      this.logger.error('Failed to toggle zap mode', {
+        error: error.message,
+        stack: error.stack
+      });
+
+      return {
+        success: false,
+        error: error.message
+      };
+    }
   }
 
   async handleHeartbeatMonitoringStopped(data) {

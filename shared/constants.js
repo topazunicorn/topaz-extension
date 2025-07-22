@@ -14,6 +14,7 @@ export const MESSAGE_TYPES = {
   UNDO_BLOCK: 'UNDO_BLOCK',
   UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
   RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
+  ZAP_MODE_TOGGLE: 'ZAP_MODE_TOGGLE',
 
   // Extension state
   EXTENSION_TOGGLED: 'EXTENSION_TOGGLED',
@@ -253,7 +254,7 @@ export const DEFAULT_PROFILES = [
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'http://localhost:8000',//'https://topaz-backend-devlo-611481283314.us-west1.run.app',
+  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };

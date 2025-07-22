@@ -62,6 +62,10 @@ class ExtensionController {
       this.handleError(errorMessage, errorType, sendResponse);
     });
 
+    this.eventBus.on("message:zap-mode-toggle", ({ enabled, sendResponse }) => {
+      this.handleZapModeToggle(enabled, sendResponse);
+    });
+
     this.eventBus.on(EVENTS.CONFIG_UPDATED, (config) => {
       this.handleConfigUpdate(config);
     });
@@ -664,6 +668,191 @@ class ExtensionController {
     }
   }
 
+  handleZapModeToggle(enabled, sendResponse) {
+    console.log('⚡ Zap mode toggle received:', enabled);
+    
+    this.isZapModeEnabled = enabled;
+    
+    if (enabled) {
+      this.startZapMode();
+    } else {
+      this.stopZapMode();
+    }
+    
+    if (sendResponse) {
+      sendResponse(this.messageHandler.createResponse(true, `Zap mode ${enabled ? 'enabled' : 'disabled'}`));
+    }
+  }
+
+  startZapMode() {
+    console.log('⚡ Starting zap mode hover detection');
+    
+    // Clear any existing hover detection
+    this.stopZapMode();
+    
+    // Store references for cleanup
+    this.zapModeData = {
+      currentHighlightedElement: null,
+      hoverCheckInterval: null,
+      originalStyles: new Map(),
+      clickPreventionOverlay: null
+    };
+    
+    // Function to highlight an element with orange border
+    const highlightElement = (element) => {
+      if (element && element !== this.zapModeData.currentHighlightedElement) {
+        // Remove previous highlight
+        this.removeHighlight();
+        
+        // Store original styles
+        this.zapModeData.originalStyles.set(element, {
+          outline: element.style.outline,
+          boxShadow: element.style.boxShadow
+        });
+        
+        // Apply new highlight
+        element.style.outline = '3px solid #ff9823';
+        element.style.boxShadow = '0 0 10px rgba(255, 152, 35, 0.5)';
+        
+        this.zapModeData.currentHighlightedElement = element;
+      }
+    };
+    
+    // Function to remove highlight
+    this.removeHighlight = () => {
+      if (this.zapModeData.currentHighlightedElement) {
+        const element = this.zapModeData.currentHighlightedElement;
+        const originalStyles = this.zapModeData.originalStyles.get(element);
+        
+        if (originalStyles) {
+          element.style.outline = originalStyles.outline;
+          element.style.boxShadow = originalStyles.boxShadow;
+          this.zapModeData.originalStyles.delete(element);
+        }
+        
+        this.zapModeData.currentHighlightedElement = null;
+      }
+    };
+    
+    // Function to check hover every 100ms
+    const checkHover = () => {
+      // Temporarily hide overlay to allow elementFromPoint to detect underlying elements
+      if (this.zapModeData.clickPreventionOverlay) {
+        this.zapModeData.clickPreventionOverlay.style.pointerEvents = 'none';
+      }
+      
+      const hoveredElement = document.elementFromPoint(this.lastMouseX || 0, this.lastMouseY || 0);
+      console.log("hoveredElement",hoveredElement)
+      
+      // Restore overlay immediately after detection
+      if (this.zapModeData.clickPreventionOverlay) {
+        this.zapModeData.clickPreventionOverlay.style.pointerEvents = 'auto';
+      }
+      
+      if (hoveredElement) {
+        // Use GridDetector to find the card ancestor
+        const cardAncestor = this.gridManager.gridDetector.findCardAncestor(hoveredElement);
+        
+        if (cardAncestor) {
+          highlightElement(cardAncestor);
+        } else {
+          this.removeHighlight();
+        }
+      } else {
+        this.removeHighlight();
+      }
+    };
+    
+    // Track mouse position
+    this.zapModeMouseHandler = (event) => {
+      this.lastMouseX = event.clientX;
+      this.lastMouseY = event.clientY;
+    };
+    
+    // Create click prevention overlay
+    this.zapModeData.clickPreventionOverlay = document.createElement('div');
+    this.zapModeData.clickPreventionOverlay.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 999999;
+      pointer-events: auto;
+      background: transparent;
+      cursor: crosshair;
+    `;
+    document.body.appendChild(this.zapModeData.clickPreventionOverlay);
+    
+    // Add click prevention handler
+    this.zapModeClickPrevention = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      return false;
+    };
+    
+    // Block all click events on the overlay and document
+    this.zapModeData.clickPreventionOverlay.addEventListener('click', this.zapModeClickPrevention, true);
+    this.zapModeData.clickPreventionOverlay.addEventListener('mousedown', this.zapModeClickPrevention, true);
+    this.zapModeData.clickPreventionOverlay.addEventListener('mouseup', this.zapModeClickPrevention, true);
+    document.addEventListener('click', this.zapModeClickPrevention, true);
+    document.addEventListener('mousedown', this.zapModeClickPrevention, true);
+    document.addEventListener('mouseup', this.zapModeClickPrevention, true);
+    
+    // Start tracking mouse position
+    document.addEventListener('mousemove', this.zapModeMouseHandler, { passive: true });
+    
+    // Start hover checking interval
+    this.zapModeData.hoverCheckInterval = setInterval(checkHover, 1000);
+    
+    console.log('⚡ Zap mode hover detection started with click prevention');
+  }
+
+  stopZapMode() {
+    console.log('⚡ Stopping zap mode hover detection');
+    
+    if (this.zapModeData) {
+      // Clear interval
+      if (this.zapModeData.hoverCheckInterval) {
+        clearInterval(this.zapModeData.hoverCheckInterval);
+        this.zapModeData.hoverCheckInterval = null;
+      }
+      
+      // Remove highlight
+      this.removeHighlight();
+      
+      // Remove click prevention overlay
+      if (this.zapModeData.clickPreventionOverlay) {
+        this.zapModeData.clickPreventionOverlay.remove();
+        this.zapModeData.clickPreventionOverlay = null;
+      }
+      
+      // Clear stored data
+      this.zapModeData = null;
+    }
+    
+    // Remove click prevention handlers
+    if (this.zapModeClickPrevention) {
+      document.removeEventListener('click', this.zapModeClickPrevention, true);
+      document.removeEventListener('mousedown', this.zapModeClickPrevention, true);
+      document.removeEventListener('mouseup', this.zapModeClickPrevention, true);
+      this.zapModeClickPrevention = null;
+    }
+    
+    // Remove mouse handler
+    if (this.zapModeMouseHandler) {
+      document.removeEventListener('mousemove', this.zapModeMouseHandler);
+      this.zapModeMouseHandler = null;
+    }
+    
+    // Clear mouse position
+    this.lastMouseX = null;
+    this.lastMouseY = null;
+    
+    console.log('⚡ Zap mode hover detection stopped');
+  }
+
   destroy() {
     this.disable();
     this.configManager.destroy();
@@ -672,7 +861,5 @@ class ExtensionController {
     this.messageHandler.destroy();
     this.notificationManager.destroy();
     this.elementEffects.destroy();
-    this.contentFingerprint.clear();
-    this.eventBus.destroy();
   }
 }

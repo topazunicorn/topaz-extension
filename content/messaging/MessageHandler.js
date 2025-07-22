@@ -51,6 +51,10 @@ class MessageHandler {
         this.handleUrlChanged(message, sendResponse);
         break;
         
+      case 'ZAP_MODE_TOGGLE':
+        this.handleZapModeToggle(message, sendResponse);
+        break;
+        
       default:
         sendResponse(this.createResponse(false, `Unknown message type: ${message.type}`));
     }
@@ -127,6 +131,13 @@ class MessageHandler {
   handleUrlChanged(message, sendResponse) {
     this.eventBus.emit('message:url-changed', { 
       url: message.url, 
+      sendResponse 
+    });
+  }
+
+  handleZapModeToggle(message, sendResponse) {
+    this.eventBus.emit('message:zap-mode-toggle', { 
+      enabled: message.enabled, 
       sendResponse 
     });
   }

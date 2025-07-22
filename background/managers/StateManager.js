@@ -613,7 +613,8 @@ class StateManager {
         profiles: [...this.state.profiles], // Return a copy
         isPowerUserMode: this.state.isPowerUserMode,
         customizationToggle: this.state.customizationToggle,
-        showBlockCounter: this.state.showBlockCounter
+        showBlockCounter: this.state.showBlockCounter,
+        zapModeEnabled: this.state.zapModeEnabled
       };
 
       this.logger.info('User settings retrieved', {
@@ -622,7 +623,8 @@ class StateManager {
         enabledProfiles: settings.profiles.filter(p => p.isEnabled).map(p => p.profileName),
         isPowerUserMode: settings.isPowerUserMode,
         customizationToggle: settings.customizationToggle,
-        showBlockCounter: settings.showBlockCounter
+        showBlockCounter: settings.showBlockCounter,
+        zapModeEnabled: settings.zapModeEnabled
       });
 
       return settings;
@@ -806,6 +808,30 @@ class StateManager {
    */
   isShowBlockCounterEnabled() {
     return this.state.showBlockCounter;
+  }
+
+  /**
+   * Set zap mode state
+   */
+  async setZapModeState(enabled) {
+    try {
+      this.state.zapModeEnabled = enabled;
+      await this.saveExtensionState();
+      this.logger.info('Zap mode state updated', { enabled });
+    } catch (error) {
+      this.logger.error('Failed to set zap mode state', {
+        error: error.message,
+        enabled
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Get zap mode state
+   */
+  getZapModeState() {
+    return this.state.zapModeEnabled || false;
   }
 
 

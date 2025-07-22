@@ -9,6 +9,8 @@ const elements = {
   enableToggle: null,
   toggleStatus: null,
   settingsButton: null,
+  zapButton: null,
+  zapText: null,
   editProfilesButton: null,
   profilesSection: null,
   profilesGrid: null,
@@ -51,6 +53,8 @@ function cacheElements() {
   elements.enableToggle = document.getElementById('enableToggle');
   elements.toggleStatus = document.getElementById('toggleStatus');
   elements.settingsButton = document.getElementById('settingsButton');
+  elements.zapButton = document.getElementById('zapButton');
+  elements.zapText = document.getElementById('zapText');
   elements.editProfilesButton = document.getElementById('editProfilesButton');
   elements.profilesSection = document.getElementById('profilesSection');
   elements.profilesGrid = elements.profilesSection?.querySelector('.profiles-grid');
@@ -94,6 +98,9 @@ function renderCurrentView() {
   
   // Update extension toggle
   renderExtensionToggle();
+  
+  // Update zap button
+  renderZapButton();
   
   // Update stats
   renderStats();
@@ -1160,12 +1167,28 @@ function showNotification(config) {
   }, config.duration || 3000);
 }
 
+// Render zap button state
+function renderZapButton() {
+  const { state } = window.appState;
+  
+  if (!elements.zapButton || !elements.zapText) return;
+  
+  if (state.isZapModeEnabled) {
+    elements.zapButton.classList.add('zap-active');
+    elements.zapText.classList.remove('hidden');
+  } else {
+    elements.zapButton.classList.remove('zap-active');
+    elements.zapText.classList.add('hidden');
+  }
+}
+
 // Export for use in other files
 window.ui = {
   cacheElements,
   renderCurrentView,
   renderExtensionToggle,
   renderStats,
+  renderZapButton,
   showMainView,
   showEditView,
   renderProfilesGrid,
