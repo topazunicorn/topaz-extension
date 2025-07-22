@@ -105,20 +105,14 @@ class NotificationManager {
     notification.addEventListener('click', () => this.hide());
     notification.addEventListener('mouseover', () => this.hide());
 
-    const logo = document.createElement('img');
-    logo.className = 'topaz-notification-logo';
-    logo.src = chrome.runtime.getURL('topaz.svg');
-    logo.alt = 'Topaz';
-
     const content = document.createElement('div');
     content.className = 'topaz-notification-content';
 
     const title = document.createElement('div');
     title.className = 'topaz-notification-title';
-    title.innerHTML = 'Topaz Block <span class="topaz-notification-counter">0</span>';
+    title.innerHTML = '<span class="topaz-notification-counter">0</span> items removed';
 
     content.appendChild(title);
-    notification.appendChild(logo);
     notification.appendChild(content);
 
     return notification;
@@ -262,11 +256,6 @@ class NotificationManager {
     notification.addEventListener('click', () => this.hide());
     notification.addEventListener('mouseover', () => this.hide());
 
-    const logo = document.createElement('img');
-    logo.className = 'topaz-notification-logo';
-    logo.src = chrome.runtime.getURL('topaz.svg');
-    logo.alt = 'Topaz';
-
     const content = document.createElement('div');
     content.className = 'topaz-notification-content';
 
@@ -280,7 +269,6 @@ class NotificationManager {
     
     content.appendChild(title);
     content.appendChild(message);
-    notification.appendChild(logo);
     notification.appendChild(content);
 
     return notification;
