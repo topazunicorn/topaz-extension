@@ -223,7 +223,7 @@ export const DEFAULT_PROFILES = [
     customWhitelist: [],
     customBlacklist: [],
     allowedWebsites: ['twitter.com', 'x.com'],
-    isEnabled: false,
+    isEnabled: true,
     colour: "#1da1f2",
     isDefault: true
   },
@@ -234,7 +234,7 @@ export const DEFAULT_PROFILES = [
     customWhitelist: [],
     customBlacklist: [],
     allowedWebsites: ['linkedin.com'],
-    isEnabled: false,
+    isEnabled: true,
     colour: "#0077b5",
     isDefault: true
   },
@@ -245,7 +245,7 @@ export const DEFAULT_PROFILES = [
     customWhitelist: [],
     customBlacklist: [],
     allowedWebsites: ['reddit.com'],
-    isEnabled: false,
+    isEnabled: true,
     colour: "#ff4500",
     isDefault: true
   }

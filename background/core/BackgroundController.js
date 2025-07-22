@@ -37,9 +37,6 @@ class BackgroundController {
       // Initialize state manager
       await this.stateManager.initialize();
 
-      // Initialize tab manager
-      await this.tabManager.initialize();
-
       this.logger.info('Background script initialized successfully');
     } catch (error) {
       this.logger.error('Failed to initialize background script', error);
@@ -567,6 +564,7 @@ class BackgroundController {
 
     const allProfiles = this.stateManager.getProfiles();
     const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+    
     if (enabledProfiles.length === 0) {
       this.logger.debug('No enabled profiles found');
       return {
