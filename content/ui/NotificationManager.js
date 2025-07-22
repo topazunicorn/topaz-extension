@@ -11,11 +11,6 @@ class NotificationManager {
     this.enabled = true;
   }
 
-  /**
-   * Show notification with blocked count
-   * @param {number} count - Number of items blocked
-   * @param {number} startValue - Starting value for animation
-   */
   show(count, startValue = null) {
     if (!this.enabled) return;
     
@@ -108,21 +103,16 @@ class NotificationManager {
     notification.className = CSS_CLASSES.NOTIFICATION;
 
     notification.addEventListener('click', () => this.hide());
-
-    const logo = document.createElement('img');
-    logo.className = 'topaz-notification-logo';
-    logo.src = chrome.runtime.getURL('topaz.svg');
-    logo.alt = 'Topaz';
+    notification.addEventListener('mouseover', () => this.hide());
 
     const content = document.createElement('div');
     content.className = 'topaz-notification-content';
 
     const title = document.createElement('div');
     title.className = 'topaz-notification-title';
-    title.innerHTML = 'Topaz Block <span class="topaz-notification-counter">0</span>';
+    title.innerHTML = '<span class="topaz-notification-counter">0</span> items removed';
 
     content.appendChild(title);
-    notification.appendChild(logo);
     notification.appendChild(content);
 
     return notification;
@@ -259,22 +249,12 @@ class NotificationManager {
     this.resetFadeTimeout();
   }
 
-  /**
-   * Create error notification DOM element
-   * @param {string} errorMessage - Error message to display
-   * @param {string} errorType - Type of error
-   * @returns {HTMLElement} Error notification element
-   */
   createErrorNotificationElement(errorMessage, errorType) {
     const notification = document.createElement('div');
     notification.className = `${CSS_CLASSES.NOTIFICATION} ${CSS_CLASSES.NOTIFICATION_ERROR}`;
 
     notification.addEventListener('click', () => this.hide());
-
-    const logo = document.createElement('img');
-    logo.className = 'topaz-notification-logo';
-    logo.src = chrome.runtime.getURL('topaz.svg');
-    logo.alt = 'Topaz';
+    notification.addEventListener('mouseover', () => this.hide());
 
     const content = document.createElement('div');
     content.className = 'topaz-notification-content';
@@ -289,7 +269,6 @@ class NotificationManager {
     
     content.appendChild(title);
     content.appendChild(message);
-    notification.appendChild(logo);
     notification.appendChild(content);
 
     return notification;

@@ -1,11 +1,7 @@
-/**
- * Pure grid detection logic - no state management
- * NOW with dynamic programming (memoization) :)
- */
+
 class GridDetector {
   constructor() {
     this.tagsToIgnore = [];
-    // Memoization caches to store results of expensive computations
     this.signatureCache = new Map();
     this.ancestorCache = new Map();
   }
@@ -27,11 +23,7 @@ class GridDetector {
       ...HARDCODED_TAGS_TO_IGNORE,
       ...this.tagsToIgnore
     ];
-
     for (const element of allElements) {
-      // Skip invisible or already processed elements
-      if (element.offsetWidth === 0 || element.offsetHeight === 0) continue;
-
       // Check if element matches any CSS selector to ignore
       if (this.matchesAnySelector(element, allSelectorsToIgnore)) {
         continue;
@@ -212,9 +204,11 @@ class GridDetector {
         continue;
       }
 
+      /* 
       if (child.offsetParent === null) {
         continue;
       }
+      */
 
       validChildren.push(child);
     }
