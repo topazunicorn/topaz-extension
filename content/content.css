@@ -420,12 +420,12 @@
     }
     to {
         opacity: 0;
-        transform: translateY(-10px);
+        transform: translateY(-5px);
     }
 }
 
 .topaz-notification-hiding {
-    animation: topaz-notification-fadeout 0.5s forwards;
+    animation: topaz-notification-fadeout 0.2s forwards;
 }
 
 /* Error notification styles */

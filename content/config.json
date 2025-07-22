@@ -41,6 +41,7 @@
     ".ytSuggestionComponentSuggestion",
     "ytd-popup-container *",
     "ytd-miniplayer *",
+    "ytd-player *",
     "ytd-comments *",
     "yt-live-chat-app *",
     "ytd-playlist-panel-renderer *"
