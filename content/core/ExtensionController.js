@@ -411,6 +411,7 @@ class ExtensionController {
       const response = await this.messageHandler
         .sendMessageToBackground({
           type: MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED,
+          currentUrl: window.location.href,
           gridStructure: null, // Not needed for the check
         });
 

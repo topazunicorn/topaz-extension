@@ -571,7 +571,7 @@ class BackgroundController {
         analysisRequired: false
       };
     }
-    const url = sender.tab?.url;
+    const url = message.currentUrl || sender.tab?.url;
     if (!url) {
       this.logger.warn('No URL available for analysis requirement check');
       return {
