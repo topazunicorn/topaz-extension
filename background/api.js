@@ -15,6 +15,9 @@ class API {
     //   isAuthenticated: false,
     //   user: null,
     // };
+
+    // VisitorID storage key
+    this.VISITOR_ID_KEY = "topaz_visitor_id";
   }
 
   // COMMENTED OUT: Auth functionality disabled
@@ -215,6 +218,41 @@ class API {
   // }
 
   // =============================================================================
+  // VISITOR ID METHODS
+  // =============================================================================
+
+  /**
+   * Generate a random visitor ID
+   * @returns {string} Random visitor ID
+   */
+  generateVisitorId() {
+    return 'visitor_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now().toString(36);
+  }
+
+  /**
+   * Get or create visitor ID from storage
+   * @returns {Promise<string>} Visitor ID
+   */
+  async getVisitorId() {
+    try {
+      const result = await chrome.storage.local.get([this.VISITOR_ID_KEY]);
+      
+      if (result[this.VISITOR_ID_KEY]) {
+        return result[this.VISITOR_ID_KEY];
+      }
+
+      // Generate new visitor ID if none exists
+      const newVisitorId = this.generateVisitorId();
+      await chrome.storage.local.set({ [this.VISITOR_ID_KEY]: newVisitorId });
+      return newVisitorId;
+    } catch (error) {
+      console.error("❌ API: Failed to get/set visitor ID:", error);
+      // Return a temporary ID if storage fails
+      return this.generateVisitorId();
+    }
+  }
+
+  // =============================================================================
   // API METHODS
   // =============================================================================
 
@@ -225,11 +263,14 @@ class API {
     console.log(`🌐 API: Blacklist (${blacklist.length} items):`, blacklist);
 
     try {
+      const visitorId = await this.getVisitorId();
+      
       const requestBody = {
         gridStructure: gridStructure,
         currentUrl: currentUrl,
         whitelist: whitelist,
-        blacklist: blacklist
+        blacklist: blacklist,
+        visitorId: visitorId
       };
 
       console.log(`🌐 API: Request body:`, JSON.stringify(requestBody, null, 2));
