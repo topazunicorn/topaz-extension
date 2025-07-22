@@ -103,6 +103,7 @@ class NotificationManager {
     notification.className = CSS_CLASSES.NOTIFICATION;
 
     notification.addEventListener('click', () => this.hide());
+    notification.addEventListener('mouseover', () => this.hide());
 
     const logo = document.createElement('img');
     logo.className = 'topaz-notification-logo';
@@ -259,6 +260,7 @@ class NotificationManager {
     notification.className = `${CSS_CLASSES.NOTIFICATION} ${CSS_CLASSES.NOTIFICATION_ERROR}`;
 
     notification.addEventListener('click', () => this.hide());
+    notification.addEventListener('mouseover', () => this.hide());
 
     const logo = document.createElement('img');
     logo.className = 'topaz-notification-logo';
