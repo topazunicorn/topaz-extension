@@ -140,8 +140,8 @@ class ElementEffects {
           break;
 
         case HIDING_METHODS.HIGHLIGHTING:
-          element.style.border = "3px solid #ff6b6b";
-          element.style.borderRadius = "8px";
+          element.style.outline = "3px solid #ff6b6b";
+          element.style.outlineOffset = "2px";
           element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
           element.setAttribute(
             DATA_ATTRIBUTES.STATE.replace("data-", ""),
@@ -238,8 +238,8 @@ class ElementEffects {
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
         // Remove highlighting from individual element
-        element.style.removeProperty("border");
-        element.style.removeProperty("border-radius");
+        element.style.removeProperty("outline");
+        element.style.removeProperty("outline-offset");
         element.style.removeProperty("box-shadow");
       }
 
@@ -336,8 +336,8 @@ class ElementEffects {
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
         // Remove highlighting from individual element
-        element.style.removeProperty("border");
-        element.style.removeProperty("border-radius");
+        element.style.removeProperty("outline");
+        element.style.removeProperty("outline-offset");
         element.style.removeProperty("box-shadow");
         wasRestored = true;
       }
