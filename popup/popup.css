@@ -149,7 +149,7 @@ body {
 
 .container {
     height: 100%;
-    padding-top: var(--space-4xl);
+    /*padding-top: var(--space-4xl);*/
     padding-right: var(--space-xl);
     padding-bottom: var(--space-3xl);
     padding-left: var(--space-xl);
@@ -165,10 +165,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    position: absolute;
-    top: var(--space-lg);
-    left: var(--space-xl);
-    right: var(--space-xl);
+    padding-left: 6px;
     z-index: var(--z-overlay);
 }
 
@@ -194,7 +191,7 @@ body {
 
 .settings-button:hover {
     color: var(--color-primary);
-    background: var(--color-primary-light);
+    /*background: var(--color-primary-light);*/
 }
 
 .settings-button:active {
@@ -295,10 +292,11 @@ body {
 /* Toggle Section */
 .toggle-section {
     display: flex;
+    padding-top: 0px;
     flex-direction: column;
     align-items: center;
     gap: var(--space-md);
-    padding: var(--space-2xl) 0 var(--space-md) 0;
+    padding-bottom: var(--space-md);
     margin: 0 var(--space-md);
 }
 
