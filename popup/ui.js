@@ -83,7 +83,6 @@ function cacheElements() {
   elements.editBlacklistChips = document.getElementById('editBlacklistChips');
   elements.editAddItemInput = document.getElementById('editAddItemInput');
   elements.editSendButton = document.getElementById('editSendButton');
-  elements.editSaveTagsButton = document.getElementById('editSaveTagsButton');
   elements.editResetButton = document.getElementById('editResetButton');
   elements.websitePills = document.querySelectorAll('.website-pill');
 }
@@ -842,11 +841,11 @@ async function renderEditForm() {
   }
   
   // Set active tab
-  await setActiveTab(state.activeTab || 'whitelist');
+  await setActiveTab(state.activeTab || 'blacklist');
   
   // Set initial placeholder text based on active tab
   if (elements.editAddItemInput) {
-    const activeTab = state.activeTab || 'whitelist';
+    const activeTab = state.activeTab || 'blacklist';
     if (activeTab === 'whitelist') {
       elements.editAddItemInput.placeholder = 'content to unblock...';
     } else {

@@ -177,11 +177,7 @@ function setupEventListeners() {
     simpleSaveButton.addEventListener('click', handleSimpleSaveButtonClick);
   }
   
-  // Edit mode save tags button
-  const editSaveTagsButton = document.getElementById('editSaveTagsButton');
-  if (editSaveTagsButton) {
-    editSaveTagsButton.addEventListener('click', handleEditSaveTagsButtonClick);
-  }
+
   
   // Website pills
   const websitePills = document.querySelectorAll('.website-pill');
@@ -378,7 +374,7 @@ function startEditMode(profileName = null) {
     isEditMode: true,
     editingProfile: profileName,
     tempProfileData: tempData,
-    activeTab: 'whitelist'
+    activeTab: 'blacklist'
   });
 }
 
@@ -572,11 +568,7 @@ function handleSimpleSaveButtonClick() {
   window.close();
 }
 
-// Handle edit mode save tags button click
-function handleEditSaveTagsButtonClick() {
-  console.log('Edit save tags button clicked - closing popup');
-  window.close();
-}
+
 
 // Add tag to current list
 function addTag(tag) {
