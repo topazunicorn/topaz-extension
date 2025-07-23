@@ -85,11 +85,8 @@ class GridDetector {
     ) {
       currentNode = currentNode.parentElement;
       if (currentNode.tagName === "BODY" || currentNode.tagName === "HTML") break;
-
-      // Ignore elements that are nearly the width of the viewport
       const elementWidth = currentNode.getBoundingClientRect().width;
       if (elementWidth / viewportWidth > 0.9) continue;
-
       const parent = currentNode.parentElement;
       if (!parent) continue;
 
