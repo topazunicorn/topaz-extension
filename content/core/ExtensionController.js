@@ -129,79 +129,42 @@ class ExtensionController {
     }
   }
   async enable() {
-    console.log("🔍 [TOPAZ ENABLE] =================================");
-    console.log("🔍 [TOPAZ ENABLE] ExtensionController.enable() called");
-    console.log("🔍 [TOPAZ ENABLE] Timestamp:", new Date().toISOString());
-    console.log("🔍 [TOPAZ ENABLE] Current URL:", window.location.href);
-    console.log("🔍 [TOPAZ ENABLE] =================================");
-    
-    // Add extension context validation
-    console.log("🔍 [TOPAZ ENABLE] Checking Chrome runtime...");
-    console.log("🔍 [TOPAZ ENABLE] Chrome runtime exists:", !!chrome.runtime);
-    console.log("🔍 [TOPAZ ENABLE] Chrome runtime ID:", chrome.runtime?.id);
-    
     if (!chrome.runtime || !chrome.runtime.id) {
-      console.error("🔍 [TOPAZ ENABLE] ❌ Extension context invalidated, cannot proceed");
       this.isDisabled = true;
       return;
     }
-    console.log("🔍 [TOPAZ ENABLE] ✅ Chrome runtime validation passed");
     
-    console.log("🔍 [TOPAZ ENABLE] Checking extension enabled state...");
     try {
       const result = await this.getStorageWithRetry(['extensionEnabled'], 3);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-      console.log("🔍 [TOPAZ ENABLE] Extension enabled check result:", { result, isExtensionEnabled });
 
       if (!isExtensionEnabled) {
-        console.log("🔍 [TOPAZ ENABLE] ❌ Extension is disabled globally, exiting");
         this.isDisabled = true;
         return;
       }
-      console.log("🔍 [TOPAZ ENABLE] ✅ Extension is enabled globally");
     } catch (error) {
-      console.warn("🔍 [TOPAZ ENABLE] ⚠️ Error checking extension enabled state, continuing with default:", error.message);
       // Continue with default enabled state rather than failing
     }
     
-    console.time("[blur timing debug] enable duration");
     this.isDisabled = false;
-    console.log("🔍 [TOPAZ ENABLE] Setting isDisabled to false");
     
-    console.log("🔍 [TOPAZ ENABLE] Loading configuration...");
-    console.log("🔍 [TOPAZ ENABLE] Calling configManager.setConfigFromUrl with:", window.location.href);
     try {
       await this.configManager.setConfigFromUrl(window.location.href);
-      console.log("🔍 [TOPAZ ENABLE] ✅ Configuration loaded successfully");
     } catch (error) {
-      console.warn("🔍 [TOPAZ ENABLE] ⚠️ Config loading failed, continuing with defaults:", error.message);
-      console.warn("🔍 [TOPAZ ENABLE] Error stack:", error.stack);
       // Continue with default config - don't let config failures stop initialization
     }
     
-    console.log("🔍 [TOPAZ ENABLE] Checking if extraction should be skipped...");
     const shouldSkip = this.configManager.shouldSkipExtraction();
-    console.log("🔍 [TOPAZ ENABLE] shouldSkipExtraction result:", shouldSkip);
-    console.log("🔍 [TOPAZ ENABLE] Current config:", this.configManager.getConfig());
     
     if (!shouldSkip) {
-      console.log("🔍 [TOPAZ ENABLE] ✅ Proceeding with performInitialExtraction");
       try {
         await this.performInitialExtraction();
-        console.log("🔍 [TOPAZ ENABLE] ✅ performInitialExtraction completed successfully");
       } catch (error) {
-        console.error("🔍 [TOPAZ ENABLE] ❌ performInitialExtraction failed:", error);
-        console.error("🔍 [TOPAZ ENABLE] Error stack:", error.stack);
+        // Silent fail
       }
-    } else {
-      console.log("🔍 [TOPAZ ENABLE] ⏭️ Skipping extraction due to config (skipExtraction: true)");
     }
     
-    console.log("🔍 [TOPAZ ENABLE] Emitting EXTENSION_ENABLED event");
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
-    console.log("🔍 [TOPAZ ENABLE] =================================");
-    console.log("🔍 [TOPAZ ENABLE] ExtensionController.enable() completed");
-    console.log("🔍 [TOPAZ ENABLE] =================================");
   }
 
   async disable(revive = true) {
@@ -218,103 +181,48 @@ class ExtensionController {
   }
 
   async performInitialExtraction() {
-    console.log("🔍 [TOPAZ EXTRACT] =================================");
-    console.log("🔍 [TOPAZ EXTRACT] performInitialExtraction() started");
-    console.log("🔍 [TOPAZ EXTRACT] Timestamp:", new Date().toISOString());
-    console.log("🔍 [TOPAZ EXTRACT] Current URL:", window.location.href);
-    console.log("🔍 [TOPAZ EXTRACT] =================================");
     try {
-      // Clear tracking of analyzed elements for new cycle
-      console.log("🔍 [TOPAZ EXTRACT] Clearing elements analyzed in current cycle...");
       this.elementsAnalyzedInCurrentCycle.clear();
-      console.log("🔍 [TOPAZ EXTRACT] Elements tracking cleared");
       
-      console.log("🔍 [TOPAZ EXTRACT] Checking if analysis is required...");
       let analysisRequired;
       try {
         analysisRequired = await this.checkAnalysisRequired();
-        console.log("🔍 [TOPAZ EXTRACT] checkAnalysisRequired result:", analysisRequired);
       } catch (error) {
-        console.error("🔍 [TOPAZ EXTRACT] ❌ checkAnalysisRequired failed:", error);
-        if (error && error.stack) {
-          console.error("🔍 [TOPAZ EXTRACT] checkAnalysisRequired stack:", error.stack);
-        }
         analysisRequired = true; // Default to true on error
-        console.log("🔍 [TOPAZ EXTRACT] Defaulting to analysis required due to error");
       }
       
       if (!analysisRequired) {
-        console.log("🔍 [TOPAZ EXTRACT] ⏭️ Analysis not required, exiting performInitialExtraction");
         return;
       }
-      console.log("🔍 [TOPAZ EXTRACT] ✅ Analysis required, proceeding with extraction");
       
-      console.log("🔍 [TOPAZ EXTRACT] Finding all grid containers...");
       let foundGrids;
       try {
         foundGrids = this.gridManager.findAllGridContainers();
-        console.log("🔍 [TOPAZ EXTRACT] ✅ Grid container search completed");
-        console.log("🔍 [TOPAZ EXTRACT] Found grids:", foundGrids?.length || 0);
       } catch (error) {
-        console.error("🔍 [TOPAZ EXTRACT] ❌ Grid container search failed:", error);
-        if (error && error.stack) {
-          console.error("🔍 [TOPAZ EXTRACT] Grid container search stack:", error.stack);
-        }
         return;
       }
 
-      console.log("🔍 [TOPAZ EXTRACT] Getting elements to blur...");
       let elementsToBlur;
       try {
         elementsToBlur = this.gridManager.getElementsToBlur();
-        console.log("🔍 [TOPAZ EXTRACT] Elements to blur count:", elementsToBlur.length);
-        console.log("🔍 [TOPAZ EXTRACT] Elements to blur sample:", elementsToBlur.slice(0, 3).map(el => ({
-          id: el.id,
-          tagName: el.element?.tagName,
-          className: el.element?.className?.substring(0, 50)
-        })));
       } catch (error) {
-        console.error("🔍 [TOPAZ EXTRACT] ❌ Failed to get elements to blur:", error);
-        if (error && error.stack) {
-          console.error("🔍 [TOPAZ EXTRACT] getElementsToBlur stack:", error.stack);
-        }
         elementsToBlur = [];
       }
 
-      console.log("🔍 [TOPAZ EXTRACT] Blurring elements...");
-      console.log("[blur timing debug] About to blur", elementsToBlur.length, "elements");
       let blurredCount = 0;
       try {
         blurredCount = this.elementEffects.blurElements(elementsToBlur);
-        console.log("🔍 [TOPAZ EXTRACT] ✅ Blurred", blurredCount, "elements successfully");
-        console.log("[blur timing debug] Blurred", blurredCount, "elements successfully");
       } catch (error) {
-        console.error("🔍 [TOPAZ EXTRACT] ❌ Failed to blur elements:", error);
-        if (error && error.stack) {
-          console.error("🔍 [TOPAZ EXTRACT] blurElements stack:", error.stack);
-        }
+        // Silent fail
       }
-      console.timeEnd("[blur timing debug] DOM content loaded to blur completion");
 
-      console.log("🔍 [TOPAZ EXTRACT] Getting all grids for analysis...");
       let allGrids;
       try {
         allGrids = this.gridManager.getAllGrids();
-        console.log("🔍 [TOPAZ EXTRACT] Total grids for analysis:", allGrids.length);
-        console.log("🔍 [TOPAZ EXTRACT] Grid summary:", allGrids.map(grid => ({
-          id: grid.id,
-          childrenCount: grid.children?.length || 0,
-          element: grid.element?.tagName
-        })));
       } catch (error) {
-        console.error("🔍 [TOPAZ EXTRACT] ❌ Failed to get all grids:", error);
-        if (error && error.stack) {
-          console.error("🔍 [TOPAZ EXTRACT] getAllGrids stack:", error.stack);
-        }
         allGrids = [];
       }
       
-      console.log("🔍 [TOPAZ EXTRACT] Building grid structure for analysis...");
       const gridStructure = {
         timestamp: new Date().toISOString(),
         totalGrids: 0,
@@ -328,10 +236,6 @@ class ExtensionController {
             try {
               autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
             } catch (error) {
-              console.error("🔍 [TOPAZ EXTRACT] ❌ Error in checkForAutoDelete for child:", child, error);
-              if (error && error.stack) {
-                console.error("🔍 [TOPAZ EXTRACT] checkForAutoDelete stack:", error.stack);
-              }
               autoDeleteResult = { shouldDelete: false };
             }
             if (autoDeleteResult.shouldDelete) {
@@ -342,27 +246,15 @@ class ExtensionController {
                   id: child.id,
                   element: child.element
                 }], hidingMethod);
-                if (hiddenCount > 0) {
-                  // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
-                }
               } catch (error) {
-                console.error("🔍 [TOPAZ EXTRACT] ❌ Error hiding element for auto-delete:", error);
-                if (error && error.stack) {
-                  console.error("🔍 [TOPAZ EXTRACT] hideElements stack:", error.stack);
-                }
+                // Silent fail
               }
             } else {
-              // Include ALL grid children regardless of fingerprint status for re-analysis
               childrenToAnalyze.push(child);
-              // Track that this element was sent for analysis
               let elementState;
               try {
                 elementState = this.elementEffects.getElementState(child.element);
               } catch (error) {
-                console.error("🔍 [TOPAZ EXTRACT] ❌ Error getting element state:", error);
-                if (error && error.stack) {
-                  console.error("🔍 [TOPAZ EXTRACT] getElementState stack:", error.stack);
-                }
                 elementState = {};
               }
               this.elementsAnalyzedInCurrentCycle.set(child.id, {
@@ -386,32 +278,18 @@ class ExtensionController {
           }
         }
       } catch (error) {
-        console.error("🔍 [TOPAZ EXTRACT] ❌ Error building grid structure:", error);
-        if (error && error.stack) {
-          console.error("🔍 [TOPAZ EXTRACT] build grid structure stack:", error.stack);
-        }
+        // Silent fail
       }
 
       gridStructure.totalGrids = gridStructure.grids.length;
-      console.log("🔍 [TOPAZ DEBUG] Final grid structure:", gridStructure.totalGrids, "grids to analyze");
-
-      console.log("🔍 [TOPAZ EXTRACT] Grid structure analysis complete:");
-      console.log("🔍 [TOPAZ EXTRACT] Total grids to analyze:", gridStructure.totalGrids);
-      console.log("🔍 [TOPAZ EXTRACT] Grid structure:", JSON.stringify(gridStructure, null, 2));
 
       if (gridStructure.totalGrids > 0) {
-        console.log("🔍 [TOPAZ EXTRACT] ✅ Sending grid structure for analysis");
         try {
           this.sendGridStructureForAnalysis(gridStructure);
-          console.log("🔍 [TOPAZ EXTRACT] ✅ Grid structure sent for analysis successfully");
         } catch (error) {
-          console.error("🔍 [TOPAZ EXTRACT] ❌ Failed to send grid structure for analysis:", error);
-          if (error && error.stack) {
-            console.error("🔍 [TOPAZ EXTRACT] sendGridStructureForAnalysis stack:", error.stack);
-          }
+          // Silent fail
         }
 
-        console.log("🔍 [TOPAZ EXTRACT] Storing fingerprints for analyzed elements...");
         let fingerprintCount = 0;
         for (const gridData of gridStructure.grids) {
           const grid = this.gridManager.getGridById(gridData.id);
@@ -429,38 +307,20 @@ class ExtensionController {
                 this.contentFingerprint.storeFingerprints(elementsToStore);
                 fingerprintCount += elementsToStore.length;
               } catch (error) {
-                console.error("🔍 [TOPAZ EXTRACT] ❌ Failed to store fingerprints for grid", gridData.id, ":", error);
-                if (error && error.stack) {
-                  console.error("🔍 [TOPAZ EXTRACT] storeFingerprints stack:", error.stack);
-                }
+                // Silent fail
               }
             }
           }
         }
-        console.log("🔍 [TOPAZ EXTRACT] ✅ Stored fingerprints for", fingerprintCount, "elements");
-      } else {
-        console.log("🔍 [TOPAZ EXTRACT] ⏭️ No grids found to analyze - extraction complete");
       }
 
-      console.log("🔍 [TOPAZ EXTRACT] Starting DOM observer...");
       try {
         this.domObserver.startObserving();
-        console.log("🔍 [TOPAZ EXTRACT] ✅ DOM observer started successfully");
       } catch (error) {
-        console.error("🔍 [TOPAZ EXTRACT] ❌ Failed to start DOM observer:", error);
-        if (error && error.stack) {
-          console.error("🔍 [TOPAZ EXTRACT] startObserving stack:", error.stack);
-        }
+        // Silent fail
       }
-      
-      console.log("🔍 [TOPAZ EXTRACT] =================================");
-      console.log("🔍 [TOPAZ EXTRACT] performInitialExtraction completed");
-      console.log("🔍 [TOPAZ EXTRACT] =================================");
     } catch (fatalError) {
-      console.error("🔍 [TOPAZ EXTRACT] ❌ Fatal error in performInitialExtraction:", fatalError);
-      if (fatalError && fatalError.stack) {
-        console.error("🔍 [TOPAZ EXTRACT] performInitialExtraction stack:", fatalError.stack);
-      }
+      // Silent fail
     }
   }
 
