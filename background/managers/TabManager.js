@@ -14,11 +14,13 @@ class TabManager {
     chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       this.handleTabUpdated(tabId, changeInfo, tab);
     });
+
     chrome.tabs.onCreated.addListener((tab) => {
       if (tab.url && this.stateManager.isAllowedWebsite(tab.url)) {
         this.enableTab(tab.id, tab.url);
       }
     });
+
   }
 
   async handleTabUpdated(tabId, changeInfo, tab) {
