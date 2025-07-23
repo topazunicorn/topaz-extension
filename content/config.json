@@ -28,8 +28,7 @@
     "html5-video-container",
     "video-stream",
     ".ytSuggestionComponentSuggestion",
-    "ytd-popup-container *",
-    "grid-shelf-view-model *"
+    "ytd-popup-container *"
   ],
   "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
   "skipExtraction": false,
@@ -71,7 +70,7 @@
   "hidingMethod": "height"
 },
 "linkedin-feed-notifications": {
-  "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
+  "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/feed(/.*)?$",
   "tagsToIgnore": [
     "[id^=\"vjs-\"], [class*=\"vjs-\"]",
     "aside:has([aria-label=\"Side Bar\"]) *",
