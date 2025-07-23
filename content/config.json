@@ -62,7 +62,8 @@
     "body",
     "tablist",
     "[data-testid='DMDrawer'] *",
-    "[role='banner'] *"
+    "[role='banner'] *",
+    "form[aria-label='Search'] *"
   ],
   "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
   "skipExtraction": false,
