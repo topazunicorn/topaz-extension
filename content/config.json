@@ -95,7 +95,8 @@
   "tagsToIgnore": [".border-b-neutral-border-weak",
   "shreddit-comment-tree-ad",
   ".rounded-2",
-  ".mt-0"
+  ".mt-0",
+  "faceplate-partial"
 ],
   "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
   "skipExtraction": false,
@@ -106,7 +107,8 @@
   "tagsToIgnore": [".border-b-neutral-border-weak",
   "shreddit-comment-tree-ad",
   ".rounded-2",
-  ".mt-0"
+  ".mt-0",
+  "faceplate-partial"
 ],
   "tagsToCollapse": [".ytd-rich-section-renderer"],
   "skipExtraction": false,
@@ -117,7 +119,8 @@
   "tagsToIgnore": [".border-b-neutral-border-weak",
   "shreddit-comment-tree-ad",
   ".rounded-2",
-  ".mt-0"
+  ".mt-0",
+  "faceplate-partial"
 ],
   "tagsToCollapse": [".ytd-rich-section-renderer"],
   "skipExtraction": false,
