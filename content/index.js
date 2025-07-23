@@ -6,6 +6,13 @@ function loadCSS() {
   document.head.appendChild(link);
 }
 
+function isPageReady() {
+    return document.visibilityState === 'visible' && 
+           !document.hidden && 
+           window.location.href !== 'chrome://newtab/' &&
+           window.location.href !== 'about:blank';
+}
+
 function initialize() {
   console.log("🔍 [TOPAZ DEBUG] Content script initialize() called");
   console.log("🔍 [TOPAZ DEBUG] Current URL:", window.location.href);
@@ -45,7 +52,17 @@ function initialize() {
 
   async function handleInitialExtraction() {
     console.log("🔍 [TOPAZ DEBUG] handleInitialExtraction() called");
-    await controller.enable();
+    if(isPageReady()){
+      await controller.enable();
+      return;
+    }
+    
+    document.addEventListener('visibilitychange', function onVisibilityChange() {
+        if (isPageReady()) {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            controller.enable();
+        }
+    });
   }
 
   // Start when DOM is ready

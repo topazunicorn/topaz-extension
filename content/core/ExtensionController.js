@@ -104,6 +104,13 @@ class ExtensionController {
   }
   async enable() {
     console.log("🔍 [TOPAZ DEBUG] ExtensionController.enable() called");
+    
+    // Don't enable if page is not ready (prefetched or hidden)
+    if (!this.isPageReady()) {
+      console.log("🔍 [TOPAZ DEBUG] Page not ready for enable, skipping");
+      return;
+    }
+    
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
@@ -414,8 +421,25 @@ class ExtensionController {
     }
   }
   
+  /**
+   * Check if page is ready for analysis (not prefetched)
+   */
+  isPageReady() {
+    return document.visibilityState === 'visible' && 
+           !document.hidden && 
+           window.location.href !== 'chrome://newtab/' &&
+           window.location.href !== 'about:blank';
+  }
+
   async checkAnalysisRequired() {
     console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired() called");
+    
+    // Don't analyze if we're on a prefetched/hidden page
+    if (!this.isPageReady()) {
+      console.log("🔍 [TOPAZ DEBUG] Page not ready (prefetched or hidden), skipping analysis");
+      return false;
+    }
+    
     try {
       console.log("🔍 [TOPAZ DEBUG] Sending CHECK_ANALYSIS_REQUIRED message to background");
       const response = await this.messageHandler
