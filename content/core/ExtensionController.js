@@ -30,8 +30,8 @@ class ExtensionController {
     });
     this.eventBus.on(
       "message:hide-grid-children",
-      ({ gridInstructions, sendResponse }) => {
-        this.handleHideGridChildren(gridInstructions, sendResponse);
+      ({ gridInstructions, totalFlaggedCount, sendResponse }) => {
+        this.handleHideGridChildren(gridInstructions, totalFlaggedCount, sendResponse);
       },
     );
     this.eventBus.on("message:stop-observing", ({ sendResponse }) => {
@@ -192,15 +192,7 @@ class ExtensionController {
             element: child.element
           }], hidingMethod);
           if (hiddenCount > 0) {
-            const toastEnabled = await this.isToastEnabled();
-            if (toastEnabled) {
-              this.notificationManager.incrementBlockedCount(hiddenCount);
-            }
-            this.messageHandler.sendMessageToBackground({
-              type: MESSAGE_TYPES.CONTENT_BLOCKED,
-              blockedCount: hiddenCount,
-              currentUrl: window.location.href,
-            });
+            // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
           }
         } else {
           // Include ALL grid children regardless of fingerprint status for re-analysis
@@ -310,15 +302,7 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            const toastEnabled = await this.isToastEnabled();
-            if (toastEnabled) {
-              this.notificationManager.incrementBlockedCount(hiddenCount);
-            }
-            this.messageHandler.sendMessageToBackground({
-              type: MESSAGE_TYPES.CONTENT_BLOCKED,
-              blockedCount: hiddenCount,
-              currentUrl: window.location.href,
-            });
+            // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
           }
         } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
           childrenToAnalyze.push(child);
@@ -368,15 +352,7 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            const toastEnabled = await this.isToastEnabled();
-            if (toastEnabled) {
-              this.notificationManager.incrementBlockedCount(hiddenCount);
-            }
-            this.messageHandler.sendMessageToBackground({
-              type: MESSAGE_TYPES.CONTENT_BLOCKED,
-              blockedCount: hiddenCount,
-              currentUrl: window.location.href,
-            });
+            // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
           }
         } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
           childrenToAnalyze.push(child);
@@ -393,15 +369,7 @@ class ExtensionController {
           }], hidingMethod);
 
           if (hiddenCount > 0) {
-            const toastEnabled = await this.isToastEnabled();
-            if (toastEnabled) {
-              this.notificationManager.incrementBlockedCount(hiddenCount);
-            }
-            this.messageHandler.sendMessageToBackground({
-              type: MESSAGE_TYPES.CONTENT_BLOCKED,
-              blockedCount: hiddenCount,
-              currentUrl: window.location.href,
-            });
+            // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
           }
         } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
           childrenToAnalyze.push(child);
@@ -504,18 +472,8 @@ class ExtensionController {
     if (hiddenCount > 0) {
       console.log(`✅ AUTO-COLLAPSE: Hidden ${hiddenCount} elements`);
       
-      // Update block counter if enabled
-      const toastEnabled = await this.isToastEnabled();
-      if (toastEnabled) {
-        this.notificationManager.incrementBlockedCount(hiddenCount);
-      }
-      
-      // Report to background
-      this.messageHandler.sendMessageToBackground({
-        type: MESSAGE_TYPES.CONTENT_BLOCKED,
-        blockedCount: hiddenCount,
-        currentUrl: window.location.href,
-      });
+      // Auto-collapsed elements don't contribute to the count
+      // Count is handled centrally when background sends HIDE_GRID_CHILDREN
     }
   }
 
@@ -546,7 +504,7 @@ class ExtensionController {
     );
   }
 
-  async handleHideGridChildren(gridInstructions, sendResponse) {
+  async handleHideGridChildren(gridInstructions, totalFlaggedCount, sendResponse) {
     if (this.isDisabled) {
       sendResponse(
         this.messageHandler.createResponse(false, "Extension is disabled", {
@@ -603,20 +561,23 @@ class ExtensionController {
       hidingMethod,
     );
 
-    if (markedCount > 0) {
+    // Use the total flagged count from background if provided, otherwise use markedCount
+    const displayCount = totalFlaggedCount !== undefined ? totalFlaggedCount : markedCount;
+    
+    if (displayCount > 0) {
       const toastEnabled = await this.isToastEnabled();
       if (toastEnabled) {
-        console.log(`🎯 Showing toast notification: ${markedCount} items blocked`);
-        this.notificationManager.incrementBlockedCount(markedCount);
+        console.log(`🎯 Showing toast notification: ${displayCount} items blocked`);
+        this.notificationManager.incrementBlockedCount(displayCount);
       }
       this.messageHandler.sendMessageToBackground({
         type: MESSAGE_TYPES.GRID_CHILDREN_BLOCKED,
-        count: markedCount,
+        count: displayCount,
         url: window.location.href
       });
       this.messageHandler.sendMessageToBackground({
         type: MESSAGE_TYPES.CONTENT_BLOCKED,
-        blockedCount: markedCount,
+        blockedCount: displayCount,
         currentUrl: window.location.href,
       });
     }

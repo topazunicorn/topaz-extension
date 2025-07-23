@@ -95,7 +95,8 @@ class MessageHandler {
    */
   handleHideGridChildren(message, sendResponse) {
     this.eventBus.emit('message:hide-grid-children', { 
-      gridInstructions: message.gridInstructions, 
+      gridInstructions: message.gridInstructions,
+      totalFlaggedCount: message.totalFlaggedCount,
       sendResponse 
     });
   }

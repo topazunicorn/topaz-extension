@@ -704,10 +704,21 @@ class BackgroundController {
       const combinedResult = this.combineChunkResults(chunkResults);
 
       if (combinedResult.success && combinedResult.data && Array.isArray(combinedResult.data)) {
+        // Count total children to be hidden
+        let totalChildrenToHide = 0;
+        combinedResult.data.forEach(gridInstruction => {
+          Object.values(gridInstruction).forEach(childIds => {
+            if (Array.isArray(childIds)) {
+              totalChildrenToHide += childIds.length;
+            }
+          });
+        });
+
         // Send results back to the tab
         await this.tabManager.sendMessageToTab(tabId, {
           type: MESSAGE_TYPES.HIDE_GRID_CHILDREN,
-          gridInstructions: combinedResult.data
+          gridInstructions: combinedResult.data,
+          totalFlaggedCount: totalChildrenToHide
         });
 
         // Emit analysis complete event
