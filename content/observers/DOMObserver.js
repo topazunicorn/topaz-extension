@@ -28,7 +28,7 @@ class DOMObserver {
         characterData: false
       });
       this.isObserving = true;
-      console.log(`[DOMObserver] Observation started with a ${this.throttleDelay}ms throttle.`);
+      //// console.log(`[DOMObserver] Observation started with a ${this.throttleDelay}ms throttle.`);
       return true;
     } catch (error) {
       console.error("DOMObserver failed to start:", error);

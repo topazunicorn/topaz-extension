@@ -103,41 +103,41 @@ class ExtensionController {
     }
   }
   async enable() {
-    console.log("🔍 [TOPAZ DEBUG] ExtensionController.enable() called");
+    //// console.log("🔍 [TOPAZ DEBUG] ExtensionController.enable() called");
     
     // Don't enable if page is not ready (prefetched or hidden)
     if (!this.isPageReady()) {
-      console.log("🔍 [TOPAZ DEBUG] Page not ready for enable, skipping");
+      //// console.log("🔍 [TOPAZ DEBUG] Page not ready for enable, skipping");
       return;
     }
     
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-      console.log("🔍 [TOPAZ DEBUG] Extension enabled check:", { result, isExtensionEnabled });
+      //// console.log("🔍 [TOPAZ DEBUG] Extension enabled check:", { result, isExtensionEnabled });
 
       if (!isExtensionEnabled) {
-        console.log("🔍 [TOPAZ DEBUG] Extension is disabled globally, exiting");
+        //// console.log("🔍 [TOPAZ DEBUG] Extension is disabled globally, exiting");
         this.isDisabled = true;
         return;
       }
     } catch (error) {
-      console.log("🔍 [TOPAZ DEBUG] Error checking extension enabled state:", error);
+      //// console.log("🔍 [TOPAZ DEBUG] Error checking extension enabled state:", error);
     }
-    console.time("[blur timing debug] enable duration");
+    //// console.time("[blur timing debug] enable duration");
     this.isDisabled = false;
     
-    console.log("🔍 [TOPAZ DEBUG] About to call configManager.setConfigFromUrl with:", window.location.href);
+    //// console.log("🔍 [TOPAZ DEBUG] About to call configManager.setConfigFromUrl with:", window.location.href);
     await this.configManager.setConfigFromUrl(window.location.href);
     
     const shouldSkip = this.configManager.shouldSkipExtraction();
-    console.log("🔍 [TOPAZ DEBUG] shouldSkipExtraction result:", shouldSkip);
+    //// console.log("🔍 [TOPAZ DEBUG] shouldSkipExtraction result:", shouldSkip);
     
     if (!shouldSkip) {
-      console.log("🔍 [TOPAZ DEBUG] Proceeding with performInitialExtraction");
+      //// console.log("🔍 [TOPAZ DEBUG] Proceeding with performInitialExtraction");
       await this.performInitialExtraction();
     } else {
-      console.log("🔍 [TOPAZ DEBUG] Skipping extraction due to config");
+      //// console.log("🔍 [TOPAZ DEBUG] Skipping extraction due to config");
     }
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
   }
@@ -156,32 +156,32 @@ class ExtensionController {
   }
 
   async performInitialExtraction() {
-    console.log("🔍 [TOPAZ DEBUG] performInitialExtraction() started");
+    //// console.log("🔍 [TOPAZ DEBUG] performInitialExtraction() started");
     
     // Clear tracking of analyzed elements for new cycle
     this.elementsAnalyzedInCurrentCycle.clear();
     
     const analysisRequired = await this.checkAnalysisRequired();
-    console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired result:", analysisRequired);
+    //// console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired result:", analysisRequired);
     if (!analysisRequired) {
-      console.log("🔍 [TOPAZ DEBUG] Analysis not required, exiting performInitialExtraction");
+      //// console.log("🔍 [TOPAZ DEBUG] Analysis not required, exiting performInitialExtraction");
       return;
     }
-    console.log("🔍 [TOPAZ DEBUG] Analysis required, proceeding with extraction");
+    //// console.log("🔍 [TOPAZ DEBUG] Analysis required, proceeding with extraction");
     
-    console.log("🔍 [TOPAZ DEBUG] Finding all grid containers");
+    //// console.log("🔍 [TOPAZ DEBUG] Finding all grid containers");
     this.gridManager.findAllGridContainers();
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
-    console.log("🔍 [TOPAZ DEBUG] Elements to blur:", elementsToBlur.length);
-    console.log("[blur timing debug] About to blur", elementsToBlur.length, "elements");
+    //// console.log("🔍 [TOPAZ DEBUG] Elements to blur:", elementsToBlur.length);
+    //// console.log("[blur timing debug] About to blur", elementsToBlur.length, "elements");
     const blurredCount = this.elementEffects.blurElements(elementsToBlur);
-    console.log("🔍 [TOPAZ DEBUG] Blurred", blurredCount, "elements successfully");
-    console.log("[blur timing debug] Blurred", blurredCount, "elements successfully");
-    console.timeEnd("[blur timing debug] DOM content loaded to blur completion");
+    //// console.log("🔍 [TOPAZ DEBUG] Blurred", blurredCount, "elements successfully");
+    //// console.log("[blur timing debug] Blurred", blurredCount, "elements successfully");
+    //// console.timeEnd("[blur timing debug] DOM content loaded to blur completion");
 
     const allGrids = this.gridManager.getAllGrids();
-    console.log("🔍 [TOPAZ DEBUG] All grids found:", allGrids.length);
+    //// console.log("🔍 [TOPAZ DEBUG] All grids found:", allGrids.length);
     const gridStructure = {
       timestamp: new Date().toISOString(),
       totalGrids: 0,
@@ -228,10 +228,10 @@ class ExtensionController {
     }
 
     gridStructure.totalGrids = gridStructure.grids.length;
-    console.log("🔍 [TOPAZ DEBUG] Final grid structure:", gridStructure.totalGrids, "grids to analyze");
+    //// console.log("🔍 [TOPAZ DEBUG] Final grid structure:", gridStructure.totalGrids, "grids to analyze");
 
     if (gridStructure.totalGrids > 0) {
-      console.log("🔍 [TOPAZ DEBUG] Sending grid structure for analysis");
+      //// console.log("🔍 [TOPAZ DEBUG] Sending grid structure for analysis");
       this.sendGridStructureForAnalysis(gridStructure);
 
       for (const gridData of gridStructure.grids) {
@@ -251,12 +251,12 @@ class ExtensionController {
         }
       }
     } else {
-      console.log("🔍 [TOPAZ DEBUG] No grids found to analyze");
+      //// console.log("🔍 [TOPAZ DEBUG] No grids found to analyze");
     }
 
-    console.log("🔍 [TOPAZ DEBUG] Starting DOM observer");
+    //// console.log("🔍 [TOPAZ DEBUG] Starting DOM observer");
     this.domObserver.startObserving();
-    console.log("🔍 [TOPAZ DEBUG] performInitialExtraction completed");
+    //// console.log("🔍 [TOPAZ DEBUG] performInitialExtraction completed");
   }
 
   async handleUrlChanged(url) {
@@ -276,9 +276,9 @@ class ExtensionController {
     }
     
     // Check if analysis is required before doing any work
-    console.time("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
+    //// console.time("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     const analysisRequired = await this.checkAnalysisRequired();
-    console.timeEnd("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
+    //// console.timeEnd("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     if (!analysisRequired) {
       return;
     }
@@ -290,9 +290,9 @@ class ExtensionController {
         grid.children.map((child) => [child.id, child.text]),
       ),
     }));
-    console.time("[blur timing debug] findAllGridContainers duration (DOM mutation)");
+    //// console.time("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const newGrids = this.gridManager.findAllGridContainers();
-    console.timeEnd("[blur timing debug] findAllGridContainers duration (DOM mutation)");
+    //// console.timeEnd("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const currentGrids = this.gridManager.getAllGrids();
     const gridStructure = [];
     for (const grid of newGrids) {
@@ -432,26 +432,26 @@ class ExtensionController {
   }
 
   async checkAnalysisRequired() {
-    console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired() called");
+    //// console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired() called");
     
     // Don't analyze if we're on a prefetched/hidden page
     if (!this.isPageReady()) {
-      console.log("🔍 [TOPAZ DEBUG] Page not ready (prefetched or hidden), skipping analysis");
+      //// console.log("🔍 [TOPAZ DEBUG] Page not ready (prefetched or hidden), skipping analysis");
       return false;
     }
     
     try {
-      console.log("🔍 [TOPAZ DEBUG] Sending CHECK_ANALYSIS_REQUIRED message to background");
+      //// console.log("🔍 [TOPAZ DEBUG] Sending CHECK_ANALYSIS_REQUIRED message to background");
       const response = await this.messageHandler
         .sendMessageToBackground({
           type: MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED,
           gridStructure: null, // Not needed for the check
         });
 
-      console.log("🔍 [TOPAZ DEBUG] Background response for CHECK_ANALYSIS_REQUIRED:", response);
+      //// console.log("🔍 [TOPAZ DEBUG] Background response for CHECK_ANALYSIS_REQUIRED:", response);
       return response.analysisRequired;
     } catch (error) {
-      console.log("🔍 [TOPAZ DEBUG] Error in checkAnalysisRequired, defaulting to true:", error);
+      //// console.log("🔍 [TOPAZ DEBUG] Error in checkAnalysisRequired, defaulting to true:", error);
       // If check fails, assume analysis is required and continue
       return true;
     }
@@ -488,13 +488,13 @@ class ExtensionController {
       return;
     }
     
-    console.log('🔧 AUTO-COLLAPSE: Hiding elements matching selectors:', tagsToCollapse);
+    //// console.log('🔧 AUTO-COLLAPSE: Hiding elements matching selectors:', tagsToCollapse);
     
     const hidingMethod = this.configManager.getHidingMethod();
     const hiddenCount = this.elementEffects.hideElementsBySelectors(tagsToCollapse, hidingMethod);
     
     if (hiddenCount > 0) {
-      console.log(`✅ AUTO-COLLAPSE: Hidden ${hiddenCount} elements`);
+      //// console.log(`✅ AUTO-COLLAPSE: Hidden ${hiddenCount} elements`);
       
       // Auto-collapsed elements don't contribute to the count
       // Count is handled centrally when background sends HIDE_GRID_CHILDREN
@@ -552,7 +552,7 @@ class ExtensionController {
     const clearedCount = this.elementEffects.clearAllBlurs();
     
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
-    console.log("🔍 [TOPAZ DEBUG] New elements to hide:", elementsToHide.length);
+    //// console.log("🔍 [TOPAZ DEBUG] New elements to hide:", elementsToHide.length);
     
     // Create a set of element IDs that should be hidden based on new instructions
     const elementsToHideIds = new Set(elementsToHide.map(el => el.id));
@@ -566,12 +566,12 @@ class ExtensionController {
       }
     }
     
-    console.log("🔍 [TOPAZ DEBUG] Analyzed elements that were hidden but not in new instructions:", elementsToUnhide.length);
+    //// console.log("🔍 [TOPAZ DEBUG] Analyzed elements that were hidden but not in new instructions:", elementsToUnhide.length);
     
     // Unhide elements that were analyzed but no longer match the filter criteria
     if (elementsToUnhide.length > 0) {
       const unhiddenCount = await this.elementEffects.restoreElements(elementsToUnhide);
-      console.log("🔍 [TOPAZ DEBUG] Unhidden", unhiddenCount, "analyzed elements that no longer match criteria");
+      //// console.log("🔍 [TOPAZ DEBUG] Unhidden", unhiddenCount, "analyzed elements that no longer match criteria");
     }
 
     if (elementsToHide.length > 0) {
@@ -591,7 +591,7 @@ class ExtensionController {
     if (displayCount > 0) {
       const toastEnabled = await this.isToastEnabled();
       if (toastEnabled) {
-        console.log(`🎯 Showing toast notification: ${displayCount} items blocked`);
+        //// console.log(`🎯 Showing toast notification: ${displayCount} items blocked`);
         this.notificationManager.incrementBlockedCount(displayCount);
       }
       this.messageHandler.sendMessageToBackground({

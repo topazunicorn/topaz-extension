@@ -14,9 +14,9 @@ function isPageReady() {
 }
 
 function initialize() {
-  console.log("🔍 [TOPAZ DEBUG] Content script initialize() called");
-  console.log("🔍 [TOPAZ DEBUG] Current URL:", window.location.href);
-  console.log("🔍 [TOPAZ DEBUG] Current hostname:", window.location.hostname);
+  //// console.log("🔍 [TOPAZ DEBUG] Content script initialize() called");
+  //// console.log("🔍 [TOPAZ DEBUG] Current URL:", window.location.href);
+  //// console.log("🔍 [TOPAZ DEBUG] Current hostname:", window.location.hostname);
 
   const allowedWebsites = [
     'youtube.com',
@@ -33,17 +33,17 @@ function initialize() {
     const isAllowed = allowedWebsites.some(allowedSite => 
       currentHostname === allowedSite || currentHostname.endsWith('.' + allowedSite)
     );
-    console.log("🔍 [TOPAZ DEBUG] isAllowedWebsite check:", { currentHostname, isAllowed });
+    //// console.log("🔍 [TOPAZ DEBUG] isAllowedWebsite check:", { currentHostname, isAllowed });
     return isAllowed;
   }
   
   if (!isAllowedWebsite()) {
-    console.log("🔍 [TOPAZ DEBUG] Website not allowed, exiting");
-    console.timeEnd("🧠 TOPAZ INITIAL: Total Load Time");
+    //// console.log("🔍 [TOPAZ DEBUG] Website not allowed, exiting");
+    //// console.timeEnd("🧠 TOPAZ INITIAL: Total Load Time");
     return;
   }
 
-  console.log("🔍 [TOPAZ DEBUG] Website is allowed, proceeding with initialization");
+  //// console.log("🔍 [TOPAZ DEBUG] Website is allowed, proceeding with initialization");
   loadCSS();
 
   const controller = new ExtensionController();
@@ -51,7 +51,7 @@ function initialize() {
   window.__topazController = controller;
 
   async function handleInitialExtraction() {
-    console.log("🔍 [TOPAZ DEBUG] handleInitialExtraction() called");
+    //// console.log("🔍 [TOPAZ DEBUG] handleInitialExtraction() called");
     if(isPageReady()){
       await controller.enable();
       return;

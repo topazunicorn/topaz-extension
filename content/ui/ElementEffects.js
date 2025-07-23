@@ -300,15 +300,15 @@ class ElementEffects {
       
       elementsToRestore = [...hiddenElements, ...flaggedElements];
       
-      console.log(
-        "%c🔧 TOPAZ RESTORE: Found elements to restore",
-        "color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
-        {
-          hiddenElements: hiddenElements.length,
-          flaggedElements: flaggedElements.length,
-          totalToRestore: elementsToRestore.length
-        }
-      );
+      //// console.log(
+      ////   "%c🔧 TOPAZ RESTORE: Found elements to restore",
+      ////   "color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
+      ////   {
+      ////     hiddenElements: hiddenElements.length,
+      ////     flaggedElements: flaggedElements.length,
+      ////     totalToRestore: elementsToRestore.length
+      ////   }
+      //// );
     }
 
     let restoredCount = 0;
@@ -370,16 +370,16 @@ class ElementEffects {
    * @returns {number} Number of restored elements
    */
   async restoreAllElements() {
-    console.log(
-      "%c🔧 TOPAZ RESTORE: Starting restoreAllElements",
-      "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;"
-    );
+    //// console.log(
+    ////   "%c🔧 TOPAZ RESTORE: Starting restoreAllElements",
+    ////   "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;"
+    //// );
     const restoredCount = await this.restoreElements();
-    console.log(
-      "%c🔧 TOPAZ RESTORE: Completed restoreAllElements",
-      "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
-      { restoredCount }
-    );
+    //// console.log(
+    ////   "%c🔧 TOPAZ RESTORE: Completed restoreAllElements",
+    ////   "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
+    ////   { restoredCount }
+    //// );
     
     return restoredCount;
   }

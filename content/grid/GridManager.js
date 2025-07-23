@@ -11,7 +11,10 @@ class GridManager {
 
 
   findAllGridContainers() {
+    const startTime = performance.now();
     const gridElements = this.gridDetector.findAllGridContainers();
+    const endTime = performance.now();
+    //// console.log(`findAllGridContainers took ${endTime - startTime} milliseconds`);
     const newGrids = [];
     for (const gridElement of gridElements) {
       let existingGrid = this.getGridByElement(gridElement);

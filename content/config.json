@@ -25,6 +25,7 @@
     "ytd-continuation-item-renderer",
     "body",
     "video",
+    "ytd-app",
     "html5-video-container",
     "video-stream",
     ".ytSuggestionComponentSuggestion",
