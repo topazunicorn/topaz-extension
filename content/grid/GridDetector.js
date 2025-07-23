@@ -232,6 +232,7 @@ class GridDetector {
       } catch (e) {
         // Invalid selector, skip it
         console.warn(`Invalid CSS selector: ${selector}`, e);
+        console.trace();
       }
     }
 

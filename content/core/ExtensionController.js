@@ -95,10 +95,12 @@ class ExtensionController {
         return response.showBlockCounter;
       } else {
         console.warn('Failed to get toast enabled state, defaulting to true:', response.error);
+        console.trace();
         return true; // Default to enabled if we can't get the setting
       }
     } catch (error) {
       console.error('Error checking toast enabled state:', error);
+      console.trace();
       return true; // Default to enabled if there's an error
     }
   }

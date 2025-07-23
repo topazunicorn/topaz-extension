@@ -17,6 +17,7 @@ class DOMObserver {
     if (this.isObserving) return true;
     if (!document.body) {
       console.error("DOMObserver Error: startObserving() was called before document.body exists.");
+      console.trace();
       return false;
     }
 
@@ -32,6 +33,7 @@ class DOMObserver {
       return true;
     } catch (error) {
       console.error("DOMObserver failed to start:", error);
+      console.trace();
       return false;
     }
   }
