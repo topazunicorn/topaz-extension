@@ -65,20 +65,41 @@ async function loadInitialData() {
         await autoEnableProfileForCurrentSite(settings.profiles);
       }
       
+      // Fetch block stats for the current site
+      const stats = await loadBlockStats();
+      
       window.appState.updateState({
         isExtensionEnabled: settings.extensionEnabled ?? true,
         isPowerUserMode: settings.isPowerUserMode ?? false,
         isCustomizationEnabled: settings.customizationToggle ?? false,
         showBlockCounter: settings.showBlockCounter ?? true,
         profiles: settings.profiles || [],
-        blockedCount: settings.blockedCount ?? 0,
-        totalBlocked: settings.totalBlocked ?? 0
+        blockedCount: stats.blockedCount,
+        totalBlocked: stats.totalBlocked
       });
     } else {
     }
   } catch (error) {
     showError('Failed to load settings: ' + error.message);
   }
+}
+
+// Helper function to load global block stats
+async function loadBlockStats() {
+  let blockedCount = 0;
+  let totalBlocked = 0;
+  
+  try {
+    const statsResult = await window.backgroundAPI.getBlockStats();
+    if (statsResult.success && statsResult.globalBlockStats) {
+      blockedCount = statsResult.globalBlockStats.blockedToday || 0;
+      totalBlocked = statsResult.globalBlockStats.totalBlocked || 0;
+    }
+  } catch (error) {
+    console.warn('Failed to load global block stats:', error);
+  }
+  
+  return { blockedCount, totalBlocked };
 }
 
 // Set up all event listeners
@@ -946,13 +967,29 @@ function startHeartbeatSystem() {
     }
   }, 100);
   
-  // Clean up interval when popup closes
+  // Also refresh stats periodically
+  const statsInterval = setInterval(async () => {
+    try {
+      const stats = await loadBlockStats();
+      window.appState.updateState({
+        blockedCount: stats.blockedCount,
+        totalBlocked: stats.totalBlocked
+      });
+      // Also update the UI immediately to refresh stats
+      window.ui.renderStats(stats.blockedCount, stats.totalBlocked);
+    } catch (error) {
+      console.warn('Failed to refresh stats:', error);
+    }
+  }, 2000); // Refresh every 2 seconds
+  
+  // Clean up intervals when popup closes
   window.addEventListener('beforeunload', () => {
-    console.log('🔄 Cleaning up heartbeat system...');
+    console.log('🔄 Cleaning up heartbeat and stats systems...');
     clearInterval(heartbeatInterval);
+    clearInterval(statsInterval);
   });
   
-  console.log('✅ Heartbeat system started');
+  console.log('✅ Heartbeat and stats systems started');
 }
 
 // Make functions available globally for UI callbacks

@@ -89,6 +89,9 @@ class BackgroundController {
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
       [MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA]: this.handleAccumulateProfileData.bind(this),
+      [MESSAGE_TYPES.GRID_CHILDREN_BLOCKED]: this.handleGridChildrenBlocked.bind(this),
+      [MESSAGE_TYPES.CONTENT_BLOCKED]: this.handleContentBlocked.bind(this),
+      [MESSAGE_TYPES.GET_BLOCK_STATS]: this.handleGetBlockStats.bind(this),
       // COMMENTED OUT: Auth functionality disabled
       // [MESSAGE_TYPES.GET_AUTH_STATE]: this.handleGetAuthState.bind(this),
       // [MESSAGE_TYPES.LOGIN]: this.handleLogin.bind(this),
@@ -98,6 +101,30 @@ class BackgroundController {
     };
     this.messageRouter.registerDefaultHandlers(handlers);
 
+  }
+
+  /**
+   * Handler for grid children blocked event
+   */
+  async handleGridChildrenBlocked(message, sender) {
+    // message: { type, count, url }
+    try {
+      const count = message.count || 0;
+      if (!count) return;
+      await this.stateManager.incrementGlobalBlockStats(count);
+    } catch (e) {}
+  }
+
+  /**
+   * Handler for content blocked event (alternative stats tracking)
+   */
+  async handleContentBlocked(message, sender) {
+    // message: { type, blockedCount, currentUrl }
+    try {
+      const count = message.blockedCount || 0;
+      if (!count) return;
+      await this.stateManager.incrementGlobalBlockStats(count);
+    } catch (e) {}
   }
 
   async handleGetProfileData(message, sender) {
@@ -467,16 +494,34 @@ class BackgroundController {
 
 
   async handleCheckAnalysisRequired(message, sender) {
+    console.log("🔍 [TOPAZ DEBUG] Background handleCheckAnalysisRequired called");
+    
+    // Auto-enable default profiles for non-power users
+    const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
+    console.log("🔍 [TOPAZ DEBUG] Power user mode:", isPowerUserMode);
+    
+    if (!isPowerUserMode) {
+      console.log("🔍 [TOPAZ DEBUG] Not in power user mode, checking for auto-enable");
+      const url = message.currentUrl || sender.tab?.url;
+      if (url) {
+        await this.autoEnableDefaultProfileForSite(url);
+      }
+    }
+    
     const allProfiles = this.stateManager.getProfiles();
     const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+    console.log("🔍 [TOPAZ DEBUG] All profiles:", allProfiles.length, "Enabled profiles:", enabledProfiles.length);
     
     if (enabledProfiles.length === 0) {
+      console.log("🔍 [TOPAZ DEBUG] No enabled profiles, analysis not required");
       return {
         analysisRequired: false
       };
     }
     const url = message.currentUrl || sender.tab?.url;
+    console.log("🔍 [TOPAZ DEBUG] Checking analysis for URL:", url);
     if (!url) {
+      console.log("🔍 [TOPAZ DEBUG] No URL found, analysis not required");
       return {
         analysisRequired: false
       };
@@ -484,15 +529,19 @@ class BackgroundController {
 
     const hostname = new URL(url).hostname.toLowerCase();
     const cleanHostname = hostname.replace(/^www\./, '');
+    console.log("🔍 [TOPAZ DEBUG] Clean hostname:", cleanHostname);
     
     const applicableProfiles = enabledProfiles.filter(profile => {
-      return profile.allowedWebsites.some(allowedSite => {
+      const isApplicable = profile.allowedWebsites.some(allowedSite => {
         return cleanHostname === allowedSite || 
                cleanHostname.endsWith('.' + allowedSite);
       });
+      console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "allowedWebsites:", profile.allowedWebsites, "isApplicable:", isApplicable);
+      return isApplicable;
     });
 
     const hasApplicableProfiles = applicableProfiles.length > 0;
+    console.log("🔍 [TOPAZ DEBUG] Applicable profiles:", applicableProfiles.length, "Analysis required:", hasApplicableProfiles);
 
     return {
       analysisRequired: hasApplicableProfiles
@@ -938,6 +987,63 @@ class BackgroundController {
   //     throw error;
   //   }
   // }
+
+  /**
+   * Handler for GET_BLOCK_STATS message
+   */
+  async handleGetBlockStats(message, sender) {
+    return { success: true, globalBlockStats: this.stateManager.getGlobalBlockStats() };
+  }
+
+  /**
+   * Auto-enable appropriate default profile for current site (for non-power users)
+   */
+  async autoEnableDefaultProfileForSite(url) {
+    try {
+      console.log("🔍 [TOPAZ DEBUG] autoEnableDefaultProfileForSite called with URL:", url);
+      
+      const profiles = this.stateManager.getProfiles();
+      const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+      console.log("🔍 [TOPAZ DEBUG] Looking for default profile for hostname:", hostname);
+      
+      // Find matching default profile for this site
+      const matchingProfile = profiles.find(profile => {
+        const isMatch = profile.isDefault && 
+               profile.allowedWebsites && 
+               profile.allowedWebsites.some(website => {
+                 const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
+                 return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
+               });
+        console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "isDefault:", profile.isDefault, "allowedWebsites:", profile.allowedWebsites, "matches:", isMatch);
+        return isMatch;
+      });
+      
+      if (matchingProfile && !matchingProfile.isEnabled) {
+        console.log("🔍 [TOPAZ DEBUG] Found matching default profile, enabling:", matchingProfile.profileName);
+        
+        // Disable other default profiles
+        profiles.forEach(profile => {
+          if (profile.isDefault && profile !== matchingProfile) {
+            profile.isEnabled = false;
+          }
+        });
+        
+        // Enable the matching profile
+        matchingProfile.isEnabled = true;
+        
+        // Save changes
+        await this.stateManager.saveExtensionState();
+        console.log("🔍 [TOPAZ DEBUG] Auto-enabled default profile:", matchingProfile.profileName);
+      } else if (matchingProfile && matchingProfile.isEnabled) {
+        console.log("🔍 [TOPAZ DEBUG] Matching default profile already enabled:", matchingProfile.profileName);
+      } else {
+        console.log("🔍 [TOPAZ DEBUG] No matching default profile found for hostname:", hostname);
+      }
+      
+    } catch (error) {
+      console.error("🔍 [TOPAZ DEBUG] Error in autoEnableDefaultProfileForSite:", error);
+    }
+  }
 
   /**
    * Debug storage state
