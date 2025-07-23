@@ -111,7 +111,6 @@ class ExtensionController {
       }
     } catch (error) {
     }
-    console.time("[blur timing debug] enable duration");
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
     const shouldSkip = this.configManager.shouldSkipExtraction();
@@ -143,10 +142,7 @@ class ExtensionController {
     this.gridManager.findAllGridContainers();
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
-    console.log("[blur timing debug] About to blur", elementsToBlur.length, "elements");
     const blurredCount = this.elementEffects.blurElements(elementsToBlur);
-    console.log("[blur timing debug] Blurred", blurredCount, "elements successfully");
-    console.timeEnd("[blur timing debug] DOM content loaded to blur completion");
 
     const allGrids = this.gridManager.getAllGrids();
     const gridStructure = {
@@ -237,9 +233,7 @@ class ExtensionController {
     }
     
     // Check if analysis is required before doing any work
-    console.time("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     const analysisRequired = await this.checkAnalysisRequired();
-    console.timeEnd("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     if (!analysisRequired) {
       return;
     }
@@ -251,9 +245,7 @@ class ExtensionController {
         grid.children.map((child) => [child.id, child.text]),
       ),
     }));
-    console.time("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const newGrids = this.gridManager.findAllGridContainers();
-    console.timeEnd("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const currentGrids = this.gridManager.getAllGrids();
     const gridStructure = [];
     for (const grid of newGrids) {

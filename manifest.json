@@ -12,7 +12,6 @@
       "matches": ["http://*/*", "https://*/*"],
       "js": [
         "content/utils/constants.js",
-        "content/utils/logger.js",
         "content/core/EventBus.js",
         "content/core/ConfigManager.js",
         "content/grid/GridDetector.js",

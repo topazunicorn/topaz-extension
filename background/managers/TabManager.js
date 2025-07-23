@@ -1,5 +1,4 @@
 import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG } from '../../shared/constants.js';
-import { createLogger } from '../utils/logger.js';
 
 /**
  * TabManager - Manages tab operations and content script communication
@@ -8,7 +7,6 @@ class TabManager {
   constructor(eventBus, stateManager) {
     this.eventBus = eventBus;
     this.stateManager = stateManager;
-    this.logger = createLogger('TabManager');
     this.setupEventListeners();
   }
 
@@ -25,9 +23,7 @@ class TabManager {
           type: MESSAGE_TYPES.URL_CHANGED,
           url: changeInfo.url
         });
-        this.logger.info(`URL changed message sent to tab ${tabId}: ${changeInfo.url}`);
       } catch (error) {
-        this.logger.debug(`Failed to send URL change message to tab ${tabId}`, error);
       }
     }
   }
@@ -35,12 +31,10 @@ class TabManager {
   handleTabRemoved(tabId) {
     this.stateManager.removeTab(tabId);
     this.eventBus.emit(EVENTS.TAB_REMOVED, { tabId });
-    this.logger.debug(`Tab ${tabId} removed`);
   }
 
   handleTabActivated(activeInfo) {
     this.eventBus.emit(EVENTS.TAB_ACTIVATED, activeInfo);
-    this.logger.debug(`Tab ${activeInfo.tabId} activated`);
   }
 
   async enableTab(
@@ -51,7 +45,6 @@ class TabManager {
     attempt = 1
   ) {
     if (!this.stateManager.isExtensionEnabled()) {
-      this.logger.debug(`Extension disabled, skipping tab ${tabId}`);
       return;
     }
 
@@ -62,18 +55,13 @@ class TabManager {
       });
       
       this.eventBus.emit(EVENTS.TAB_READY, { tabId, url });
-      this.logger.info(`Tab ${tabId} enabled successfully`);
     } catch (error) {
       const isContentScriptNotReady = error.message?.includes('Receiving end does not exist');
       
       if (isContentScriptNotReady && attempt < maxRetries) {
-        this.logger.debug(`Retry ${attempt}/${maxRetries} for tab ${tabId}`);
-        
         setTimeout(() => {
           this.enableTab(tabId, url, maxRetries, delay, attempt + 1);
         }, delay);
-      } else {
-        this.logger.error(`Failed to enable tab ${tabId} after ${attempt} attempts`, error);
       }
     }
   }
@@ -97,15 +85,11 @@ class TabManager {
     const tabs = await this.getAllTabs();
     const promises = tabs.map(tab => 
       this.sendMessageToTab(tab.id, message).catch(error => {
-        this.logger.debug(`Failed to send message to tab ${tab.id}`, error);
         return null;
       })
     );
     
     const results = await Promise.allSettled(promises);
-    const successCount = results.filter(r => r.status === 'fulfilled').length;
-    
-    this.logger.info(`Message sent to ${successCount}/${tabs.length} tabs`);
     return results;
   }
 

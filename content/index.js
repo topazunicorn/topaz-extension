@@ -43,13 +43,9 @@ function initialize() {
   // Start when DOM is ready
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
-      console.log("[blur timing debug] DOM content loaded event fired");
-      console.time("[blur timing debug] DOM content loaded to blur completion");
       handleInitialExtraction();
     });
   } else {
-    console.log("[blur timing debug] DOM content already ready, starting extraction");
-    console.time("[blur timing debug] DOM content loaded to blur completion");
     handleInitialExtraction();
   }
 }

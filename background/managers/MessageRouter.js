@@ -1,10 +1,8 @@
 import { MESSAGE_TYPES, BACKGROUND_EVENTS as EVENTS } from '../../shared/constants.js';
-import { createLogger } from '../utils/logger.js';
 
 class MessageRouter {
   constructor(eventBus) {
     this.eventBus = eventBus;
-    this.logger = createLogger('MessageRouter');
     this.handlers = new Map();
     
     this.setupMessageListener();
@@ -15,17 +13,13 @@ class MessageRouter {
       this.handleMessage(message, sender, sendResponse);
       return true; // Keep the message channel open for async responses
     });
-    
-    this.logger.info('Message listener setup');
   }
   
   registerHandler(messageType, handler) {
     if (this.handlers.has(messageType)) {
-      this.logger.warn(`Handler already registered for ${messageType}, overwriting`);
     }
     
     this.handlers.set(messageType, handler);
-    this.logger.debug(`Handler registered for ${messageType}`);
   }
 
   /**
@@ -33,7 +27,6 @@ class MessageRouter {
    */
   unregisterHandler(messageType) {
     if (this.handlers.delete(messageType)) {
-      this.logger.debug(`Handler unregistered for ${messageType}`);
     }
   }
 
@@ -55,18 +48,12 @@ class MessageRouter {
     const messageType = message.type;
     if (!messageType) {
       console.error('❌ [MESSAGE_ROUTER] Message without type received');
-      this.logger.warn('Received message without type', message);
       sendResponse({
         success: false,
         error: 'Message type is required'
       });
       return;
     }
-
-    this.logger.debug(`Received message: ${messageType}`, {
-      from: sender.tab?.id || 'extension',
-      url: sender.tab?.url
-    });
 
     // Emit message received event
     this.eventBus.emit(EVENTS.MESSAGE_RECEIVED, {
@@ -80,7 +67,6 @@ class MessageRouter {
     
     if (!handler) {
       console.error('❌ [MESSAGE_ROUTER] No handler found for:', messageType);
-      this.logger.warn(`No handler registered for message type: ${messageType}`);
       sendResponse({
         success: false,
         error: `Unknown message type: ${messageType}`
@@ -109,8 +95,6 @@ class MessageRouter {
     } catch (error) {
       console.error('❌ [MESSAGE_ROUTER] Error handling message:', messageType, error);
       console.error('❌ [MESSAGE_ROUTER] Error stack:', error.stack);
-      
-      this.logger.error(`Error handling message ${messageType}`, error);
       
       const errorResponse = {
         success: false,
@@ -144,7 +128,6 @@ class MessageRouter {
     const tabs = await this.getAllTabs();
     const promises = tabs.map(tab => 
       this.sendToTab(tab.id, message).catch(error => {
-        this.logger.debug(`Failed to send message to tab ${tab.id}`, error);
         return null;
       })
     );
@@ -193,8 +176,6 @@ class MessageRouter {
     Object.entries(handlers).forEach(([messageType, handler]) => {
       this.registerHandler(messageType, handler);
     });
-    
-    this.logger.info(`Registered ${Object.keys(handlers).length} default handlers`);
   }
 
   /**
