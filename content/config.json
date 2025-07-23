@@ -28,7 +28,8 @@
     "html5-video-container",
     "video-stream",
     ".ytSuggestionComponentSuggestion",
-    "ytd-popup-container *"
+    "ytd-popup-container *",
+    "grid-shelf-view-model *"
   ],
   "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
   "skipExtraction": false,
