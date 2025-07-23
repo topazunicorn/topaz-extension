@@ -11,6 +11,7 @@ class ExtensionController {
     this.notificationManager = new NotificationManager();
     this.elementEffects = new ElementEffects();
     this.contentFingerprint = new ContentFingerprint();
+    this.elementsAnalyzedInCurrentCycle = new Map(); // Track elements sent for analysis
     this.setupEventListeners();
     this.messageHandler.setupMessageListener();
   }
@@ -57,6 +58,7 @@ class ExtensionController {
     this.eventBus.on("message:url-changed", ({ url }) => {
       this.handleUrlChanged(url);
     });
+
 
     this.eventBus.on("message:error", ({ errorMessage, errorType, sendResponse }) => {
       this.handleError(errorMessage, errorType, sendResponse);
@@ -148,6 +150,10 @@ class ExtensionController {
 
   async performInitialExtraction() {
     console.log("🔍 [TOPAZ DEBUG] performInitialExtraction() started");
+    
+    // Clear tracking of analyzed elements for new cycle
+    this.elementsAnalyzedInCurrentCycle.clear();
+    
     const analysisRequired = await this.checkAnalysisRequired();
     console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired result:", analysisRequired);
     if (!analysisRequired) {
@@ -196,8 +202,16 @@ class ExtensionController {
               currentUrl: window.location.href,
             });
           }
-        } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
+        } else {
+          // Include ALL grid children regardless of fingerprint status for re-analysis
           childrenToAnalyze.push(child);
+          // Track that this element was sent for analysis
+          const elementState = this.elementEffects.getElementState(child.element);
+          this.elementsAnalyzedInCurrentCycle.set(child.id, {
+            id: child.id,
+            element: child.element,
+            wasHidden: elementState.hidden === true
+          });
         }
       }
 
@@ -252,6 +266,7 @@ class ExtensionController {
     //this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
   }
+
   
   async handleDOMMutation(data) {
     if (this.isDisabled) {
@@ -554,8 +569,29 @@ class ExtensionController {
     }
     const clearedCount = this.elementEffects.clearAllBlurs();
     
-
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
+    console.log("🔍 [TOPAZ DEBUG] New elements to hide:", elementsToHide.length);
+    
+    // Create a set of element IDs that should be hidden based on new instructions
+    const elementsToHideIds = new Set(elementsToHide.map(el => el.id));
+    
+    // Find elements that were analyzed in this cycle, were previously hidden, 
+    // but are NOT in the new hide instructions (should be unhidden)
+    const elementsToUnhide = [];
+    for (const [elementId, analyzedElement] of this.elementsAnalyzedInCurrentCycle) {
+      if (analyzedElement.wasHidden && !elementsToHideIds.has(elementId)) {
+        elementsToUnhide.push(analyzedElement.element);
+      }
+    }
+    
+    console.log("🔍 [TOPAZ DEBUG] Analyzed elements that were hidden but not in new instructions:", elementsToUnhide.length);
+    
+    // Unhide elements that were analyzed but no longer match the filter criteria
+    if (elementsToUnhide.length > 0) {
+      const unhiddenCount = await this.elementEffects.restoreElements(elementsToUnhide);
+      console.log("🔍 [TOPAZ DEBUG] Unhidden", unhiddenCount, "analyzed elements that no longer match criteria");
+    }
+
     if (elementsToHide.length > 0) {
       const deletionResults = this.contentFingerprint.markFingerprintsAsDeleted(
         elementsToHide.map(el => el.element)

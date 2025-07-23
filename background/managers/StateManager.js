@@ -505,6 +505,34 @@ class StateManager {
       return false;
     }
     
+    console.log('[stop heartbeat debug] Current state:', {
+      profiles: this.state.profiles.map(p => ({
+        name: p.profileName,
+        enabled: p.isEnabled,
+        whitelistTags: p.whitelistTags,
+        blacklistTags: p.blacklistTags,
+        customWhitelist: p.customWhitelist,
+        customBlacklist: p.customBlacklist
+      })),
+      isPowerUserMode: this.state.isPowerUserMode,
+      customizationToggle: this.state.customizationToggle,
+      showBlockCounter: this.state.showBlockCounter
+    });
+    
+    console.log('[stop heartbeat debug] Snapshot state:', {
+      profiles: this.stateSnapshot.profiles.map(p => ({
+        name: p.profileName,
+        enabled: p.isEnabled,
+        whitelistTags: p.whitelistTags,
+        blacklistTags: p.blacklistTags,
+        customWhitelist: p.customWhitelist,
+        customBlacklist: p.customBlacklist
+      })),
+      isPowerUserMode: this.stateSnapshot.isPowerUserMode,
+      customizationToggle: this.stateSnapshot.customizationToggle,
+      showBlockCounter: this.stateSnapshot.showBlockCounter
+    });
+    
     // Check power user mode changes
     if (this.state.isPowerUserMode !== this.stateSnapshot.isPowerUserMode) {
       console.log('[stop heartbeat debug] State change detected: POWER USER MODE CHANGED', {
