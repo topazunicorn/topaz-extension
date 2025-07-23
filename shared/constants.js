@@ -178,7 +178,7 @@ export const STORAGE_KEYS = {
 };
 
 export const CONFIG = {
-    STAGING_WEBSITE: 'https://topaz-backend-devlo-611481283314.us-west1.run.app/',
+    STAGING_WEBSITE: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
   TAB_ENABLE_MAX_RETRIES: 10,
   TAB_ENABLE_RETRY_DELAY: 500
@@ -257,7 +257,7 @@ export const DEFAULT_PROFILES = [
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app/',
+  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };

@@ -177,7 +177,8 @@ class API {
     const url = `${website}${endpoint}`;
     const defaultOptions = {
       headers: this.getAuthHeaders(),
-      credentials: "include",
+      // Remove credentials: "include" to avoid CORS issues with wildcard policy
+      // credentials: "include",
     };
 
     const finalOptions = {

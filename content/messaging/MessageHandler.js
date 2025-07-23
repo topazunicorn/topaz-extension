@@ -141,16 +141,31 @@ class MessageHandler {
         return;
       }
 
-      chrome.runtime.sendMessage(message, (response) => {
-        if (chrome.runtime.lastError) {
-          reject(chrome.runtime.lastError);
-        } else {
-          resolve(response);
-        }
-      });
+      // Check for extension context invalidation
+      if (!chrome.runtime.id) {
+        reject(new Error('Extension context invalidated'));
+        return;
+      }
 
-      // Emit message sent event
-      this.eventBus.emit(EVENTS.MESSAGE_SENT, { message });
+      try {
+        chrome.runtime.sendMessage(message, (response) => {
+          if (chrome.runtime.lastError) {
+            // Check if error indicates context invalidation
+            const error = chrome.runtime.lastError;
+            if (error.message && error.message.includes('Extension context invalidated')) {
+              console.error('🔍 [TOPAZ DEBUG] Extension context invalidated during message send');
+            }
+            reject(error);
+          } else {
+            resolve(response);
+          }
+        });
+
+        // Emit message sent event
+        this.eventBus.emit(EVENTS.MESSAGE_SENT, { message });
+      } catch (error) {
+        reject(new Error(`Message sending failed: ${error.message}`));
+      }
     });
   }
 
