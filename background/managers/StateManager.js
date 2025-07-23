@@ -15,7 +15,8 @@ class StateManager {
       profiles: [],
       isPowerUserMode: false,
       customizationToggle: false,
-      showBlockCounter: true
+      showBlockCounter: true,
+      globalBlockStats: { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) } // Global stats instead of per-hostname
     };
     // State snapshots for change detection
     this.profileSnapshot = null;
@@ -37,7 +38,9 @@ class StateManager {
       const result = await chrome.storage.local.get([
         STORAGE_KEYS.EXTENSION_ENABLED,
         STORAGE_KEYS.PROFILES,
-        'userSettings' // Load power user mode and customization 
+        'userSettings', // Load power user mode and customization 
+        'globalBlockStats', // Load global block stats
+        'blockStats' // For migration from old per-hostname stats
         // COMMENTED OUT: Auth functionality disabled
         // STORAGE_KEYS.IS_AUTHENTICATED
       ]);
@@ -117,9 +120,51 @@ class StateManager {
         needsSave = true;
       }
       
+      // Handle globalBlockStats with migration from old per-hostname stats
+      if (result.globalBlockStats && typeof result.globalBlockStats === 'object') {
+        this.state.globalBlockStats = result.globalBlockStats;
+        // Ensure we have all required fields
+        if (!this.state.globalBlockStats.totalBlocked) this.state.globalBlockStats.totalBlocked = 0;
+        if (!this.state.globalBlockStats.blockedToday) this.state.globalBlockStats.blockedToday = 0;
+        if (!this.state.globalBlockStats.lastBlockedDate) {
+          this.state.globalBlockStats.lastBlockedDate = new Date().toISOString().slice(0, 10);
+          needsSave = true;
+        }
+      } else {
+        // No global stats exist - initialize and migrate from old per-hostname stats if they exist
+        this.state.globalBlockStats = { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) };
+        
+        // Migrate from old per-hostname blockStats if they exist
+        const oldBlockStats = result.blockStats;
+        if (oldBlockStats && typeof oldBlockStats === 'object') {
+          let totalMigrated = 0;
+          Object.values(oldBlockStats).forEach(hostStats => {
+            if (hostStats && typeof hostStats === 'object') {
+              totalMigrated += (hostStats.totalBlocked || 0);
+            }
+          });
+          if (totalMigrated > 0) {
+            this.state.globalBlockStats.totalBlocked = totalMigrated;
+            console.log(`Migrated ${totalMigrated} total blocked items from per-hostname stats to global stats`);
+          }
+        }
+        
+        needsSave = true;
+      }
+      
       // Save defaults to storage if any were missing
       if (needsSave) {
         await this.saveExtensionState();
+      }
+      
+      // Clean up old per-hostname blockStats after migration
+      if (result.blockStats) {
+        try {
+          await chrome.storage.local.remove('blockStats');
+          console.log('Cleaned up old per-hostname blockStats after migration');
+        } catch (cleanupError) {
+          console.warn('Failed to clean up old blockStats:', cleanupError);
+        }
       }
   
 
@@ -129,6 +174,7 @@ class StateManager {
       this.state.customizationToggle = false;
       this.state.showBlockCounter = true;
       this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
+      this.state.globalBlockStats = { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) };
       try {
         await this.saveExtensionState();
       } catch (saveError) {
@@ -148,7 +194,8 @@ class StateManager {
           isPowerUserMode: this.state.isPowerUserMode,
           customizationToggle: this.state.customizationToggle,
           showBlockCounter: this.state.showBlockCounter
-        }
+        },
+        globalBlockStats: this.state.globalBlockStats
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
@@ -747,6 +794,44 @@ class StateManager {
    */
   isShowBlockCounterEnabled() {
     return this.state.showBlockCounter;
+  }
+
+  /**
+   * Increment global block stats
+   * @param {number} count - Number of items blocked (default 1)
+   */
+  async incrementGlobalBlockStats(count = 1) {
+    try {
+      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+      const stats = this.state.globalBlockStats;
+      
+      // Reset today's count if date changed
+      if (stats.lastBlockedDate !== today) {
+        stats.blockedToday = 0;
+        stats.lastBlockedDate = today;
+      }
+      
+      stats.totalBlocked += count;
+      stats.blockedToday += count;
+      await this.saveExtensionState();
+    } catch (e) {}
+  }
+
+  /**
+   * Get global block stats object
+   */
+  getGlobalBlockStats() {
+    return { ...this.state.globalBlockStats };
+  }
+
+  /**
+   * Reset 'blockedToday' stat (e.g. at midnight)
+   */
+  async resetBlockedToday() {
+    const today = new Date().toISOString().slice(0, 10);
+    this.state.globalBlockStats.blockedToday = 0;
+    this.state.globalBlockStats.lastBlockedDate = today;
+    await this.saveExtensionState();
   }
 
 

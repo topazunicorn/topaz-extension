@@ -11,7 +11,8 @@ const MESSAGE_TYPES = {
   HEARTBEAT_PING: 'HEARTBEAT_PING',
   HEARTBEAT_PONG: 'HEARTBEAT_PONG',
   UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
-  RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS'
+  RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
+  GET_BLOCK_STATS: 'GET_BLOCK_STATS'
 };
 
 // Simple message sending with timeout and retry
@@ -222,6 +223,21 @@ const backgroundAPI = {
       };
     } catch (error) {
       console.error('Failed to restore all elements:', error);
+      return { success: false, error: error.message };
+    }
+  },
+
+  // Fetch global block stats from background
+  async getBlockStats() {
+    try {
+      const response = await sendMessage({
+        type: MESSAGE_TYPES.GET_BLOCK_STATS
+      });
+      if (response?.success && response.globalBlockStats) {
+        return { success: true, globalBlockStats: response.globalBlockStats };
+      }
+      return { success: false, error: 'Failed to fetch global block stats' };
+    } catch (error) {
       return { success: false, error: error.message };
     }
   }
