@@ -111,6 +111,7 @@ class ExtensionController {
       }
     } catch (error) {
     }
+    console.time("[blur timing debug] enable duration");
     this.isDisabled = false;
     await this.configManager.setConfigFromUrl(window.location.href);
     const shouldSkip = this.configManager.shouldSkipExtraction();
@@ -142,7 +143,10 @@ class ExtensionController {
     this.gridManager.findAllGridContainers();
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
+    console.log("[blur timing debug] About to blur", elementsToBlur.length, "elements");
     const blurredCount = this.elementEffects.blurElements(elementsToBlur);
+    console.log("[blur timing debug] Blurred", blurredCount, "elements successfully");
+    console.timeEnd("[blur timing debug] DOM content loaded to blur completion");
 
     const allGrids = this.gridManager.getAllGrids();
     const gridStructure = {
@@ -222,18 +226,19 @@ class ExtensionController {
     //this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
   }
-
+  
   async handleDOMMutation(data) {
     if (this.isDisabled) {
       return;
     }
-
     if (this.configManager.shouldSkipExtraction()) {
       return;
     }
     
     // Check if analysis is required before doing any work
+    console.time("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     const analysisRequired = await this.checkAnalysisRequired();
+    console.timeEnd("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     if (!analysisRequired) {
       return;
     }
@@ -245,7 +250,9 @@ class ExtensionController {
         grid.children.map((child) => [child.id, child.text]),
       ),
     }));
+    console.time("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const newGrids = this.gridManager.findAllGridContainers();
+    console.timeEnd("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const currentGrids = this.gridManager.getAllGrids();
     const gridStructure = [];
     for (const grid of newGrids) {
@@ -403,7 +410,6 @@ class ExtensionController {
       const response = await this.messageHandler
         .sendMessageToBackground({
           type: MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED,
-          currentUrl: window.location.href,
           gridStructure: null, // Not needed for the check
         });
 
@@ -419,6 +425,7 @@ class ExtensionController {
       return;
     }
     this.clearAnalysisTimeout();
+    await this.autoCollapseElements();
     this.analysisTimeout = setTimeout(() => {
       if (!this.isDisabled) {
         this.elementEffects.clearAllBlurs();
@@ -435,6 +442,36 @@ class ExtensionController {
       .catch(() => {});
 
     this.eventBus.emit(EVENTS.ANALYSIS_REQUESTED, gridStructure);
+  }
+
+  async autoCollapseElements() {
+    const tagsToCollapse = this.configManager.getTagsToCollapse();
+    
+    if (!tagsToCollapse || tagsToCollapse.length === 0) {
+      return;
+    }
+    
+    console.log('🔧 AUTO-COLLAPSE: Hiding elements matching selectors:', tagsToCollapse);
+    
+    const hidingMethod = this.configManager.getHidingMethod();
+    const hiddenCount = this.elementEffects.hideElementsBySelectors(tagsToCollapse, hidingMethod);
+    
+    if (hiddenCount > 0) {
+      console.log(`✅ AUTO-COLLAPSE: Hidden ${hiddenCount} elements`);
+      
+      // Update block counter if enabled
+      const toastEnabled = await this.isToastEnabled();
+      if (toastEnabled) {
+        this.notificationManager.incrementBlockedCount(hiddenCount);
+      }
+      
+      // Report to background
+      this.messageHandler.sendMessageToBackground({
+        type: MESSAGE_TYPES.CONTENT_BLOCKED,
+        blockedCount: hiddenCount,
+        currentUrl: window.location.href,
+      });
+    }
   }
 
   clearAnalysisTimeout() {

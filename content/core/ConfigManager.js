@@ -87,6 +87,14 @@ class ConfigManager {
     return [...this.config.tagsToIgnore];
   }
 
+  /**
+   * Get tags to collapse
+   * @returns {Array<string>} Tags to collapse
+   */
+  getTagsToCollapse() {
+    return Array.isArray(this.config.tagsToCollapse) ? [...this.config.tagsToCollapse] : [];
+  }
+
 
   /**
    * Check if extraction should be skipped
