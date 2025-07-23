@@ -14,8 +14,6 @@ class ContentFingerprint {
      * @returns {Object} Statistics about the operation
      */
     storeFingerprints(elements) {
-        console.group(`📝 STORING FINGERPRINTS: Processing ${elements.length} elements`);
-        
         const results = {
             processed: 0,
             stored: 0,
@@ -26,40 +24,27 @@ class ContentFingerprint {
         for (const element of elements) {
             const text = this.extractText(element);
             
-            console.group(`📝 Element ${results.processed + 1}/${elements.length}`);
-            console.log('Raw text:', text);
-            console.log('Text length:', text.length);
-            
             // Skip if text is too short
             if (text.length < this.minTextLength) {
-                console.log(`❌ SKIPPED: Text too short (${text.length} < ${this.minTextLength})`);
                 results.skipped++;
-                console.groupEnd();
                 continue;
             }
 
             const fingerprint = this.generateSimhash(text);
-            console.log('Generated fingerprint:', fingerprint);
             
             // Check if similar fingerprint exists
             const exists = this.findSimilarFingerprint(fingerprint);
             
             if (!exists) {
                 this.fingerprints.add(fingerprint);
-                console.log(`✅ STORED: New unique fingerprint (total stored: ${this.fingerprints.size})`);
                 results.stored++;
             } else {
-                const distance = this.hammingDistance(fingerprint, exists);
-                console.log(`🔄 DUPLICATE: Similar to existing fingerprint ${exists} (distance: ${distance})`);
                 results.duplicates++;
             }
             
             results.processed++;
-            console.groupEnd();
         }
         
-        console.log(`📊 STORAGE RESULTS:`, results);
-        console.groupEnd();
         return results;
     }
 
@@ -71,35 +56,15 @@ class ContentFingerprint {
     checkFingerprintExists(element) {
         const text = this.extractText(element);
         
-        console.group(`🔍 FINGERPRINT CHECK: Element analysis`);
-        console.log('Raw text:', text);
-        console.log('Text length:', text.length);
-        
         // Skip if text is too short
         if (text.length < this.minTextLength) {
-            console.log(`❌ SKIPPED: Text too short (${text.length} < ${this.minTextLength})`);
-            console.groupEnd();
             return false;
         }
 
-        const normalizedText = this.normalizeText(text);
-        console.log('Normalized text:', normalizedText);
-        
         const fingerprint = this.generateSimhash(text);
-        console.log('Generated fingerprint:', fingerprint);
-        
         const similarFingerprint = this.findSimilarFingerprint(fingerprint);
         
-        if (similarFingerprint) {
-            const distance = this.hammingDistance(fingerprint, similarFingerprint);
-            console.log(`✅ DUPLICATE FOUND: Similar fingerprint ${similarFingerprint} (distance: ${distance})`);
-            console.groupEnd();
-            return true;
-        } else {
-            console.log(`🆕 NEW CONTENT: No similar fingerprint found (checked against ${this.fingerprints.size} stored)`);
-            console.groupEnd();
-            return false;
-        }
+        return !!similarFingerprint;
     }
 
     /**
@@ -203,27 +168,12 @@ class ContentFingerprint {
      * @returns {string|null} Similar fingerprint if found, null otherwise
      */
     findSimilarFingerprint(fingerprint) {
-        console.log(`🔍 SIMILARITY SEARCH: Checking against ${this.fingerprints.size} stored fingerprints (threshold: ${this.hammingThreshold})`);
-        
-        let minDistance = Infinity;
-        let closestFingerprint = null;
-        
         for (const stored of this.fingerprints) {
             const distance = this.hammingDistance(fingerprint, stored);
             
-            if (distance < minDistance) {
-                minDistance = distance;
-                closestFingerprint = stored;
-            }
-            
             if (distance <= this.hammingThreshold) {
-                console.log(`🎯 MATCH FOUND: Distance ${distance} ≤ threshold ${this.hammingThreshold} with fingerprint ${stored.substring(0, 8)}...`);
                 return stored;
             }
-        }
-        
-        if (this.fingerprints.size > 0) {
-            console.log(`🔍 CLOSEST MATCH: Distance ${minDistance} with fingerprint ${closestFingerprint ? closestFingerprint.substring(0, 8) + '...' : 'none'} (exceeds threshold)`);
         }
         
         return null;
@@ -315,27 +265,18 @@ class ContentFingerprint {
     checkForAutoDelete(element) {
         const text = this.extractText(element);
         
-        console.group(`🗑️ AUTO-DELETE CHECK: Element analysis`);
-        console.log('Raw text:', text);
-        console.log('Text length:', text.length);
-        
         // Skip if text is too short
         if (text.length < this.minTextLength) {
-            console.log(`❌ SKIPPED: Text too short (${text.length} < ${this.minTextLength})`);
-            console.groupEnd();
             return { shouldDelete: false, reason: 'text_too_short' };
         }
         
         const fingerprint = this.generateSimhash(text);
-        console.log('Generated fingerprint:', fingerprint);
         
         // Check if similar deleted fingerprint exists
         const deletedMatch = this.findSimilarDeletedFingerprint(fingerprint);
         
         if (deletedMatch) {
             const distance = this.hammingDistance(fingerprint, deletedMatch);
-            console.log(`🎯 AUTO-DELETE MATCH: Similar to deleted fingerprint ${deletedMatch} (distance: ${distance})`);
-            console.groupEnd();
             return { 
                 shouldDelete: true, 
                 reason: 'similar_to_deleted',
@@ -343,8 +284,6 @@ class ContentFingerprint {
                 distance: distance
             };
         } else {
-            console.log(`✅ SAFE CONTENT: No similar deleted fingerprint found (checked against ${this.deletedFingerprints.size} deleted)`);
-            console.groupEnd();
             return { shouldDelete: false, reason: 'no_deleted_match' };
         }
     }
@@ -355,8 +294,6 @@ class ContentFingerprint {
      * @returns {Object} Statistics about the marking operation
      */
     markFingerprintsAsDeleted(elements) {
-        console.group(`🗑️ MARKING AS DELETED: Processing ${elements.length} elements`);
-        
         const results = {
             processed: 0,
             marked: 0,
@@ -367,40 +304,27 @@ class ContentFingerprint {
         for (const element of elements) {
             const text = this.extractText(element);
             
-            console.group(`🗑️ Element ${results.processed + 1}/${elements.length}`);
-            console.log('Raw text:', text);
-            console.log('Text length:', text.length);
-            
             // Skip if text is too short
             if (text.length < this.minTextLength) {
-                console.log(`❌ SKIPPED: Text too short (${text.length} < ${this.minTextLength})`);
                 results.skipped++;
-                console.groupEnd();
                 continue;
             }
 
             const fingerprint = this.generateSimhash(text);
-            console.log('Generated fingerprint:', fingerprint);
             
             // Check if already marked as deleted
             const alreadyDeleted = this.findSimilarDeletedFingerprint(fingerprint);
             
             if (!alreadyDeleted) {
                 this.deletedFingerprints.add(fingerprint);
-                console.log(`✅ MARKED AS DELETED: New deleted fingerprint (total deleted: ${this.deletedFingerprints.size})`);
                 results.marked++;
             } else {
-                const distance = this.hammingDistance(fingerprint, alreadyDeleted);
-                console.log(`🔄 ALREADY DELETED: Similar to existing deleted fingerprint ${alreadyDeleted} (distance: ${distance})`);
                 results.alreadyDeleted++;
             }
             
             results.processed++;
-            console.groupEnd();
         }
         
-        console.log(`📊 DELETION MARKING RESULTS:`, results);
-        console.groupEnd();
         return results;
     }
 

@@ -1,5 +1,4 @@
 import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS, DEFAULT_PROFILES } from '../../shared/constants.js';
-import { createLogger } from '../utils/logger.js';
 
 /**
  * StateManager - Manages the global extension state
@@ -7,7 +6,6 @@ import { createLogger } from '../utils/logger.js';
 class StateManager {
   constructor(eventBus) {
     this.eventBus = eventBus;
-    this.logger = createLogger('StateManager');
     this.state = {
       extensionEnabled: true,
       // COMMENTED OUT: Auth functionality disabled
@@ -22,15 +20,12 @@ class StateManager {
     // State snapshots for change detection
     this.profileSnapshot = null;
     this.stateSnapshot = null;
-    this.logger.info('StateManager initialized');
   }
 
   async initialize() {
     try {
       await this.loadExtensionState();
-      this.logger.info('State loaded from storage', this.state);
     } catch (error) {
-      this.logger.error('Failed to initialize state', error);
     }
   }
 
@@ -54,7 +49,6 @@ class StateManager {
       } else {
         this.state.extensionEnabled = true; // Default value
         needsSave = true;
-        this.logger.info('Extension enabled not found in storage, using default: true');
       }
       
       // Handle power user mode
@@ -63,7 +57,6 @@ class StateManager {
       } else {
         this.state.isPowerUserMode = false; // Default value
         needsSave = true;
-        this.logger.info('Power user mode not found in storage, using default: false');
       }
 
       // Handle customization toggle
@@ -72,7 +65,6 @@ class StateManager {
       } else {
         this.state.customizationToggle = false; // Default value
         needsSave = true;
-        this.logger.info('Customization toggle not found in storage, using default: false');
       }
 
       // Handle showBlockCounter
@@ -81,7 +73,6 @@ class StateManager {
       } else {
         this.state.showBlockCounter = true; // Default value
         needsSave = true;
-        this.logger.info('Show block counter not found in storage, using default: true');
       }
       
       // Handle profiles
@@ -102,7 +93,6 @@ class StateManager {
               profile.customWhitelist = customWhitelist;
               profile.customBlacklist = customBlacklist;
               
-              this.logger.debug(`Updated default tags for profile: ${profile.profileName}`);
               needsSave = true;
             }
           }
@@ -120,24 +110,20 @@ class StateManager {
             this.state.profiles.push(JSON.parse(JSON.stringify(missingProfile)));
           });
           needsSave = true;
-          this.logger.info('Added missing default profiles:', missingDefaultProfiles.map(p => p.profileName));
         }
       } else {
         // No profiles exist - create all default profiles
         this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
         needsSave = true;
-        this.logger.info('Profiles not found in storage, created all default profiles');
       }
       
       // Save defaults to storage if any were missing
       if (needsSave) {
         await this.saveExtensionState();
-        this.logger.info('Saved default values to storage');
       }
   
 
     } catch (error) {
-      this.logger.error('Failed to load state from storage, setting defaults and saving', error);
       this.state.extensionEnabled = true;
       this.state.isPowerUserMode = false;
       this.state.customizationToggle = false;
@@ -145,9 +131,7 @@ class StateManager {
       this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
       try {
         await this.saveExtensionState();
-        this.logger.info('Saved default values to storage after error');
       } catch (saveError) {
-        this.logger.error('Failed to save default values to storage', saveError);
       }
     }
   }
@@ -170,7 +154,6 @@ class StateManager {
       };
         
       await chrome.storage.local.set(dataToSave);
-      this.logger.debug('State saved to storage', dataToSave);
       
       // Emit state changed event
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
@@ -183,7 +166,6 @@ class StateManager {
         // isAuthenticated: this.state.isAuthenticated
       });
     } catch (error) {
-      this.logger.error('Failed to save state to storage', error);
     }
   }
 
@@ -202,8 +184,6 @@ class StateManager {
         { enabled }
       );
     }
-    
-    this.logger.info(`Extension ${enabled ? 'enabled' : 'disabled'}`);
   }
 
   /**
@@ -245,7 +225,6 @@ class StateManager {
    */
   setTabUrl(tabId, url) {
     this.state.tabUrls.set(tabId, url);
-    this.logger.debug(`Tab ${tabId} URL set to`, url);
   }
 
   /**
@@ -261,7 +240,6 @@ class StateManager {
   removeTab(tabId) {
     this.state.tabUrls.delete(tabId);
     this.state.tabCooldownMap.delete(tabId);
-    this.logger.debug(`Tab ${tabId} removed from tracking`);
   }
 
   /**
@@ -279,7 +257,6 @@ class StateManager {
                cleanHostname.endsWith('.' + allowedSite);
       });
     } catch (error) {
-      this.logger.error('Failed to check allowed website', error);
       return false;
     }
   }
@@ -322,7 +299,6 @@ class StateManager {
 
     this.state.profiles.push(newProfile);
     await this.saveExtensionState();
-    this.logger.info(`Profile added: ${profileData.profileName}`, newProfile);
     return newProfile;
   }
 
@@ -365,7 +341,6 @@ class StateManager {
     }
     await this.saveExtensionState();
     
-    this.logger.info(`Profile updated: ${profileName}`, profile);
     return profile;
   }
 
@@ -383,7 +358,6 @@ class StateManager {
     
     await this.saveExtensionState();
     
-    this.logger.info(`Profile deleted: ${profileName}`);
     return deletedProfile;
   }
 
@@ -402,7 +376,6 @@ class StateManager {
 
     await this.saveExtensionState();
     
-    this.logger.info(`Profile enabled: ${profileName}`);
     return profile;
   }
 
@@ -421,7 +394,6 @@ class StateManager {
 
     await this.saveExtensionState();
     
-    this.logger.info(`Profile disabled: ${profileName}`);
     return profile;
   }
 
@@ -603,8 +575,6 @@ class StateManager {
    */
   async getUserSettings() {
     try {
-      this.logger.debug('Getting all user settings');
-      
       // Ensure we have the latest data from storage
       await this.loadExtensionState();
       
@@ -616,18 +586,8 @@ class StateManager {
         showBlockCounter: this.state.showBlockCounter
       };
 
-      this.logger.info('User settings retrieved', {
-        extensionEnabled: settings.extensionEnabled,
-        profileCount: settings.profiles.length,
-        enabledProfiles: settings.profiles.filter(p => p.isEnabled).map(p => p.profileName),
-        isPowerUserMode: settings.isPowerUserMode,
-        customizationToggle: settings.customizationToggle,
-        showBlockCounter: settings.showBlockCounter
-      });
-
       return settings;
     } catch (error) {
-      this.logger.error('Failed to get user settings', error);
       throw error;
     }
   }
@@ -637,8 +597,6 @@ class StateManager {
    */
   async updateUserSettings(newSettings) {
     try {
-      this.logger.debug('Updating user settings', newSettings);
-      
       let settingsChanged = false;
 
       // Handle power user mode update
@@ -646,7 +604,6 @@ class StateManager {
           newSettings.isPowerUserMode !== this.state.isPowerUserMode) {
         this.state.isPowerUserMode = newSettings.isPowerUserMode;
         settingsChanged = true;
-        this.logger.info(`Power user mode updated to: ${newSettings.isPowerUserMode}`);
       }
 
       // Handle extension enabled state update
@@ -654,7 +611,6 @@ class StateManager {
           newSettings.extensionEnabled !== this.state.extensionEnabled) {
         this.state.extensionEnabled = newSettings.extensionEnabled;
         settingsChanged = true;
-        this.logger.info(`Extension enabled updated to: ${newSettings.extensionEnabled}`);
       }
 
       // Handle customization toggle update
@@ -662,7 +618,6 @@ class StateManager {
           newSettings.customizationToggle !== this.state.customizationToggle) {
         this.state.customizationToggle = newSettings.customizationToggle;
         settingsChanged = true;
-        this.logger.info(`Customization toggle updated to: ${newSettings.customizationToggle}`);
       }
 
       // Handle showBlockCounter update
@@ -670,20 +625,15 @@ class StateManager {
           newSettings.showBlockCounter !== this.state.showBlockCounter) {
         this.state.showBlockCounter = newSettings.showBlockCounter;
         settingsChanged = true;
-        this.logger.info(`Show block counter updated to: ${newSettings.showBlockCounter}`);
       }
 
       // Save to storage if any settings changed
       if (settingsChanged) {
         await this.saveExtensionState();
-        this.logger.info('User settings updated and saved to storage');
-      } else {
-        this.logger.debug('No settings changes detected, skipping save');
       }
 
       return { success: true, settingsChanged };
     } catch (error) {
-      this.logger.error('Failed to update user settings', error);
       throw error;
     }
   }
@@ -703,8 +653,6 @@ class StateManager {
       };
       await chrome.storage.local.set({ userSettings });
       
-      this.logger.info(`Power user mode ${enabled ? 'enabled' : 'disabled'}`);
-      
       // Emit event for any listeners
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
@@ -716,7 +664,6 @@ class StateManager {
       
       return true;
     } catch (error) {
-      this.logger.error('Failed to set power user mode', error);
       throw error;
     }
   }
@@ -743,8 +690,6 @@ class StateManager {
       };
       await chrome.storage.local.set({ userSettings });
       
-      this.logger.info(`Customization toggle ${enabled ? 'enabled' : 'disabled'}`);
-      
       // Emit event for any listeners
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
@@ -756,7 +701,6 @@ class StateManager {
       
       return true;
     } catch (error) {
-      this.logger.error('Failed to set customization toggle', error);
       throw error;
     }
   }
@@ -783,8 +727,6 @@ class StateManager {
       };
       await chrome.storage.local.set({ userSettings });
       
-      this.logger.info(`Show block counter ${enabled ? 'enabled' : 'disabled'}`);
-      
       // Emit event for any listeners
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
@@ -796,7 +738,6 @@ class StateManager {
       
       return true;
     } catch (error) {
-      this.logger.error('Failed to set show block counter', error);
       throw error;
     }
   }
