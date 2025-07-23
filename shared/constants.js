@@ -36,7 +36,7 @@ export const MESSAGE_TYPES = {
   HEARTBEAT_PING: 'HEARTBEAT_PING',
   HEARTBEAT_PONG: 'HEARTBEAT_PONG',
   // Block stats
-  GET_BLOCK_STATS: 'GET_BLOCK_STATS'
+  GET_BLOCK_STATS: 'GET_BLOCK_STATS',
 };
 
 // Background EventBus events
