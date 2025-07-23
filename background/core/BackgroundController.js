@@ -313,6 +313,7 @@ class BackgroundController {
 
     async handleHeartbeatPing(message, sender) {
     // Record the heartbeat in the heartbeat manager
+    console.log('🔍 [TOPAZ DEBUG] Heartbeat ping received, recording');
     this.heartbeatManager.recordHeartbeat();
    
     return {
@@ -322,7 +323,9 @@ class BackgroundController {
   }
 
   async handlePopupOpened(message, sender) {
+    console.log("🔍 [TOPAZ DEBUG] Popup opened, taking profile snapshot");
     this.stateManager.takeProfileSnapshot();
+    console.log("🔍 [TOPAZ DEBUG] Starting heartbeat monitoring for tab:", message.tabId);
     this.heartbeatManager.startHeartbeatMonitoring(message.tabId);
 
     return {
@@ -335,16 +338,20 @@ class BackgroundController {
   async handleHeartbeatMonitoringStopped(data) {
     try {
       console.log('⏱️ TIMING: Heartbeat monitoring stopped handler started');
+      console.log('🔍 [TOPAZ DEBUG] Popup closed, checking for profile changes');
       
       // Check if there were relevant changes during the popup session
       const hasRelevantChanges = this.stateManager.hasRelevantProfileChanges();
+      console.log('🔍 [TOPAZ DEBUG] Has relevant profile changes:', hasRelevantChanges);
       
       if (!hasRelevantChanges) {
         console.log('⏱️ TIMING: No relevant changes - aborting timer');
+        console.log('🔍 [TOPAZ DEBUG] No changes detected, not refreshing page');
         return;
       }
 
       console.log('⏱️ TIMING: Relevant changes detected, proceeding with refresh');
+      console.log('🔍 [TOPAZ DEBUG] Profile changes detected, refreshing page');
 
       // Get the tab that had the popup open to determine which hostname to refresh
       let targetTab = null;
@@ -415,37 +422,28 @@ class BackgroundController {
         return;
       }
       
-      console.log(`⏱️ TIMING: Found ${matchingTabs.length} matching tabs, sending DISABLE messages`);
+      console.log(`⏱️ TIMING: Found ${matchingTabs.length} matching tabs, sending DISABLE/ENABLE cycle`);
       
-      const disablePromises = matchingTabs.map(async (tab) => {
+      // Send disable (with revive=false) then enable to apply new profile changes
+      const refreshPromises = matchingTabs.map(async (tab) => {
         try {
+          // First disable without reviving elements
           await this.tabManager.sendMessageToTab(tab.id, {
             type: MESSAGE_TYPES.DISABLE,
-            revive: false // Don't revive content when refreshing due to profile changes
+            revive: false
           });
-        } catch (error) {
-          // Failed to send disable message to tab
-        }
-      });
-
-      await Promise.all(disablePromises);
-      console.log('⏱️ TIMING: All DISABLE messages sent, waiting 100ms');
-
-      console.log('⏱️ TIMING: Sending ENABLE messages');
-      
-      // Step 2: Send ENABLE message to all matching tabs
-      const enablePromises = matchingTabs.map(async (tab) => {
-        try {
+          
+          // Then enable to reanalyze with new profile settings
           await this.tabManager.sendMessageToTab(tab.id, {
             type: MESSAGE_TYPES.ENABLE
           });
         } catch (error) {
-          // Failed to send enable message to tab
+          console.warn(`Failed to send disable/enable cycle to tab ${tab.id}:`, error.message);
         }
       });
 
-      await Promise.all(enablePromises);
-      console.log('⏱️ TIMING: All ENABLE messages sent');
+      await Promise.all(refreshPromises);
+      console.log('⏱️ TIMING: All DISABLE/ENABLE cycles completed');
 
     } catch (error) {
     }

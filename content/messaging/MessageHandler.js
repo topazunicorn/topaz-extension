@@ -51,6 +51,7 @@ class MessageHandler {
         this.handleUrlChanged(message, sendResponse);
         break;
         
+        
       default:
         sendResponse(this.createResponse(false, `Unknown message type: ${message.type}`));
     }
@@ -130,6 +131,7 @@ class MessageHandler {
       sendResponse 
     });
   }
+
 
   sendMessageToBackground(message) {
     return new Promise((resolve, reject) => {
