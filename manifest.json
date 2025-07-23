@@ -1,6 +1,6 @@
 {
-  "name": "TopazBlock",
-  "description": "AI to crush brainrot",
+  "name": "Topaz",
+  "description": "Social media AI filtering",
   "version": "0.1.1",
   "manifest_version": 3,
   "background": {
@@ -12,7 +12,6 @@
       "matches": ["http://*/*", "https://*/*"],
       "js": [
         "content/utils/constants.js",
-        "content/utils/logger.js",
         "content/core/EventBus.js",
         "content/core/ConfigManager.js",
         "content/grid/GridDetector.js",

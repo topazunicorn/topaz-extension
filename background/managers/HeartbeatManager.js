@@ -1,5 +1,4 @@
 import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES } from '../../shared/constants.js';
-import { createLogger } from '../utils/logger.js';
 
 /**
  * HeartbeatManager - Manages popup lifecycle detection
@@ -9,7 +8,6 @@ class HeartbeatManager {
     this.eventBus = eventBus;
     this.stateManager = stateManager;
     this.tabManager = tabManager;
-    this.logger = createLogger('HeartbeatManager');
     
     // Heartbeat state
     this.isMonitoring = false;
@@ -40,15 +38,12 @@ class HeartbeatManager {
    */
   startHeartbeatMonitoring(tabId = null) {
     if (this.isMonitoring) {
-      this.logger.warn('Heartbeat monitoring already active, stopping previous session');
       this.stopHeartbeatMonitoring();
     }
 
     this.isMonitoring = true;
     this.popupTabId = tabId;
     this.missedBeats = 0;
-
-    this.logger.info('Starting heartbeat monitoring for popup');
 
     // Start monitoring for heartbeats (popup will send them)
     this.heartbeatTimeout = setTimeout(() => {
@@ -68,8 +63,6 @@ class HeartbeatManager {
     if (!this.isMonitoring) {
       return;
     }
-
-    this.logger.info('Stopping heartbeat monitoring');
 
     // Clear intervals and timeouts
     if (this.heartbeatInterval) {
@@ -121,15 +114,12 @@ class HeartbeatManager {
    */
   handleMissedHeartbeat() {
     this.missedBeats++;
-    
-    this.logger.debug(`Missed heartbeat ${this.missedBeats}/${this.MAX_MISSED_BEATS}`);
 
     if (this.missedBeats >= this.MAX_MISSED_BEATS) {
       // Start timing from missed heartbeat detection
       console.time('⏱️ HEARTBEAT_TO_ENABLE_COMPLETE');
       console.log('⏱️ TIMING START: Missed heartbeat detected, starting timer');
       
-      this.logger.info('Popup appears to be closed (missed heartbeats)');
       this.stopHeartbeatMonitoring();
     } else {
       // Set timeout for next expected heartbeat

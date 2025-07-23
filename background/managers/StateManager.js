@@ -1,5 +1,4 @@
 import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS, DEFAULT_PROFILES } from '../../shared/constants.js';
-import { createLogger } from '../utils/logger.js';
 
 /**
  * StateManager - Manages the global extension state
@@ -7,7 +6,6 @@ import { createLogger } from '../utils/logger.js';
 class StateManager {
   constructor(eventBus) {
     this.eventBus = eventBus;
-    this.logger = createLogger('StateManager');
     this.state = {
       extensionEnabled: true,
       // COMMENTED OUT: Auth functionality disabled
@@ -17,20 +15,18 @@ class StateManager {
       profiles: [],
       isPowerUserMode: false,
       customizationToggle: false,
-      showBlockCounter: true
+      showBlockCounter: true,
+      globalBlockStats: { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) } // Global stats instead of per-hostname
     };
     // State snapshots for change detection
     this.profileSnapshot = null;
     this.stateSnapshot = null;
-    this.logger.info('StateManager initialized');
   }
 
   async initialize() {
     try {
       await this.loadExtensionState();
-      this.logger.info('State loaded from storage', this.state);
     } catch (error) {
-      this.logger.error('Failed to initialize state', error);
     }
   }
 
@@ -42,7 +38,9 @@ class StateManager {
       const result = await chrome.storage.local.get([
         STORAGE_KEYS.EXTENSION_ENABLED,
         STORAGE_KEYS.PROFILES,
-        'userSettings' // Load power user mode and customization 
+        'userSettings', // Load power user mode and customization 
+        'globalBlockStats', // Load global block stats
+        'blockStats' // For migration from old per-hostname stats
         // COMMENTED OUT: Auth functionality disabled
         // STORAGE_KEYS.IS_AUTHENTICATED
       ]);
@@ -54,7 +52,6 @@ class StateManager {
       } else {
         this.state.extensionEnabled = true; // Default value
         needsSave = true;
-        this.logger.info('Extension enabled not found in storage, using default: true');
       }
       
       // Handle power user mode
@@ -63,7 +60,6 @@ class StateManager {
       } else {
         this.state.isPowerUserMode = false; // Default value
         needsSave = true;
-        this.logger.info('Power user mode not found in storage, using default: false');
       }
 
       // Handle customization toggle
@@ -72,7 +68,6 @@ class StateManager {
       } else {
         this.state.customizationToggle = false; // Default value
         needsSave = true;
-        this.logger.info('Customization toggle not found in storage, using default: false');
       }
 
       // Handle showBlockCounter
@@ -81,7 +76,6 @@ class StateManager {
       } else {
         this.state.showBlockCounter = true; // Default value
         needsSave = true;
-        this.logger.info('Show block counter not found in storage, using default: true');
       }
       
       // Handle profiles
@@ -102,7 +96,6 @@ class StateManager {
               profile.customWhitelist = customWhitelist;
               profile.customBlacklist = customBlacklist;
               
-              this.logger.debug(`Updated default tags for profile: ${profile.profileName}`);
               needsSave = true;
             }
           }
@@ -120,34 +113,71 @@ class StateManager {
             this.state.profiles.push(JSON.parse(JSON.stringify(missingProfile)));
           });
           needsSave = true;
-          this.logger.info('Added missing default profiles:', missingDefaultProfiles.map(p => p.profileName));
         }
       } else {
         // No profiles exist - create all default profiles
         this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
         needsSave = true;
-        this.logger.info('Profiles not found in storage, created all default profiles');
+      }
+      
+      // Handle globalBlockStats with migration from old per-hostname stats
+      if (result.globalBlockStats && typeof result.globalBlockStats === 'object') {
+        this.state.globalBlockStats = result.globalBlockStats;
+        // Ensure we have all required fields
+        if (!this.state.globalBlockStats.totalBlocked) this.state.globalBlockStats.totalBlocked = 0;
+        if (!this.state.globalBlockStats.blockedToday) this.state.globalBlockStats.blockedToday = 0;
+        if (!this.state.globalBlockStats.lastBlockedDate) {
+          this.state.globalBlockStats.lastBlockedDate = new Date().toISOString().slice(0, 10);
+          needsSave = true;
+        }
+      } else {
+        // No global stats exist - initialize and migrate from old per-hostname stats if they exist
+        this.state.globalBlockStats = { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) };
+        
+        // Migrate from old per-hostname blockStats if they exist
+        const oldBlockStats = result.blockStats;
+        if (oldBlockStats && typeof oldBlockStats === 'object') {
+          let totalMigrated = 0;
+          Object.values(oldBlockStats).forEach(hostStats => {
+            if (hostStats && typeof hostStats === 'object') {
+              totalMigrated += (hostStats.totalBlocked || 0);
+            }
+          });
+          if (totalMigrated > 0) {
+            this.state.globalBlockStats.totalBlocked = totalMigrated;
+            console.log(`Migrated ${totalMigrated} total blocked items from per-hostname stats to global stats`);
+          }
+        }
+        
+        needsSave = true;
       }
       
       // Save defaults to storage if any were missing
       if (needsSave) {
         await this.saveExtensionState();
-        this.logger.info('Saved default values to storage');
+      }
+      
+      // Clean up old per-hostname blockStats after migration
+      if (result.blockStats) {
+        try {
+          await chrome.storage.local.remove('blockStats');
+          console.log('Cleaned up old per-hostname blockStats after migration');
+        } catch (cleanupError) {
+          console.warn('Failed to clean up old blockStats:', cleanupError);
+        }
       }
   
 
     } catch (error) {
-      this.logger.error('Failed to load state from storage, setting defaults and saving', error);
       this.state.extensionEnabled = true;
       this.state.isPowerUserMode = false;
       this.state.customizationToggle = false;
       this.state.showBlockCounter = true;
       this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
+      this.state.globalBlockStats = { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) };
       try {
         await this.saveExtensionState();
-        this.logger.info('Saved default values to storage after error');
       } catch (saveError) {
-        this.logger.error('Failed to save default values to storage', saveError);
       }
     }
   }
@@ -164,13 +194,13 @@ class StateManager {
           isPowerUserMode: this.state.isPowerUserMode,
           customizationToggle: this.state.customizationToggle,
           showBlockCounter: this.state.showBlockCounter
-        }
+        },
+        globalBlockStats: this.state.globalBlockStats
         // COMMENTED OUT: Auth functionality disabled
         // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
       };
         
       await chrome.storage.local.set(dataToSave);
-      this.logger.debug('State saved to storage', dataToSave);
       
       // Emit state changed event
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
@@ -183,7 +213,6 @@ class StateManager {
         // isAuthenticated: this.state.isAuthenticated
       });
     } catch (error) {
-      this.logger.error('Failed to save state to storage', error);
     }
   }
 
@@ -202,8 +231,6 @@ class StateManager {
         { enabled }
       );
     }
-    
-    this.logger.info(`Extension ${enabled ? 'enabled' : 'disabled'}`);
   }
 
   /**
@@ -245,7 +272,6 @@ class StateManager {
    */
   setTabUrl(tabId, url) {
     this.state.tabUrls.set(tabId, url);
-    this.logger.debug(`Tab ${tabId} URL set to`, url);
   }
 
   /**
@@ -261,7 +287,6 @@ class StateManager {
   removeTab(tabId) {
     this.state.tabUrls.delete(tabId);
     this.state.tabCooldownMap.delete(tabId);
-    this.logger.debug(`Tab ${tabId} removed from tracking`);
   }
 
   /**
@@ -279,7 +304,6 @@ class StateManager {
                cleanHostname.endsWith('.' + allowedSite);
       });
     } catch (error) {
-      this.logger.error('Failed to check allowed website', error);
       return false;
     }
   }
@@ -322,7 +346,6 @@ class StateManager {
 
     this.state.profiles.push(newProfile);
     await this.saveExtensionState();
-    this.logger.info(`Profile added: ${profileData.profileName}`, newProfile);
     return newProfile;
   }
 
@@ -365,7 +388,6 @@ class StateManager {
     }
     await this.saveExtensionState();
     
-    this.logger.info(`Profile updated: ${profileName}`, profile);
     return profile;
   }
 
@@ -383,7 +405,6 @@ class StateManager {
     
     await this.saveExtensionState();
     
-    this.logger.info(`Profile deleted: ${profileName}`);
     return deletedProfile;
   }
 
@@ -402,7 +423,6 @@ class StateManager {
 
     await this.saveExtensionState();
     
-    this.logger.info(`Profile enabled: ${profileName}`);
     return profile;
   }
 
@@ -421,7 +441,6 @@ class StateManager {
 
     await this.saveExtensionState();
     
-    this.logger.info(`Profile disabled: ${profileName}`);
     return profile;
   }
 
@@ -603,8 +622,6 @@ class StateManager {
    */
   async getUserSettings() {
     try {
-      this.logger.debug('Getting all user settings');
-      
       // Ensure we have the latest data from storage
       await this.loadExtensionState();
       
@@ -616,18 +633,8 @@ class StateManager {
         showBlockCounter: this.state.showBlockCounter
       };
 
-      this.logger.info('User settings retrieved', {
-        extensionEnabled: settings.extensionEnabled,
-        profileCount: settings.profiles.length,
-        enabledProfiles: settings.profiles.filter(p => p.isEnabled).map(p => p.profileName),
-        isPowerUserMode: settings.isPowerUserMode,
-        customizationToggle: settings.customizationToggle,
-        showBlockCounter: settings.showBlockCounter
-      });
-
       return settings;
     } catch (error) {
-      this.logger.error('Failed to get user settings', error);
       throw error;
     }
   }
@@ -637,8 +644,6 @@ class StateManager {
    */
   async updateUserSettings(newSettings) {
     try {
-      this.logger.debug('Updating user settings', newSettings);
-      
       let settingsChanged = false;
 
       // Handle power user mode update
@@ -646,7 +651,6 @@ class StateManager {
           newSettings.isPowerUserMode !== this.state.isPowerUserMode) {
         this.state.isPowerUserMode = newSettings.isPowerUserMode;
         settingsChanged = true;
-        this.logger.info(`Power user mode updated to: ${newSettings.isPowerUserMode}`);
       }
 
       // Handle extension enabled state update
@@ -654,7 +658,6 @@ class StateManager {
           newSettings.extensionEnabled !== this.state.extensionEnabled) {
         this.state.extensionEnabled = newSettings.extensionEnabled;
         settingsChanged = true;
-        this.logger.info(`Extension enabled updated to: ${newSettings.extensionEnabled}`);
       }
 
       // Handle customization toggle update
@@ -662,7 +665,6 @@ class StateManager {
           newSettings.customizationToggle !== this.state.customizationToggle) {
         this.state.customizationToggle = newSettings.customizationToggle;
         settingsChanged = true;
-        this.logger.info(`Customization toggle updated to: ${newSettings.customizationToggle}`);
       }
 
       // Handle showBlockCounter update
@@ -670,20 +672,15 @@ class StateManager {
           newSettings.showBlockCounter !== this.state.showBlockCounter) {
         this.state.showBlockCounter = newSettings.showBlockCounter;
         settingsChanged = true;
-        this.logger.info(`Show block counter updated to: ${newSettings.showBlockCounter}`);
       }
 
       // Save to storage if any settings changed
       if (settingsChanged) {
         await this.saveExtensionState();
-        this.logger.info('User settings updated and saved to storage');
-      } else {
-        this.logger.debug('No settings changes detected, skipping save');
       }
 
       return { success: true, settingsChanged };
     } catch (error) {
-      this.logger.error('Failed to update user settings', error);
       throw error;
     }
   }
@@ -703,8 +700,6 @@ class StateManager {
       };
       await chrome.storage.local.set({ userSettings });
       
-      this.logger.info(`Power user mode ${enabled ? 'enabled' : 'disabled'}`);
-      
       // Emit event for any listeners
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
@@ -716,7 +711,6 @@ class StateManager {
       
       return true;
     } catch (error) {
-      this.logger.error('Failed to set power user mode', error);
       throw error;
     }
   }
@@ -743,8 +737,6 @@ class StateManager {
       };
       await chrome.storage.local.set({ userSettings });
       
-      this.logger.info(`Customization toggle ${enabled ? 'enabled' : 'disabled'}`);
-      
       // Emit event for any listeners
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
@@ -756,7 +748,6 @@ class StateManager {
       
       return true;
     } catch (error) {
-      this.logger.error('Failed to set customization toggle', error);
       throw error;
     }
   }
@@ -783,8 +774,6 @@ class StateManager {
       };
       await chrome.storage.local.set({ userSettings });
       
-      this.logger.info(`Show block counter ${enabled ? 'enabled' : 'disabled'}`);
-      
       // Emit event for any listeners
       this.eventBus.emit(EVENTS.STATE_CHANGED, {
         extensionEnabled: this.state.extensionEnabled,
@@ -796,7 +785,6 @@ class StateManager {
       
       return true;
     } catch (error) {
-      this.logger.error('Failed to set show block counter', error);
       throw error;
     }
   }
@@ -806,6 +794,44 @@ class StateManager {
    */
   isShowBlockCounterEnabled() {
     return this.state.showBlockCounter;
+  }
+
+  /**
+   * Increment global block stats
+   * @param {number} count - Number of items blocked (default 1)
+   */
+  async incrementGlobalBlockStats(count = 1) {
+    try {
+      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+      const stats = this.state.globalBlockStats;
+      
+      // Reset today's count if date changed
+      if (stats.lastBlockedDate !== today) {
+        stats.blockedToday = 0;
+        stats.lastBlockedDate = today;
+      }
+      
+      stats.totalBlocked += count;
+      stats.blockedToday += count;
+      await this.saveExtensionState();
+    } catch (e) {}
+  }
+
+  /**
+   * Get global block stats object
+   */
+  getGlobalBlockStats() {
+    return { ...this.state.globalBlockStats };
+  }
+
+  /**
+   * Reset 'blockedToday' stat (e.g. at midnight)
+   */
+  async resetBlockedToday() {
+    const today = new Date().toISOString().slice(0, 10);
+    this.state.globalBlockStats.blockedToday = 0;
+    this.state.globalBlockStats.lastBlockedDate = today;
+    await this.saveExtensionState();
   }
 
 

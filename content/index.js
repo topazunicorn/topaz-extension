@@ -7,6 +7,9 @@ function loadCSS() {
 }
 
 function initialize() {
+  console.log("🔍 [TOPAZ DEBUG] Content script initialize() called");
+  console.log("🔍 [TOPAZ DEBUG] Current URL:", window.location.href);
+  console.log("🔍 [TOPAZ DEBUG] Current hostname:", window.location.hostname);
 
   const allowedWebsites = [
     'youtube.com',
@@ -20,16 +23,20 @@ function initialize() {
 
   function isAllowedWebsite() {
     const currentHostname = window.location.hostname.toLowerCase();
-    return allowedWebsites.some(allowedSite => 
+    const isAllowed = allowedWebsites.some(allowedSite => 
       currentHostname === allowedSite || currentHostname.endsWith('.' + allowedSite)
     );
+    console.log("🔍 [TOPAZ DEBUG] isAllowedWebsite check:", { currentHostname, isAllowed });
+    return isAllowed;
   }
   
   if (!isAllowedWebsite()) {
+    console.log("🔍 [TOPAZ DEBUG] Website not allowed, exiting");
     console.timeEnd("🧠 TOPAZ INITIAL: Total Load Time");
     return;
   }
 
+  console.log("🔍 [TOPAZ DEBUG] Website is allowed, proceeding with initialization");
   loadCSS();
 
   const controller = new ExtensionController();
@@ -37,19 +44,16 @@ function initialize() {
   window.__topazController = controller;
 
   async function handleInitialExtraction() {
+    console.log("🔍 [TOPAZ DEBUG] handleInitialExtraction() called");
     await controller.enable();
   }
 
   // Start when DOM is ready
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
-      console.log("[blur timing debug] DOM content loaded event fired");
-      console.time("[blur timing debug] DOM content loaded to blur completion");
       handleInitialExtraction();
     });
   } else {
-    console.log("[blur timing debug] DOM content already ready, starting extraction");
-    console.time("[blur timing debug] DOM content loaded to blur completion");
     handleInitialExtraction();
   }
 }

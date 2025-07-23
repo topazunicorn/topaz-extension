@@ -13,7 +13,7 @@ const state = {
   // UI state
   currentView: 'main', // 'main' | 'edit'
   isEditMode: false,
-  activeTab: 'whitelist', // 'whitelist' | 'blacklist'
+  activeTab: 'blacklist', // 'whitelist' | 'blacklist'
   
   profiles: [], // Array of profile objects
   editingProfile: null,
