@@ -9,8 +9,10 @@ export const MESSAGE_TYPES = {
   ANALYZE_GRID_STRUCTURE: 'ANALYZE_GRID_STRUCTURE',
   CHECK_ANALYSIS_REQUIRED: 'CHECK_ANALYSIS_REQUIRED',
   HIDE_GRID_CHILDREN: 'HIDE_GRID_CHILDREN',
+  GRID_CHILDREN_BLOCKED: 'GRID_CHILDREN_BLOCKED',
 
   // Content blocking
+  CONTENT_BLOCKED: 'CONTENT_BLOCKED',
   UNDO_BLOCK: 'UNDO_BLOCK',
   UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
   RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
@@ -32,7 +34,9 @@ export const MESSAGE_TYPES = {
   GET_TOAST_ENABLED: 'GET_TOAST_ENABLED',
   // Heartbeat
   HEARTBEAT_PING: 'HEARTBEAT_PING',
-  HEARTBEAT_PONG: 'HEARTBEAT_PONG'
+  HEARTBEAT_PONG: 'HEARTBEAT_PONG',
+  // Block stats
+  GET_BLOCK_STATS: 'GET_BLOCK_STATS'
 };
 
 // Background EventBus events
@@ -174,7 +178,7 @@ export const STORAGE_KEYS = {
 };
 
 export const CONFIG = {
-  STAGING_WEBSITE: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
+    STAGING_WEBSITE: 'https://topaz-backend-devlo-611481283314.us-west1.run.app/',
   ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
   TAB_ENABLE_MAX_RETRIES: 10,
   TAB_ENABLE_RETRY_DELAY: 500
@@ -253,7 +257,7 @@ export const DEFAULT_PROFILES = [
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app',
+  BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app/',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };

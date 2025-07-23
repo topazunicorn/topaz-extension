@@ -6,17 +6,24 @@
         <link rel="stylesheet" href="popup.css" />
     </head>
     <body>
+        <div class="top-bar">
+            <div class="version-number" id="versionNumber">v0.0.0</div>
+            <button id="settingsButton" class="settings-button" title="Settings">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M12 1v6"></path>
+                    <path d="M12 17v6"></path>
+                    <path d="M1 12h6"></path>
+                    <path d="M17 12h6"></path>
+                    <path d="M20.2 7.8l-4.2 4.2"></path>
+                    <path d="M8 8l-4.2-4.2"></path>
+                    <path d="M20.2 16.2l-4.2-4.2"></path>
+                    <path d="M8 16l-4.2 4.2"></path>
+                </svg>
+            </button>
+        </div>
         <!-- Main Page -->
         <div class="container" id="mainPage">
-            <div class="top-bar">
-                <div class="version-number" id="versionNumber">v0.0.0</div>
-                <button id="settingsButton" class="settings-button" title="Settings">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="3"></circle>
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                    </svg>
-                </button>
-            </div>
 
             <!-- Main toggle button -->
             <div class="toggle-section">
@@ -201,11 +208,11 @@
                 <div class="stats-grid">
                     <div class="stat-item">
                         <div class="stat-number" id="blockedCount">0</div>
-                        <div class="stat-label">Blocked Today</div>
+                        <div class="stat-label" id="blockedTodayLabel">Blocked Today</div>
                     </div>
                     <div class="stat-item">
                         <div class="stat-number" id="totalBlocked">0</div>
-                        <div class="stat-label">Total Blocked</div>
+                        <div class="stat-label" id="totalBlockedLabel">Total Blocked</div>
                     </div>
                 </div>
             </div>
@@ -360,11 +367,7 @@
                                     </svg>
                                 </button>
                             </div>
-                            <button id="editSaveTagsButton" class="save-button" type="button" title="Save changes">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="20,6 9,17 4,12"></polyline>
-                                </svg>
-                            </button>
+
                             <button id="editResetButton" class="reset-button" type="button" title="Reset to original">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <polyline points="3,6 5,6 21,6"></polyline>

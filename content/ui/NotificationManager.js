@@ -28,10 +28,13 @@ class NotificationManager {
 
       const counterElement = this.notificationElement.querySelector('.topaz-notification-counter');
       if (counterElement) {
+        // Ensure values are valid and non-negative
+        const animateFrom = Math.max(0, startValue !== null ? startValue : 0);
+        const animateTo = Math.max(0, this.blockedCount);
         this.animateCounter(
           counterElement,
-          startValue !== null ? startValue : 0,
-          this.blockedCount
+          animateFrom,
+          animateTo
         );
       }
     }, 10);
@@ -48,8 +51,9 @@ class NotificationManager {
 
     const counterElement = this.notificationElement.querySelector('.topaz-notification-counter');
     if (counterElement) {
-      const currentDisplayValue = parseInt(counterElement.textContent) || 0;
-      this.animateCounter(counterElement, currentDisplayValue, this.blockedCount);
+      const currentDisplayValue = Math.max(0, parseInt(counterElement.textContent) || 0);
+      const targetValue = Math.max(0, this.blockedCount);
+      this.animateCounter(counterElement, currentDisplayValue, targetValue);
     }
 
     this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_VISIBLE);
@@ -71,7 +75,6 @@ class NotificationManager {
         this.notificationElement.parentNode.removeChild(this.notificationElement);
       }
       this.notificationElement = null;
-      this.blockedCount = 0;
 
       if (this.counterAnimationFrame) {
         cancelAnimationFrame(this.counterAnimationFrame);
@@ -87,10 +90,14 @@ class NotificationManager {
    * @param {number} delta - Number to add to blocked count
    */
   incrementBlockedCount(delta) {
+    // Validate delta is a positive integer
+    const validDelta = Math.max(0, Math.floor(delta) || 0);
+    if (validDelta === 0) return;
+    
     const oldCount = this.blockedCount;
-    this.blockedCount += delta;
+    this.blockedCount = Math.max(0, this.blockedCount + validDelta);
     if (this.enabled) {
-      this.show(delta, oldCount);
+      this.show(validDelta, oldCount);
     }
   }
 
@@ -190,6 +197,8 @@ class NotificationManager {
 
     this.notificationTimeout = setTimeout(() => {
       this.hide();
+      // Reset the counter after auto-hide so next notification starts fresh
+      this.blockedCount = 0;
     }, TIMINGS.NOTIFICATION_DISPLAY);
 
     this.resetFadeTimeout();

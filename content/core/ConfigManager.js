@@ -18,44 +18,44 @@ class ConfigManager {
   }
 
   async setConfigFromUrl(url) {
+    console.log("🔍 [TOPAZ DEBUG] ConfigManager.setConfigFromUrl called with:", url);
     try {
-      console.log('🔧 CONFIG: Loading config for URL:', url);
       await this.loadConfig();
+      console.log("🔍 [TOPAZ DEBUG] Config loaded successfully, site configs:", Object.keys(this.siteConfigs));
+      
       let matchedConfig = null;
       let matchedSiteName = null;
       
-      console.log('🔧 CONFIG: Available site configs:', Object.keys(this.siteConfigs));
-      
       for (const [siteName, siteConfig] of Object.entries(this.siteConfigs)) {
+        console.log("🔍 [TOPAZ DEBUG] Checking site:", siteName, "with pattern:", siteConfig.urlPattern);
         if (siteConfig.urlPattern) {
           try {
             const pattern = new RegExp(siteConfig.urlPattern);
-            console.log(`🔧 CONFIG: Testing ${siteName} pattern "${siteConfig.urlPattern}" against URL`);
-            if (pattern.test(url)) {
+            const matches = pattern.test(url);
+            console.log("🔍 [TOPAZ DEBUG] Pattern test result for", siteName, ":", matches);
+            if (matches) {
               matchedConfig = siteConfig;
               matchedSiteName = siteName;
-              console.log(`✅ CONFIG: Matched config "${siteName}" with skipExtraction: ${siteConfig.skipExtraction}`);
+              console.log("🔍 [TOPAZ DEBUG] Found matching config for site:", siteName);
               break;
-            } else {
-              console.log(`❌ CONFIG: No match for ${siteName}`);
             }
           } catch (regexError) {
-            console.error('Invalid regex pattern for', siteName, ':', siteConfig.urlPattern, regexError);
+            console.error('🔍 [TOPAZ DEBUG] Invalid regex pattern for', siteName, ':', siteConfig.urlPattern, regexError);
           }
         }
       }
       
       if (matchedConfig) {
-        console.log('🔧 CONFIG: Applying matched config:', matchedSiteName, matchedConfig);
+        console.log("🔍 [TOPAZ DEBUG] Applying matched config for site:", matchedSiteName, matchedConfig);
         this.applyConfig(matchedConfig);
         return;
       }
       
       // No specific config found, use defaults
-      console.log('🔧 CONFIG: No config matched, using defaults');
+      console.log("🔍 [TOPAZ DEBUG] No matching config found, using defaults");
       this.resetToDefaults();
     } catch (error) {
-      console.error('Error loading config for URL:', url, error);
+      console.error('🔍 [TOPAZ DEBUG] Error loading config for URL:', url, error);
       this.resetToDefaults();
       throw error;
     }
@@ -76,8 +76,10 @@ class ConfigManager {
   }
 
   resetConfig() {
+    console.log("🔍 [TOPAZ DEBUG] ConfigManager.resetConfig called");
     const oldConfig = { ...this.config };
     this.config = this.getDefaultConfig();
+    console.log("🔍 [TOPAZ DEBUG] Config reset to defaults:", this.config);
     
     if (JSON.stringify(oldConfig) !== JSON.stringify(this.config)) {
       this.eventBus.emit(EVENTS.CONFIG_RESET, this.config);
@@ -96,13 +98,23 @@ class ConfigManager {
     return [...this.config.tagsToIgnore];
   }
 
+  /**
+   * Get tags to collapse
+   * @returns {Array<string>} Tags to collapse
+   */
+  getTagsToCollapse() {
+    return Array.isArray(this.config.tagsToCollapse) ? [...this.config.tagsToCollapse] : [];
+  }
+
 
   /**
    * Check if extraction should be skipped
    * @returns {boolean} Skip extraction flag
    */
   shouldSkipExtraction() {
-    return this.config.skipExtraction;
+    const result = this.config.skipExtraction;
+    console.log("🔍 [TOPAZ DEBUG] shouldSkipExtraction called, result:", result, "current config:", this.config);
+    return result;
   }
 
   /**
@@ -142,24 +154,37 @@ class ConfigManager {
   }
 
   async loadConfig() {
+    console.log("🔍 [TOPAZ DEBUG] ConfigManager.loadConfig called - attempting to load config.json");
+    
     try {
-      const response = await fetch(chrome.runtime.getURL('content/config.json'));
+      const configUrl = chrome.runtime.getURL('content/config.json');
+      console.log("🔍 [TOPAZ DEBUG] Config URL resolved to:", configUrl);
+      
+      const response = await fetch(configUrl);
+      console.log("🔍 [TOPAZ DEBUG] Fetch response received:", response.status, response.statusText);
       
       if (!response.ok) {
+        console.error("🔍 [TOPAZ DEBUG] Config fetch failed with status:", response.status);
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       
       const config = await response.json();
+      console.log("🔍 [TOPAZ DEBUG] Config JSON parsed successfully:", Object.keys(config).length, "site configs found");
+      console.log("🔍 [TOPAZ DEBUG] Site config keys:", Object.keys(config));
+      
       this.siteConfigs = config; // The config.json has site configs at root level
+      console.log("🔍 [TOPAZ DEBUG] Config loaded and stored successfully");
       
       return config;
     } catch (error) {
+      console.error("🔍 [TOPAZ DEBUG] Config loading failed:", error.message, error);
       this.siteConfigs = {};
       throw error;
     }
   }
 
   resetToDefaults() {
+    console.log("🔍 [TOPAZ DEBUG] ConfigManager.resetToDefaults called");
     this.resetConfig();
   }
 } 

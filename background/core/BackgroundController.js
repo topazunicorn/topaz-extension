@@ -4,12 +4,12 @@ import TabManager from '../managers/TabManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import HeartbeatManager from '../managers/HeartbeatManager.js';
 import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS, API_CONFIG } from '../../shared/constants.js';
-import { createLogger } from '../utils/logger.js';
+
 import API from '../api.js';
 
 class BackgroundController {
   constructor() {
-    this.logger = createLogger('BackgroundController');
+
     this.eventBus = new EventBus();
     this.api = new API();
     this.stateManager = new StateManager(this.eventBus);
@@ -32,14 +32,10 @@ class BackgroundController {
    */
   async initialize() {
     try {
-      this.logger.info('Initializing background script...');
-
       // Initialize state manager
       await this.stateManager.initialize();
-
-      this.logger.info('Background script initialized successfully');
     } catch (error) {
-      this.logger.error('Failed to initialize background script', error);
+
       throw error;
     }
   }
@@ -67,21 +63,9 @@ class BackgroundController {
     // });
 
     this.eventBus.on(EVENTS.TAB_READY, (data) => {
-      this.logger.debug('Tab ready', data);
     });
 
     this.eventBus.on(EVENTS.GRID_ANALYSIS_COMPLETE, (data) => {
-      if (data.success) {
-        this.logger.info('Grid analysis completed successfully', {
-          tabId: data.tabId,
-          instructionCount: data.instructionCount
-        });
-      } else {
-        this.logger.warn('Grid analysis failed', {
-          tabId: data.tabId,
-          error: data.error
-        });
-      }
     });
 
     this.eventBus.on(EVENTS.HEARTBEAT_MONITORING_STOPPED, (data) => {
@@ -105,6 +89,9 @@ class BackgroundController {
       [MESSAGE_TYPES.HEARTBEAT_PING]: this.handleHeartbeatPing.bind(this),
       ['POPUP_OPENED']: this.handlePopupOpened.bind(this),
       [MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA]: this.handleAccumulateProfileData.bind(this),
+      [MESSAGE_TYPES.GRID_CHILDREN_BLOCKED]: this.handleGridChildrenBlocked.bind(this),
+      [MESSAGE_TYPES.CONTENT_BLOCKED]: this.handleContentBlocked.bind(this),
+      [MESSAGE_TYPES.GET_BLOCK_STATS]: this.handleGetBlockStats.bind(this),
       // COMMENTED OUT: Auth functionality disabled
       // [MESSAGE_TYPES.GET_AUTH_STATE]: this.handleGetAuthState.bind(this),
       // [MESSAGE_TYPES.LOGIN]: this.handleLogin.bind(this),
@@ -113,25 +100,37 @@ class BackgroundController {
       // [MESSAGE_TYPES.MAKE_AUTHENTICATED_REQUEST]: this.handleMakeAuthenticatedRequest.bind(this)#
     };
     this.messageRouter.registerDefaultHandlers(handlers);
-    this.logger.info('Message handlers registered', {
-      count: Object.keys(handlers).length,
-      types: Object.keys(handlers)
-    });
+
+  }
+
+  /**
+   * Handler for grid children blocked event
+   */
+  async handleGridChildrenBlocked(message, sender) {
+    // message: { type, count, url }
+    try {
+      const count = message.count || 0;
+      if (!count) return;
+      await this.stateManager.incrementGlobalBlockStats(count);
+    } catch (e) {}
+  }
+
+  /**
+   * Handler for content blocked event (alternative stats tracking)
+   */
+  async handleContentBlocked(message, sender) {
+    // message: { type, blockedCount, currentUrl }
+    try {
+      const count = message.blockedCount || 0;
+      if (!count) return;
+      await this.stateManager.incrementGlobalBlockStats(count);
+    } catch (e) {}
   }
 
   async handleGetProfileData(message, sender) {
-    this.logger.debug('Get profile data requested', {
-      requestType: message.requestType || 'all'
-    });
-
     try {
       // Get all profiles from state manager
       const profiles = this.stateManager.getProfiles();
-
-      this.logger.info('Profile data retrieved', {
-        profileCount: profiles.length,
-        enabledProfiles: profiles.filter(p => p.isEnabled).map(p => p.profileName)
-      });
 
       return {
         type: 'GET_PROFILE_DATA_RESPONSE',
@@ -142,7 +141,6 @@ class BackgroundController {
       };
 
     } catch (error) {
-      this.logger.error('Failed to get profile data', error);
       return {
         type: 'GET_PROFILE_DATA_RESPONSE',
         success: false,
@@ -152,8 +150,6 @@ class BackgroundController {
   }
 
   async handleGetUserSettings(message, sender) {
-    this.logger.debug('Get user settings requested');
-
     try {
       // Delegate to StateManager for all settings loading
       const settings = await this.stateManager.getUserSettings();
@@ -165,7 +161,6 @@ class BackgroundController {
       };
 
     } catch (error) {
-      this.logger.error('Failed to get user settings', error);
       return {
         type: 'GET_USER_SETTINGS_RESPONSE',
         success: false,
@@ -175,10 +170,6 @@ class BackgroundController {
   }
 
   async handleUpdateUserSettings(message, sender) {
-    this.logger.debug('Update user settings requested', {
-      settings: message.settings
-    });
-
     try {
       if (!message.settings || typeof message.settings !== 'object') {
         throw new Error('Invalid settings data provided');
@@ -190,12 +181,6 @@ class BackgroundController {
       // Get the current settings after update to return actual stored values
       const currentSettings = await this.stateManager.getUserSettings();
 
-      this.logger.info('User settings updated successfully', {
-        inputSettings: message.settings,
-        actualSettings: currentSettings,
-        settingsChanged: updateResult.settingsChanged
-      });
-
       return {
         type: 'UPDATE_USER_SETTINGS_RESPONSE',
         success: true,
@@ -205,7 +190,6 @@ class BackgroundController {
       };
 
     } catch (error) {
-      this.logger.error('Failed to update user settings', error);
       return {
         type: 'UPDATE_USER_SETTINGS_RESPONSE',
         success: false,
@@ -215,14 +199,8 @@ class BackgroundController {
   }
 
   async handleGetToastEnabled(message, sender) {
-    this.logger.debug('Get toast enabled requested');
-
     try {
       const showBlockCounter = this.stateManager.isShowBlockCounterEnabled();
-
-      this.logger.debug('Toast enabled state retrieved', {
-        showBlockCounter
-      });
 
       return {
         type: 'GET_TOAST_ENABLED_RESPONSE',
@@ -231,7 +209,6 @@ class BackgroundController {
       };
 
     } catch (error) {
-      this.logger.error('Failed to get toast enabled state', error);
       return {
         type: 'GET_TOAST_ENABLED_RESPONSE',
         success: false,
@@ -297,10 +274,6 @@ class BackgroundController {
   }
 
   async handleAccumulateProfileData(message, sender) {
-    this.logger.debug('Accumulate profile data requested', {
-      profileCount: message.profiles?.length || 0
-    });
-
     try {
       if (!message.profiles || !Array.isArray(message.profiles)) {
         throw new Error('Profiles array is required');
@@ -321,12 +294,6 @@ class BackgroundController {
 
       this.stateManager.state.profiles = profiles;
       await this.stateManager.saveExtensionState();
-      this.logger.info('All profile data replaced successfully', {
-        profileCount: profiles.length,
-        enabledProfiles: profiles.filter(p => p.isEnabled).map(p => p.profileName),
-        totalWhitelistTags: profiles.reduce((sum, p) => sum + p.whitelistTags.length, 0),
-        totalBlacklistTags: profiles.reduce((sum, p) => sum + p.blacklistTags.length, 0)
-      });
 
       return {
         type: 'ACCUMULATE_PROFILE_DATA_RESPONSE',
@@ -336,7 +303,6 @@ class BackgroundController {
       };
 
     } catch (error) {
-      this.logger.error('Failed to accumulate profile data', error);
       return {
         type: 'ACCUMULATE_PROFILE_DATA_RESPONSE',
         success: false,
@@ -356,11 +322,6 @@ class BackgroundController {
   }
 
   async handlePopupOpened(message, sender) {
-    this.logger.debug('Popup opened notification received', {
-      tabId: message.tabId,
-      url: message.url
-    });
-    
     this.stateManager.takeProfileSnapshot();
     this.heartbeatManager.startHeartbeatMonitoring(message.tabId);
 
@@ -420,7 +381,6 @@ class BackgroundController {
       console.log('⏱️ TIMING END: Extension re-enable completed');
 
     } catch (error) {
-      this.logger.error('Failed to refresh tabs after heartbeat monitoring stopped', error);
     }
   }
 
@@ -487,27 +447,13 @@ class BackgroundController {
       await Promise.all(enablePromises);
       console.log('⏱️ TIMING: All ENABLE messages sent');
 
-      this.logger.info('Tabs refreshed for hostname', {
-        hostname,
-        tabCount: matchingTabs.length,
-        tabIds: matchingTabs.map(tab => tab.id)
-      });
-
     } catch (error) {
-      this.logger.error('Failed to refresh tabs for hostname', {
-        hostname,
-        error: error.message
-      });
     }
   }
   /**
    * Handle extension toggled message
    */
   async handleExtensionToggled(message, sender) {
-    this.logger.debug('Extension toggled', {
-      enabled: message.enabled
-    });
-
     if (message.enabled === undefined) {
       throw new Error('Missing enabled state');
     }
@@ -518,8 +464,6 @@ class BackgroundController {
     // Send enable/disable message to all tabs
     const messageType = message.enabled ? MESSAGE_TYPES.ENABLE : MESSAGE_TYPES.DISABLE;
     await this.tabManager.sendMessageToAllTabs({ type: messageType });
-
-    this.logger.info(`Extension ${message.enabled ? 'enabled' : 'disabled'} across all tabs`);
 
     return {
       success: true,
@@ -532,21 +476,14 @@ class BackgroundController {
    * Handle get extension state message
    */
   async handleGetExtensionState(message, sender) {
-    this.logger.debug('Get extension state requested');
-
     try {
       const extensionEnabled = this.stateManager.isExtensionEnabled();
-
-      this.logger.info('Extension state retrieved', {
-        enabled: extensionEnabled
-      });
 
       return {
         success: true,
         enabled: extensionEnabled
       };
     } catch (error) {
-      this.logger.error('Failed to get extension state', error);
       return {
         success: false,
         enabled: true, // Default to enabled
@@ -557,23 +494,34 @@ class BackgroundController {
 
 
   async handleCheckAnalysisRequired(message, sender) {
-    this.logger.debug('Analysis requirement check requested', {
-      tabId: sender.tab?.id,
-      url: sender.tab?.url
-    });
-
+    console.log("🔍 [TOPAZ DEBUG] Background handleCheckAnalysisRequired called");
+    
+    // Auto-enable default profiles for non-power users
+    const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
+    console.log("🔍 [TOPAZ DEBUG] Power user mode:", isPowerUserMode);
+    
+    if (!isPowerUserMode) {
+      console.log("🔍 [TOPAZ DEBUG] Not in power user mode, checking for auto-enable");
+      const url = message.currentUrl || sender.tab?.url;
+      if (url) {
+        await this.autoEnableDefaultProfileForSite(url);
+      }
+    }
+    
     const allProfiles = this.stateManager.getProfiles();
     const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+    console.log("🔍 [TOPAZ DEBUG] All profiles:", allProfiles.length, "Enabled profiles:", enabledProfiles.length);
     
     if (enabledProfiles.length === 0) {
-      this.logger.debug('No enabled profiles found');
+      console.log("🔍 [TOPAZ DEBUG] No enabled profiles, analysis not required");
       return {
         analysisRequired: false
       };
     }
-    const url = sender.tab?.url;
+    const url = message.currentUrl || sender.tab?.url;
+    console.log("🔍 [TOPAZ DEBUG] Checking analysis for URL:", url);
     if (!url) {
-      this.logger.warn('No URL available for analysis requirement check');
+      console.log("🔍 [TOPAZ DEBUG] No URL found, analysis not required");
       return {
         analysisRequired: false
       };
@@ -581,26 +529,19 @@ class BackgroundController {
 
     const hostname = new URL(url).hostname.toLowerCase();
     const cleanHostname = hostname.replace(/^www\./, '');
+    console.log("🔍 [TOPAZ DEBUG] Clean hostname:", cleanHostname);
     
     const applicableProfiles = enabledProfiles.filter(profile => {
-      return profile.allowedWebsites.some(allowedSite => {
+      const isApplicable = profile.allowedWebsites.some(allowedSite => {
         return cleanHostname === allowedSite || 
                cleanHostname.endsWith('.' + allowedSite);
       });
+      console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "allowedWebsites:", profile.allowedWebsites, "isApplicable:", isApplicable);
+      return isApplicable;
     });
 
     const hasApplicableProfiles = applicableProfiles.length > 0;
-
-    this.logger.debug('Analysis requirement check result', {
-      tabId: sender.tab?.id,
-      hostname: cleanHostname,
-      totalProfiles: allProfiles.length,
-      enabledProfiles: enabledProfiles.length,
-      enabledProfileNames: enabledProfiles.map(p => p.profileName),
-      applicableProfiles: applicableProfiles.length,
-      applicableProfileNames: applicableProfiles.map(p => p.profileName),
-      hasApplicableProfiles
-    });
+    console.log("🔍 [TOPAZ DEBUG] Applicable profiles:", applicableProfiles.length, "Analysis required:", hasApplicableProfiles);
 
     return {
       analysisRequired: hasApplicableProfiles
@@ -611,11 +552,6 @@ class BackgroundController {
    * Handle analyze grid structure message
    */
   async handleAnalyzeGridStructure(message, sender) {
-    this.logger.debug('Grid analysis requested', {
-      tabId: sender.tab?.id,
-      url: sender.tab?.url
-    });
-
     // Validate message
     if (!message.gridStructure) {
       throw new Error('No grid structure provided');
@@ -647,11 +583,6 @@ class BackgroundController {
    */
   async analyzeGridStructure(gridStructure, url, tabId) {
     try {
-      this.logger.info('Analyzing grid structure', {
-        tabId,
-        url,
-        gridCount: Array.isArray(gridStructure) ? gridStructure.length : 1
-      });
 
       // COMMENTED OUT: Login functionality disabled
       // Check authentication before making API call
@@ -756,33 +687,13 @@ class BackgroundController {
         finalBlacklistTags: blacklistToSend
       });
 
-      this.logger.info('Sending tags to API', {
-        tabId,
-        hostname: cleanHostname,
-        isPowerUserMode,
-        isCustomizationEnabled,
-        totalProfileCount: allProfiles.length,
-        enabledProfileCount: enabledProfiles.length,
-        enabledProfileNames: enabledProfiles.map(p => p.profileName),
-        applicableProfileCount: applicableProfiles.length,
-        applicableProfileNames: applicableProfiles.map(p => p.profileName),
-        applicableDefaultProfiles: applicableProfiles.filter(p => p.isDefault).map(p => p.profileName),
-        whitelistCount: whitelistToSend.length,
-        blacklistCount: blacklistToSend.length,
-        totalChildrenCount: totalChildrenCount
-      });
+
 
       // Split grid structure into chunks for multiple API requests
       const chunks = this.splitGridIntoChunks(gridStructure, API_CONFIG.GRID_CHUNK_SIZE);
       console.log("CHUNKS CHUNKS CHUNKS", chunks)
       
-      this.logger.info('Grid structure split into chunks', {
-        tabId,
-        totalGrids: gridStructure?.totalGrids || 0,
-        totalItems: totalChildrenCount,
-        chunkCount: chunks.length,
-        chunkSize: API_CONFIG.GRID_CHUNK_SIZE
-      });
+
 
       // Send all chunk requests in parallel
       const chunkPromises = chunks.map(chunk => 
@@ -795,12 +706,6 @@ class BackgroundController {
       const combinedResult = this.combineChunkResults(chunkResults);
 
       if (combinedResult.success && combinedResult.data && Array.isArray(combinedResult.data)) {
-        this.logger.info('Grid analysis complete', {
-          tabId,
-          instructionCount: combinedResult.data.length,
-          chunksProcessed: chunks.length
-        });
-
         // Send results back to the tab
         await this.tabManager.sendMessageToTab(tabId, {
           type: MESSAGE_TYPES.HIDE_GRID_CHILDREN,
@@ -815,12 +720,6 @@ class BackgroundController {
           success: true
         });
       } else {
-        this.logger.warn('Grid analysis returned no results', {
-          tabId,
-          success: combinedResult.success,
-          error: combinedResult.error
-        });
-
         // Send error message to the tab if API failed
         if (combinedResult.error) {
           await this.tabManager.sendMessageToTab(tabId, {
@@ -838,11 +737,6 @@ class BackgroundController {
         });
       }
     } catch (error) {
-      this.logger.error('Grid analysis failed', {
-        tabId,
-        error: error.message
-      });
-
       // Send error message to the tab
       await this.tabManager.sendMessageToTab(tabId, {
         type: MESSAGE_TYPES.ERROR,
@@ -1095,18 +989,69 @@ class BackgroundController {
   // }
 
   /**
+   * Handler for GET_BLOCK_STATS message
+   */
+  async handleGetBlockStats(message, sender) {
+    return { success: true, globalBlockStats: this.stateManager.getGlobalBlockStats() };
+  }
+
+  /**
+   * Auto-enable appropriate default profile for current site (for non-power users)
+   */
+  async autoEnableDefaultProfileForSite(url) {
+    try {
+      console.log("🔍 [TOPAZ DEBUG] autoEnableDefaultProfileForSite called with URL:", url);
+      
+      const profiles = this.stateManager.getProfiles();
+      const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+      console.log("🔍 [TOPAZ DEBUG] Looking for default profile for hostname:", hostname);
+      
+      // Find matching default profile for this site
+      const matchingProfile = profiles.find(profile => {
+        const isMatch = profile.isDefault && 
+               profile.allowedWebsites && 
+               profile.allowedWebsites.some(website => {
+                 const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
+                 return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
+               });
+        console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "isDefault:", profile.isDefault, "allowedWebsites:", profile.allowedWebsites, "matches:", isMatch);
+        return isMatch;
+      });
+      
+      if (matchingProfile && !matchingProfile.isEnabled) {
+        console.log("🔍 [TOPAZ DEBUG] Found matching default profile, enabling:", matchingProfile.profileName);
+        
+        // Disable other default profiles
+        profiles.forEach(profile => {
+          if (profile.isDefault && profile !== matchingProfile) {
+            profile.isEnabled = false;
+          }
+        });
+        
+        // Enable the matching profile
+        matchingProfile.isEnabled = true;
+        
+        // Save changes
+        await this.stateManager.saveExtensionState();
+        console.log("🔍 [TOPAZ DEBUG] Auto-enabled default profile:", matchingProfile.profileName);
+      } else if (matchingProfile && matchingProfile.isEnabled) {
+        console.log("🔍 [TOPAZ DEBUG] Matching default profile already enabled:", matchingProfile.profileName);
+      } else {
+        console.log("🔍 [TOPAZ DEBUG] No matching default profile found for hostname:", hostname);
+      }
+      
+    } catch (error) {
+      console.error("🔍 [TOPAZ DEBUG] Error in autoEnableDefaultProfileForSite:", error);
+    }
+  }
+
+  /**
    * Debug storage state
    */
   async debugStorageState() {
     try {
       const allData = await chrome.storage.local.get();
       const bytesInUse = await chrome.storage.local.getBytesInUse();
-      this.logger.debug('Storage state', {
-        bytesInUse,
-        keys: Object.keys(allData).length,
-        extensionEnabled: allData.extensionEnabled,
-        isAuthenticated: allData.isAuthenticated
-      });
 
       const testKey = 'topaz_storage_test';
       const testValue = { test: true, timestamp: Date.now() };
@@ -1116,12 +1061,8 @@ class BackgroundController {
 
       if (JSON.stringify(testResult[testKey]) === JSON.stringify(testValue)) {
         await chrome.storage.local.remove([testKey]);
-        this.logger.debug('Storage test passed');
-      } else {
-        this.logger.warn('Storage test failed');
       }
     } catch (error) {
-      this.logger.error('Failed to debug storage state', error);
     }
   }
 
@@ -1141,8 +1082,6 @@ class BackgroundController {
    */
   enableDebugMode() {
     this.eventBus.setDebug(true);
-    this.logger.setLogLevel('debug');
-    this.logger.info('Debug mode enabled');
   }
 
   /**
@@ -1150,8 +1089,6 @@ class BackgroundController {
    */
   disableDebugMode() {
     this.eventBus.setDebug(false);
-    this.logger.setLogLevel('info');
-    this.logger.info('Debug mode disabled');
   }
 }
 

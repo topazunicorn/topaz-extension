@@ -25,6 +25,8 @@ const elements = {
   simpleResetButton: null,
   blockedCount: null,
   totalBlocked: null,
+  blockedTodayLabel: null,
+  totalBlockedLabel: null,
   
   // Edit view elements
   editPageTitle: null,
@@ -68,6 +70,8 @@ function cacheElements() {
   elements.simpleResetButton = document.getElementById('simpleResetButton');
   elements.blockedCount = document.getElementById('blockedCount');
   elements.totalBlocked = document.getElementById('totalBlocked');
+  elements.blockedTodayLabel = document.getElementById('blockedTodayLabel');
+  elements.totalBlockedLabel = document.getElementById('totalBlockedLabel');
   
   // Edit page elements
   elements.editPageTitle = document.getElementById('editPageTitle');
@@ -83,7 +87,6 @@ function cacheElements() {
   elements.editBlacklistChips = document.getElementById('editBlacklistChips');
   elements.editAddItemInput = document.getElementById('editAddItemInput');
   elements.editSendButton = document.getElementById('editSendButton');
-  elements.editSaveTagsButton = document.getElementById('editSaveTagsButton');
   elements.editResetButton = document.getElementById('editResetButton');
   elements.websitePills = document.querySelectorAll('.website-pill');
 }
@@ -136,16 +139,35 @@ function renderExtensionToggle() {
 }
 
 // Render statistics
-function renderStats() {
-  const { state } = window.appState;
+function renderStats(blockedCount, totalBlocked) {
+  let count = blockedCount;
+  let total = totalBlocked;
+  if (typeof count === 'undefined' || typeof total === 'undefined') {
+    const { state } = window.appState;
+    count = state.blockedCount;
+    total = state.totalBlocked;
+  }
   
+  // Update the numbers
   if (elements.blockedCount) {
-    elements.blockedCount.textContent = state.blockedCount.toString();
+    elements.blockedCount.textContent = count.toString();
+  }
+  if (elements.totalBlocked) {
+    elements.totalBlocked.textContent = total.toString();
   }
   
-  if (elements.totalBlocked) {
-    elements.totalBlocked.textContent = state.totalBlocked.toString();
+  // Set static labels for global stats
+  if (elements.blockedTodayLabel) {
+    elements.blockedTodayLabel.textContent = 'Blocked Today';
   }
+  if (elements.totalBlockedLabel) {
+    elements.totalBlockedLabel.textContent = 'Total Blocked';
+  }
+}
+
+// Update stats UI directly
+function updateStatsUI(blockedCount, totalBlocked) {
+  renderStats(blockedCount, totalBlocked);
 }
 
 // Show main view
@@ -842,11 +864,11 @@ async function renderEditForm() {
   }
   
   // Set active tab
-  await setActiveTab(state.activeTab || 'whitelist');
+  await setActiveTab(state.activeTab || 'blacklist');
   
   // Set initial placeholder text based on active tab
   if (elements.editAddItemInput) {
-    const activeTab = state.activeTab || 'whitelist';
+    const activeTab = state.activeTab || 'blacklist';
     if (activeTab === 'whitelist') {
       elements.editAddItemInput.placeholder = 'content to unblock...';
     } else {
@@ -1051,6 +1073,7 @@ async function getCurrentDomain() {
   }
 }
 
+
 // Dialog/notification functions
 function showDialog(config) {
   console.log('🪟 showDialog called with config:', config);
@@ -1230,6 +1253,9 @@ window.debugSite = async function() {
   
   const shouldShowOff = await shouldShowCustomTagsForCurrentSite(false);
   console.log('Should show custom tags (customization OFF):', shouldShowOff);
+  
+  const domain = await getCurrentDomain();
+  console.log('Current domain:', domain);
 };
 
 // Simple Mode Tag Management Functions
@@ -1517,4 +1543,21 @@ window.resetSimpleMode = async function() {
       }
     ]
   });
+};
+
+window.updateStatsUI = updateStatsUI;
+
+// Debug function to test stats labels
+window.testStatsLabels = function() {
+  console.log('Testing global stats labels...');
+  
+  renderStats(5, 25);
+  console.log('Updated stats with test values (5 today, 25 total)');
+  
+  if (elements.blockedTodayLabel && elements.totalBlockedLabel) {
+    console.log('Blocked today label:', elements.blockedTodayLabel.textContent);
+    console.log('Total blocked label:', elements.totalBlockedLabel.textContent);
+  } else {
+    console.log('Label elements not found');
+  }
 };
