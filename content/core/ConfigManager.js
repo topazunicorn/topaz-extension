@@ -40,8 +40,6 @@ class ConfigManager {
               break;
             }
           } catch (regexError) {
-            console.error('🔍 [TOPAZ DEBUG] Invalid regex pattern for', siteName, ':', siteConfig.urlPattern, regexError);
-            console.trace();
           }
         }
       }
@@ -56,8 +54,6 @@ class ConfigManager {
       //// console.log("🔍 [TOPAZ DEBUG] No matching config found, using defaults");
       this.resetToDefaults();
     } catch (error) {
-      console.error('🔍 [TOPAZ DEBUG] Error loading config for URL:', url, error);
-      console.trace();
       this.resetToDefaults();
       throw error;
     }
@@ -166,8 +162,6 @@ class ConfigManager {
       //// console.log("🔍 [TOPAZ DEBUG] Fetch response received:", response.status, response.statusText);
       
       if (!response.ok) {
-        console.error("🔍 [TOPAZ DEBUG] Config fetch failed with status:", response.status);
-        console.trace();
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       
@@ -180,8 +174,6 @@ class ConfigManager {
       
       return config;
     } catch (error) {
-      console.error("🔍 [TOPAZ DEBUG] Config loading failed:", error.message, error);
-      console.trace();
       this.siteConfigs = {};
       throw error;
     }

@@ -1,12 +1,7 @@
 async function initializePopup() {
-  console.log('🚀 Initializing Topaz popup...');
   
   try {
     // Check if all required modules are available
-    console.log('🔍 Checking module availability...');
-    console.log('- window.ui:', !!window.ui);
-    console.log('- window.appState:', !!window.appState);
-    console.log('- window.backgroundAPI:', !!window.backgroundAPI);
     
     if (!window.ui) {
       throw new Error('UI module not loaded');
@@ -18,37 +13,25 @@ async function initializePopup() {
       throw new Error('BackgroundAPI module not loaded');
     }
     
-    console.log('✅ All modules are available');
     
-    console.log('📦 Caching DOM elements...');
     window.ui.cacheElements();
     
-    console.log('🔖 Setting version number from manifest...');
     setVersionNumber();
     
-    console.log('🔧 Setting up event listeners...');
     setupEventListeners();
     
-    console.log('📡 Setting up message listeners...');
     setupMessageListeners();
     
-    console.log('📊 Loading initial data...');
     await loadInitialData();
     
-    console.log('📞 Notifying background popup opened...');
     await notifyPopupOpened();
     
-    console.log('💓 Starting heartbeat system...');
     startHeartbeatSystem();
     
-    console.log('🎨 Rendering initial view...');
     window.ui.renderCurrentView();
     
-    console.log('✅ Popup initialized successfully');
     
   } catch (error) {
-    console.error('❌ Failed to initialize popup:', error);
-    console.error('Stack trace:', error.stack);
     showError('Failed to initialize popup: ' + error.message);
   }
 }
@@ -96,7 +79,6 @@ async function loadBlockStats() {
       totalBlocked = statsResult.globalBlockStats.totalBlocked || 0;
     }
   } catch (error) {
-    console.warn('Failed to load global block stats:', error);
   }
   
   return { blockedCount, totalBlocked };
@@ -104,30 +86,19 @@ async function loadBlockStats() {
 
 // Set up all event listeners
 function setupEventListeners() {
-  console.log('🔧 Setting up event listeners...');
   
   const enableToggle = document.getElementById('enableToggle');
-  console.log('🔘 Enable toggle element:', enableToggle);
   if (enableToggle) {
     enableToggle.addEventListener('click', handleExtensionToggle);
-    console.log('✅ Extension toggle event listener added');
   } else {
-    console.warn('⚠️ Enable toggle element not found');
   }
   
   const settingsButton = document.getElementById('settingsButton');
-  console.log('⚙️ Settings button element:', settingsButton);
   if (settingsButton) {
-    console.log('🎯 Adding click event listener to settings button');
     settingsButton.addEventListener('click', (e) => {
-      console.log('🖱️ Settings button click event triggered!', e);
-      console.log('🎯 Event target:', e.target);
-      console.log('🎯 Current target:', e.currentTarget);
       handleSettingsOpen();
     });
-    console.log('✅ Settings button event listener added');
   } else {
-    console.warn('⚠️ Settings button element not found');
   }
   const editProfilesButton = document.getElementById('editProfilesButton');
   if (editProfilesButton) {
@@ -226,28 +197,22 @@ async function handleExtensionToggle() {
       throw new Error(result.error || 'Failed to toggle extension');
     }
   } catch (error) {
-    console.error('Failed to toggle extension:', error);
     showError('Failed to toggle extension: ' + error.message);
   }
 }
 
 function handleSettingsOpen() {
-  console.log('🔧 Settings button clicked - handleSettingsOpen called');
   try {
     const { state } = window.appState;
-    console.log('📊 Current state:', state);
     
     if (!window.ui) {
-      console.error('❌ window.ui is not available');
       return;
     }
     
     if (!window.ui.showDialog) {
-      console.error('❌ window.ui.showDialog is not available');
       return;
     }
     
-    console.log('✅ UI components available, creating settings dialog...');
     
     const settingsContent = `
       <div class="settings-form">
@@ -278,7 +243,6 @@ function handleSettingsOpen() {
       </div>
     `;
     
-    console.log('📝 Settings content created:', settingsContent);
     
     const dialogConfig = {
       title: 'Settings',
@@ -287,7 +251,6 @@ function handleSettingsOpen() {
         {
           text: 'Cancel',
           onClick: () => {
-            console.log('❌ Settings dialog cancelled');
             return true; // Close dialog
           }
         },
@@ -295,7 +258,6 @@ function handleSettingsOpen() {
           text: 'Save',
           primary: true,
           onClick: () => {
-            console.log('💾 Settings save button clicked');
             handleSettingsSave();
             return true; // Close dialog
           }
@@ -303,15 +265,10 @@ function handleSettingsOpen() {
       ]
     };
     
-    console.log('⚙️ Dialog config:', dialogConfig);
-    console.log('🚀 Calling window.ui.showDialog...');
     
     const result = window.ui.showDialog(dialogConfig);
-    console.log('✅ Dialog creation result:', result);
     
   } catch (error) {
-    console.error('❌ Error in handleSettingsOpen:', error);
-    console.error('Stack trace:', error.stack);
   }
 }
 
@@ -346,7 +303,6 @@ async function handleSettingsSave() {
       throw new Error(result.error || 'Failed to save settings');
     }
   } catch (error) {
-    console.error('Failed to save settings:', error);
     showError('Failed to save settings: ' + error.message);
   }
 }
@@ -466,7 +422,6 @@ async function handleEditSave() {
     }
     
   } catch (error) {
-    console.error('Failed to save profile:', error);
     showError('Failed to save profile: ' + error.message);
   }
 }
@@ -521,7 +476,6 @@ function handleEditDelete() {
               throw new Error(result.error || 'Failed to delete profile');
             }
           } catch (error) {
-            console.error('Failed to delete profile:', error);
             showError('Failed to delete profile: ' + error.message);
           }
           return true; // Close dialog
@@ -585,7 +539,6 @@ function handleSimpleSendButtonClick() {
 
 // Handle simple mode save button click
 function handleSimpleSaveButtonClick() {
-  console.log('Simple save button clicked - closing popup');
   window.close();
 }
 
@@ -671,8 +624,10 @@ function toggleWebsite(website) {
 }
 
 async function toggleProfile(profileName) {
+  
   try {
     window.appState.toggleProfileEnabled(profileName);
+    
     const result = await window.backgroundAPI.saveProfiles(window.appState.state.profiles);
     
     if (!result.success) {
@@ -681,8 +636,8 @@ async function toggleProfile(profileName) {
       throw new Error(result.error || 'Failed to toggle profile');
     }
     
+    
   } catch (error) {
-    console.error('Failed to toggle profile:', error);
     showError('Failed to toggle profile: ' + error.message);
   }
 }
@@ -690,7 +645,6 @@ async function toggleProfile(profileName) {
 // Toggle default profile with special behavior
 async function toggleDefaultProfile(profileName) {
   try {
-    console.log('Toggling default profile');
     const { state } = window.appState;
     
     // Check if any default profile is currently enabled
@@ -707,7 +661,6 @@ async function toggleDefaultProfile(profileName) {
           hostname = url.hostname.toLowerCase().replace(/^www\./, '');
         }
       } catch (error) {
-        console.log('Could not get current tab info, using fallback');
       }
       
       let profileToEnable = null;
@@ -793,7 +746,6 @@ async function toggleDefaultProfile(profileName) {
     }
     
   } catch (error) {
-    console.error('Failed to toggle default profile:', error);
     showError('Failed to toggle default profile: ' + error.message);
   }
 }
@@ -842,14 +794,12 @@ async function autoEnableProfileForCurrentSite(profiles) {
     // Get current tab URL
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || !tab.url) {
-      console.log('No active tab or URL found');
       return;
     }
     
     const url = new URL(tab.url);
     const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
     
-    console.log('Current site hostname:', hostname);
     
     // Find matching default profile for this site
     const matchingProfile = profiles.find(profile => {
@@ -862,7 +812,6 @@ async function autoEnableProfileForCurrentSite(profiles) {
     });
     
     if (matchingProfile) {
-      console.log('Found matching default profile for site:', matchingProfile.profileName);
       
       // Disable only other default profiles, leave non-default profiles alone
       profiles.forEach(profile => {
@@ -877,16 +826,12 @@ async function autoEnableProfileForCurrentSite(profiles) {
       // Save changes to background
       const saveResult = await window.backgroundAPI.saveProfiles(profiles);
       if (saveResult.success) {
-        console.log('Auto-enabled profile for current site:', matchingProfile.profileName);
       } else {
-        console.error('Failed to save auto-enabled profile:', saveResult.error);
       }
     } else {
-      console.log('No matching default profile found for site:', hostname);
     }
     
   } catch (error) {
-    console.error('Failed to auto-enable profile for current site:', error);
   }
 }
 
@@ -899,10 +844,8 @@ function setVersionNumber() {
     const versionElement = document.getElementById('versionNumber');
     if (versionElement && manifestData.version) {
       versionElement.textContent = `v${manifestData.version}`;
-      console.log('✅ Version number set to:', manifestData.version);
     }
   } catch (error) {
-    console.error('❌ Failed to get version from manifest:', error);
   }
 }
 
@@ -917,14 +860,11 @@ function showError(message) {
 
 // Set up message listeners for background communication
 function setupMessageListeners() {
-  console.log('📡 Setting up message listeners...');
   
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    console.log('📥 Received message from background:', message);
     
     switch (message.type) {
       case 'HEARTBEAT_PING':
-        console.log('💓 Responding to heartbeat ping');
         sendResponse({
           type: 'HEARTBEAT_PONG',
           timestamp: Date.now()
@@ -932,12 +872,10 @@ function setupMessageListeners() {
         break;
         
       default:
-        console.log('❓ Unknown message type:', message.type);
         break;
     }
   });
   
-  console.log('✅ Message listeners set up');
 }
 
 // Notify background that popup is opened (using API)
@@ -945,25 +883,20 @@ async function notifyPopupOpened() {
   try {
     const result = await window.backgroundAPI.notifyPopupOpened();
     if (!result.success) {
-      console.warn('⚠️ Failed to notify popup opened:', result.error);
     }
   } catch (error) {
-    console.error('❌ Failed to notify popup opened:', error);
   }
 }
 
 // Start periodic heartbeat system
 function startHeartbeatSystem() {
-  console.log('💓 Starting heartbeat system...');
   
   const heartbeatInterval = setInterval(async () => {
     try {
       const result = await window.backgroundAPI.sendHeartbeat();
       if (!result.success) {
-        console.warn('⚠️ Heartbeat failed:', result.error);
       }
     } catch (error) {
-      console.error('❌ Heartbeat error:', error);
     }
   }, 100);
   
@@ -978,18 +911,15 @@ function startHeartbeatSystem() {
       // Also update the UI immediately to refresh stats
       window.ui.renderStats(stats.blockedCount, stats.totalBlocked);
     } catch (error) {
-      console.warn('Failed to refresh stats:', error);
     }
   }, 2000); // Refresh every 2 seconds
   
   // Clean up intervals when popup closes
   window.addEventListener('beforeunload', () => {
-    console.log('🔄 Cleaning up heartbeat and stats systems...');
     clearInterval(heartbeatInterval);
     clearInterval(statsInterval);
   });
   
-  console.log('✅ Heartbeat and stats systems started');
 }
 
 // Make functions available globally for UI callbacks
@@ -1000,10 +930,7 @@ window.showProfileContextMenu = showProfileContextMenu;
 window.removeTag = removeTag;
 
 // Debug: Check if DOM is ready
-console.log('📄 DOM Content State:', document.readyState);
-console.log('🌐 Document loaded:', document.readyState === 'complete');
 
 // Initialize popup immediately since scripts are loaded at end of body
-console.log('🎬 Starting popup initialization...');
 initializePopup();
 

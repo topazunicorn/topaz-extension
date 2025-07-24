@@ -246,7 +246,6 @@ class API {
       await chrome.storage.local.set({ [this.VISITOR_ID_KEY]: newVisitorId });
       return newVisitorId;
     } catch (error) {
-      console.error("❌ API: Failed to get/set visitor ID:", error);
       // Return a temporary ID if storage fails
       return this.generateVisitorId();
     }
@@ -257,10 +256,6 @@ class API {
   // =============================================================================
 
   async fetchDistractingChunks(gridStructure, currentUrl, whitelist = [], blacklist = []) {
-    console.log(`🌐 API: Making authenticated request to fetch_distracting_chunks`);
-    console.log(`🌐 API: Current URL: ${currentUrl}`);
-    console.log(`🌐 API: Whitelist (${whitelist.length} items):`, whitelist);
-    console.log(`🌐 API: Blacklist (${blacklist.length} items):`, blacklist);
 
     try {
       const visitorId = await this.getVisitorId();
@@ -273,7 +268,6 @@ class API {
         visitorId: visitorId
       };
 
-      console.log(`🌐 API: Request body:`, JSON.stringify(requestBody, null, 2));
 
       // Use the authenticated request method instead of direct fetch
       const response = await this.makeAuthenticatedRequest('/fetch_distracting_chunks', {
@@ -285,7 +279,6 @@ class API {
       }, API_ENDPOINTS.BASE_URL);
 
       if (!response.ok) {
-        console.error(`🌐 API: Request failed - HTTP ${response.status}: ${response.statusText}`);
         
         // Try to get the actual error message from the response body
         let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
@@ -295,19 +288,15 @@ class API {
             errorMessage = errorData.detail;
           }
         } catch (parseError) {
-          console.warn('🌐 API: Could not parse error response, using default message');
         }
         
         throw new Error(errorMessage);
       }
 
-      console.log(`🌐 API: Request successful - Status: ${response.status}`);
       const data = await response.json();
-      console.log(`🌐 API: Response data received`);
 
       return { success: true, data };
     } catch (error) {
-      console.error(`🌐 API: Request error: ${error.message}`);
       return { success: false, error: error.message };
     }
   }

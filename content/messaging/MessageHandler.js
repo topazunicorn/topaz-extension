@@ -20,6 +20,7 @@ class MessageHandler {
   }
 
   handleMessage(message, sender, sendResponse) {
+    
     switch (message.type) {
       case MESSAGE_TYPES.DISABLE:
         this.handleDisable(message, sendResponse);
@@ -64,7 +65,9 @@ class MessageHandler {
    * Handle DISABLE message
    */
   handleDisable(message, sendResponse) {
+    
     const revive = message.revive !== undefined ? message.revive : true; // Default to true
+    
     this.eventBus.emit('message:disable', { revive, sendResponse });
   }
 
@@ -72,6 +75,7 @@ class MessageHandler {
    * Handle ENABLE message
    */
   handleEnable(message, sendResponse) {
+    
     this.eventBus.emit('message:enable', { 
       config: message.config, 
       sendResponse 

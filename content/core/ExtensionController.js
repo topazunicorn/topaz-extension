@@ -94,17 +94,14 @@ class ExtensionController {
       if (response.success) {
         return response.showBlockCounter;
       } else {
-        console.warn('Failed to get toast enabled state, defaulting to true:', response.error);
-        console.trace();
         return true; // Default to enabled if we can't get the setting
       }
     } catch (error) {
-      console.error('Error checking toast enabled state:', error);
-      console.trace();
       return true; // Default to enabled if there's an error
     }
   }
   async enable() {
+    
     //// console.log("🔍 [TOPAZ DEBUG] ExtensionController.enable() called");
     
     // Don't enable if page is not ready (prefetched or hidden)
@@ -136,7 +133,6 @@ class ExtensionController {
     //// console.log("🔍 [TOPAZ DEBUG] shouldSkipExtraction result:", shouldSkip);
     
     if (!shouldSkip) {
-      //// console.log("🔍 [TOPAZ DEBUG] Proceeding with performInitialExtraction");
       await this.performInitialExtraction();
     } else {
       //// console.log("🔍 [TOPAZ DEBUG] Skipping extraction due to config");
@@ -145,12 +141,18 @@ class ExtensionController {
   }
 
   async disable(revive = true) {
+    
     this.isDisabled = true;
+    
     this.domObserver.stopObserving();
+    
     this.clearAnalysisTimeout();
+    
     if (revive) {
       await this.elementEffects.restoreAllElements();
+    } else {
     }
+    
     this.gridManager.reset();
     this.contentFingerprint.clear();
     this.notificationManager.hide();
@@ -169,8 +171,7 @@ class ExtensionController {
       //// console.log("🔍 [TOPAZ DEBUG] Analysis not required, exiting performInitialExtraction");
       return;
     }
-    //// console.log("🔍 [TOPAZ DEBUG] Analysis required, proceeding with extraction");
-    
+
     //// console.log("🔍 [TOPAZ DEBUG] Finding all grid containers");
     this.gridManager.findAllGridContainers();
 
@@ -335,9 +336,8 @@ class ExtensionController {
     for (const previousGrid of previousGrids) {
       const currentGrid = currentGrids.find((g) => g.id === previousGrid.id);
       if (!currentGrid) continue;
-
       this.gridManager.updateGridChildren(currentGrid);
-
+      
       const newChildren = currentGrid.children.filter(
         (child) => !previousGrid.childrenData.has(child.id),
       );
@@ -511,7 +511,9 @@ class ExtensionController {
   }
 
   handleDisable(revive = true, sendResponse) {
+    
     this.disable(revive);
+    
     sendResponse(
       this.messageHandler.createResponse(
         true,
@@ -521,7 +523,9 @@ class ExtensionController {
   }
 
   handleEnable(config, sendResponse) {
+    
     this.enable(config);
+    
     sendResponse(
       this.messageHandler.createResponse(
         true,

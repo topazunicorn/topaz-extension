@@ -16,8 +16,6 @@ class DOMObserver {
   startObserving() {
     if (this.isObserving) return true;
     if (!document.body) {
-      console.error("DOMObserver Error: startObserving() was called before document.body exists.");
-      console.trace();
       return false;
     }
 
@@ -32,8 +30,6 @@ class DOMObserver {
       //// console.log(`[DOMObserver] Observation started with a ${this.throttleDelay}ms throttle.`);
       return true;
     } catch (error) {
-      console.error("DOMObserver failed to start:", error);
-      console.trace();
       return false;
     }
   }

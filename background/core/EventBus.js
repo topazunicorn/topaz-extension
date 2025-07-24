@@ -17,7 +17,6 @@ class EventBus {
     this.events.get(eventName).add(callback);
     
     if (this.debug) {
-      console.log(`[EventBus] Subscribed to: ${eventName}`);
     }
     
     // Return unsubscribe function
@@ -39,7 +38,6 @@ class EventBus {
    */
   emit(eventName, data) {
     if (this.debug) {
-      console.log(`[EventBus] Emitting: ${eventName}`, data);
     }
     
     const callbacks = this.events.get(eventName);
@@ -48,7 +46,6 @@ class EventBus {
         try {
           callback(data);
         } catch (error) {
-          console.error(`[EventBus] Error in callback for ${eventName}:`, error);
         }
       });
     }

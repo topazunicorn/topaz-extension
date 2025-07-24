@@ -274,12 +274,14 @@ class BackgroundController {
   }
 
   async handleAccumulateProfileData(message, sender) {
+    
     try {
       if (!message.profiles || !Array.isArray(message.profiles)) {
         throw new Error('Profiles array is required');
       }
 
       const { profiles } = message;
+      
       const allErrors = [];
       for (const profile of profiles) {
         const errors = this.validateProfile(profile);
@@ -292,7 +294,9 @@ class BackgroundController {
         throw new Error(`Profile validation failed: ${allErrors.join(', ')}`);
       }
 
+      
       this.stateManager.state.profiles = profiles;
+      
       await this.stateManager.saveExtensionState();
 
       return {
@@ -313,7 +317,6 @@ class BackgroundController {
 
     async handleHeartbeatPing(message, sender) {
     // Record the heartbeat in the heartbeat manager
-    console.log('🔍 [TOPAZ DEBUG] Heartbeat ping received, recording');
     this.heartbeatManager.recordHeartbeat();
    
     return {
@@ -323,9 +326,9 @@ class BackgroundController {
   }
 
   async handlePopupOpened(message, sender) {
-    console.log("🔍 [TOPAZ DEBUG] Popup opened, taking profile snapshot");
+    
     this.stateManager.takeProfileSnapshot();
-    console.log("🔍 [TOPAZ DEBUG] Starting heartbeat monitoring for tab:", message.tabId);
+    
     this.heartbeatManager.startHeartbeatMonitoring(message.tabId);
 
     return {
@@ -337,21 +340,14 @@ class BackgroundController {
 
   async handleHeartbeatMonitoringStopped(data) {
     try {
-      console.log('⏱️ TIMING: Heartbeat monitoring stopped handler started');
-      console.log('🔍 [TOPAZ DEBUG] Popup closed, checking for profile changes');
       
       // Check if there were relevant changes during the popup session
       const hasRelevantChanges = this.stateManager.hasRelevantProfileChanges();
-      console.log('🔍 [TOPAZ DEBUG] Has relevant profile changes:', hasRelevantChanges);
       
       if (!hasRelevantChanges) {
-        console.log('⏱️ TIMING: No relevant changes - aborting timer');
-        console.log('🔍 [TOPAZ DEBUG] No changes detected, not refreshing page');
         return;
       }
 
-      console.log('⏱️ TIMING: Relevant changes detected, proceeding with refresh');
-      console.log('🔍 [TOPAZ DEBUG] Profile changes detected, refreshing page');
 
       // Get the tab that had the popup open to determine which hostname to refresh
       let targetTab = null;
@@ -371,21 +367,17 @@ class BackgroundController {
       }
 
       if (!targetTab || !targetTab.url) {
-        console.log('⏱️ TIMING: No target tab found - aborting timer');
         return;
       }
 
       hostname = new URL(targetTab.url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
       
-      console.log(`⏱️ TIMING: Starting tab refresh for hostname: ${cleanHostname}`);
       
       // Refresh tabs for this hostname
       await this.refreshTabsForHostname(cleanHostname);
       
       // End timing - extension re-enable complete
-      console.timeEnd('⏱️ HEARTBEAT_TO_ENABLE_COMPLETE');
-      console.log('⏱️ TIMING END: Extension re-enable completed');
 
     } catch (error) {
     }
@@ -398,8 +390,6 @@ class BackgroundController {
    */
   async refreshTabsForHostname(hostname) {
     try {
-      console.log(`⏱️ TIMING: Tab refresh started for ${hostname}`);
-      
       // Get all tabs
       const allTabs = await this.tabManager.getAllTabs();
 
@@ -418,32 +408,41 @@ class BackgroundController {
       });
       
       if (matchingTabs.length === 0) {
-        console.log('⏱️ TIMING: No matching tabs found');
         return;
       }
       
-      console.log(`⏱️ TIMING: Found ${matchingTabs.length} matching tabs, sending DISABLE/ENABLE cycle`);
-      
-      // Send disable (with revive=false) then enable to apply new profile changes
+      // Check if there are any enabled profiles
+      const allProfiles = this.stateManager.getProfiles();
+      const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+      const hasEnabledProfiles = enabledProfiles.length > 0;
+      // Send disable (with revive=false) and conditionally enable based on profile state
       const refreshPromises = matchingTabs.map(async (tab) => {
         try {
-          // First disable without reviving elements
+          // When no profiles are enabled, we want to restore elements (revive=true)
+          // When profiles are enabled, we disable without restoring (revive=false) then re-enable
+          const reviveElements = !hasEnabledProfiles;
+          
+          
+          // First disable - revive elements if no profiles are enabled
           await this.tabManager.sendMessageToTab(tab.id, {
             type: MESSAGE_TYPES.DISABLE,
-            revive: false
+            revive: reviveElements
           });
           
-          // Then enable to reanalyze with new profile settings
-          await this.tabManager.sendMessageToTab(tab.id, {
-            type: MESSAGE_TYPES.ENABLE
-          });
+          // Only enable if there are enabled profiles
+          if (hasEnabledProfiles) {
+            await this.tabManager.sendMessageToTab(tab.id, {
+              type: MESSAGE_TYPES.ENABLE
+            });
+          } else {
+          }
         } catch (error) {
-          console.warn(`Failed to send disable/enable cycle to tab ${tab.id}:`, error.message);
+          const cycleType = hasEnabledProfiles ? 'disable/enable cycle' : 'disable with revive';
+          console.warn(`Failed to send ${cycleType} to tab ${tab.id}:`, error.message);
         }
       });
 
       await Promise.all(refreshPromises);
-      console.log('⏱️ TIMING: All DISABLE/ENABLE cycles completed');
 
     } catch (error) {
     }
@@ -492,14 +491,11 @@ class BackgroundController {
 
 
   async handleCheckAnalysisRequired(message, sender) {
-    console.log("🔍 [TOPAZ DEBUG] Background handleCheckAnalysisRequired called");
     
     // Auto-enable default profiles for non-power users
     const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
-    console.log("🔍 [TOPAZ DEBUG] Power user mode:", isPowerUserMode);
     
     if (!isPowerUserMode) {
-      console.log("🔍 [TOPAZ DEBUG] Not in power user mode, checking for auto-enable");
       const url = message.currentUrl || sender.tab?.url;
       if (url) {
         await this.autoEnableDefaultProfileForSite(url);
@@ -508,18 +504,14 @@ class BackgroundController {
     
     const allProfiles = this.stateManager.getProfiles();
     const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
-    console.log("🔍 [TOPAZ DEBUG] All profiles:", allProfiles.length, "Enabled profiles:", enabledProfiles.length);
     
     if (enabledProfiles.length === 0) {
-      console.log("🔍 [TOPAZ DEBUG] No enabled profiles, analysis not required");
       return {
         analysisRequired: false
       };
     }
     const url = message.currentUrl || sender.tab?.url;
-    console.log("🔍 [TOPAZ DEBUG] Checking analysis for URL:", url);
     if (!url) {
-      console.log("🔍 [TOPAZ DEBUG] No URL found, analysis not required");
       return {
         analysisRequired: false
       };
@@ -527,19 +519,16 @@ class BackgroundController {
 
     const hostname = new URL(url).hostname.toLowerCase();
     const cleanHostname = hostname.replace(/^www\./, '');
-    console.log("🔍 [TOPAZ DEBUG] Clean hostname:", cleanHostname);
     
     const applicableProfiles = enabledProfiles.filter(profile => {
       const isApplicable = profile.allowedWebsites.some(allowedSite => {
         return cleanHostname === allowedSite || 
                cleanHostname.endsWith('.' + allowedSite);
       });
-      console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "allowedWebsites:", profile.allowedWebsites, "isApplicable:", isApplicable);
       return isApplicable;
     });
 
     const hasApplicableProfiles = applicableProfiles.length > 0;
-    console.log("🔍 [TOPAZ DEBUG] Applicable profiles:", applicableProfiles.length, "Analysis required:", hasApplicableProfiles);
 
     return {
       analysisRequired: hasApplicableProfiles
@@ -662,34 +651,11 @@ class BackgroundController {
           }, 0)
         : 0;
 
-      console.log('🏷️ TAGS BEING SENT TO API:', {
-        hostname: cleanHostname,
-        mode: isPowerUserMode ? 'Power User' : 'Simple',
-        customizationEnabled: isCustomizationEnabled,
-        whitelistTags: whitelistToSend,
-        blacklistTags: blacklistToSend
-      });
-
-      console.log('📋 DETAILED TAG BREAKDOWN:', {
-        applicableProfiles: applicableProfiles.map(profile => ({
-          name: profile.profileName,
-          isDefault: profile.isDefault,
-          isEnabled: profile.isEnabled,
-          allowedWebsites: profile.allowedWebsites,
-          whitelistTags: profile.whitelistTags || [],
-          blacklistTags: profile.blacklistTags || [],
-          customWhitelist: profile.customWhitelist || [],
-          customBlacklist: profile.customBlacklist || []
-        })),
-        finalWhitelistTags: whitelistToSend,
-        finalBlacklistTags: blacklistToSend
-      });
 
 
 
       // Split grid structure into chunks for multiple API requests
       const chunks = this.splitGridIntoChunks(gridStructure, API_CONFIG.GRID_CHUNK_SIZE);
-      console.log("CHUNKS CHUNKS CHUNKS", chunks)
       
 
 
@@ -1009,11 +975,9 @@ class BackgroundController {
    */
   async autoEnableDefaultProfileForSite(url) {
     try {
-      console.log("🔍 [TOPAZ DEBUG] autoEnableDefaultProfileForSite called with URL:", url);
       
       const profiles = this.stateManager.getProfiles();
       const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
-      console.log("🔍 [TOPAZ DEBUG] Looking for default profile for hostname:", hostname);
       
       // Find matching default profile for this site
       const matchingProfile = profiles.find(profile => {
@@ -1023,12 +987,10 @@ class BackgroundController {
                  const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
                  return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
                });
-        console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "isDefault:", profile.isDefault, "allowedWebsites:", profile.allowedWebsites, "matches:", isMatch);
         return isMatch;
       });
       
       if (matchingProfile && !matchingProfile.isEnabled) {
-        console.log("🔍 [TOPAZ DEBUG] Found matching default profile, enabling:", matchingProfile.profileName);
         
         // Disable other default profiles
         profiles.forEach(profile => {
@@ -1042,15 +1004,11 @@ class BackgroundController {
         
         // Save changes
         await this.stateManager.saveExtensionState();
-        console.log("🔍 [TOPAZ DEBUG] Auto-enabled default profile:", matchingProfile.profileName);
       } else if (matchingProfile && matchingProfile.isEnabled) {
-        console.log("🔍 [TOPAZ DEBUG] Matching default profile already enabled:", matchingProfile.profileName);
       } else {
-        console.log("🔍 [TOPAZ DEBUG] No matching default profile found for hostname:", hostname);
       }
       
     } catch (error) {
-      console.error("🔍 [TOPAZ DEBUG] Error in autoEnableDefaultProfileForSite:", error);
     }
   }
 
