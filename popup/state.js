@@ -11,7 +11,7 @@ const state = {
   showBlockCounter: true, // Default to enabled
   
   // UI state
-  currentView: 'main', // 'main' | 'edit'
+  currentView: 'main', // 'main' | 'edit' | 'settings'
   isEditMode: false,
   activeTab: 'blacklist', // 'whitelist' | 'blacklist'
   

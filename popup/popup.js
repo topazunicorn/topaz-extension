@@ -100,6 +100,39 @@ function setupEventListeners() {
     });
   } else {
   }
+  
+  // Settings page event listeners
+  const settingsBackButton = document.getElementById('settingsBackButton');
+  if (settingsBackButton) {
+    settingsBackButton.addEventListener('click', handleSettingsBack);
+  }
+  
+  // Settings toggle event listeners
+  const settingsPowerUserModeToggle = document.getElementById('settingsPowerUserModeToggle');
+  if (settingsPowerUserModeToggle) {
+    settingsPowerUserModeToggle.addEventListener('change', handlePowerUserModeToggle);
+  }
+  
+  const settingsBlockCounterToggle = document.getElementById('settingsBlockCounterToggle');
+  if (settingsBlockCounterToggle) {
+    settingsBlockCounterToggle.addEventListener('change', handleBlockCounterToggle);
+  }
+  
+  // Feedback textbox event listener
+  const feedbackTextbox = document.getElementById('feedbackTextbox');
+  if (feedbackTextbox) {
+    feedbackTextbox.addEventListener('input', handleFeedbackTextChange);
+    // Initialize button state
+    initializeFeedbackButton();
+  }
+  
+  // Feedback send button event listener
+  const feedbackSendButton = document.getElementById('feedbackSendButton');
+  if (feedbackSendButton) {
+    feedbackSendButton.addEventListener('click', handleFeedbackSend);
+  }
+  
+
   const editProfilesButton = document.getElementById('editProfilesButton');
   if (editProfilesButton) {
     editProfilesButton.addEventListener('click', handleEditProfilesClick);
@@ -202,80 +235,15 @@ async function handleExtensionToggle() {
 }
 
 function handleSettingsOpen() {
-  try {
-    const { state } = window.appState;
-    
-    if (!window.ui) {
-      return;
-    }
-    
-    if (!window.ui.showDialog) {
-      return;
-    }
-    
-    
-    const settingsContent = `
-      <div class="settings-form">
-        <div class="settings-option">
-          <div class="settings-label">
-            <span class="settings-text">Power User Mode</span>
-            <label class="toggle-switch">
-              <input type="checkbox" id="powerUserModeToggle" class="toggle-input" ${state.isPowerUserMode ? 'checked' : ''}>
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-          <div class="settings-description">
-            Enable profile management and advanced features
-          </div>
-        </div>
-        <div class="settings-option">
-          <div class="settings-label">
-            <span class="settings-text">In-Browser Block Counter</span>
-            <label class="toggle-switch">
-              <input type="checkbox" id="blockCounterToggle" class="toggle-input" ${state.showBlockCounter ? 'checked' : ''}>
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-          <div class="settings-description">
-            Show toast notifications when content is blocked
-          </div>
-        </div>
-      </div>
-    `;
-    
-    
-    const dialogConfig = {
-      title: 'Settings',
-      content: settingsContent,
-      buttons: [
-        {
-          text: 'Cancel',
-          onClick: () => {
-            return true; // Close dialog
-          }
-        },
-        {
-          text: 'Save',
-          primary: true,
-          onClick: () => {
-            handleSettingsSave();
-            return true; // Close dialog
-          }
-        }
-      ]
-    };
-    
-    
-    const result = window.ui.showDialog(dialogConfig);
-    
-  } catch (error) {
-  }
+  window.appState.updateState({ currentView: 'settings' });
+  // Reset feedback form when opening settings
+  resetFeedbackForm();
 }
 
-// Handle settings save
-async function handleSettingsSave() {
-  const powerUserToggle = document.getElementById('powerUserModeToggle');
-  const blockCounterToggle = document.getElementById('blockCounterToggle');
+// Handle settings back button - save settings and return to main
+async function handleSettingsBack() {
+  const powerUserToggle = document.getElementById('settingsPowerUserModeToggle');
+  const blockCounterToggle = document.getElementById('settingsBlockCounterToggle');
   const newPowerUserMode = powerUserToggle?.checked || false;
   const newShowBlockCounter = blockCounterToggle?.checked ?? true;
   
@@ -305,6 +273,125 @@ async function handleSettingsSave() {
   } catch (error) {
     showError('Failed to save settings: ' + error.message);
   }
+  
+  // Reset feedback form and navigate back to main view
+  resetFeedbackForm();
+  window.appState.updateState({ currentView: 'main' });
+}
+
+// Handle power user mode toggle change
+function handlePowerUserModeToggle(e) {
+  const isEnabled = e.target.checked;
+  window.appState.updateState({ isPowerUserMode: isEnabled });
+}
+
+// Handle block counter toggle change
+function handleBlockCounterToggle(e) {
+  const isEnabled = e.target.checked;
+  window.appState.updateState({ showBlockCounter: isEnabled });
+}
+
+// Handle feedback textbox input change
+function handleFeedbackTextChange(e) {
+  const feedbackSendButton = document.getElementById('feedbackSendButton');
+  const hasText = e.target.value.trim().length > 0;
+  
+  if (feedbackSendButton) {
+    feedbackSendButton.disabled = !hasText;
+  }
+}
+
+// Initialize feedback button state
+function initializeFeedbackButton() {
+  const feedbackSendButton = document.getElementById('feedbackSendButton');
+  const feedbackTextbox = document.getElementById('feedbackTextbox');
+  
+  if (feedbackSendButton && feedbackTextbox) {
+    // Ensure button starts disabled if textbox is empty
+    const hasText = feedbackTextbox.value.trim().length > 0;
+    feedbackSendButton.disabled = !hasText;
+  }
+}
+
+// Handle feedback send button click
+async function handleFeedbackSend() {
+  const feedbackSendButton = document.getElementById('feedbackSendButton');
+  const feedbackTextbox = document.getElementById('feedbackTextbox');
+  
+  if (!feedbackSendButton || !feedbackTextbox) return;
+  
+  const feedbackText = feedbackTextbox.value.trim();
+  if (!feedbackText) return;
+  
+  // Disable both button and textbox
+  feedbackSendButton.disabled = true;
+  feedbackTextbox.disabled = true;
+  
+  try {
+    // Get visitor ID from Chrome local storage
+    const storageResult = await chrome.storage.local.get(['topaz_visitor_id']);
+    const visitorId = storageResult.topaz_visitor_id || 'unknown';
+    
+    // Send feedback to Discord webhook
+    const webhookUrl = 'https://discord.com/api/webhooks/1397948611500707921/LKipw-Nh-9sUTj_hYj9IQffO7RDAfGYHuZeQf1mLUg_8ji52DNHK0GH9H9s_pttEeIdM';
+    
+    const payload = {
+      content: `\`${visitorId}\`\n\n${feedbackText}`
+    };
+    
+    console.log('Sending webhook payload:', payload);
+    
+    const response = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload)
+    });
+    
+    console.log('Webhook response status:', response.status);
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.log('Webhook error response:', errorText);
+      throw new Error(`Failed to send feedback: ${response.status}`);
+    }
+    
+  } catch (error) {
+    console.error('Failed to send feedback:', error);
+  }
+    
+  // Always show success state regardless of webhook result
+  feedbackTextbox.value = '';
+  feedbackTextbox.style.position = 'relative';
+  feedbackTextbox.style.textAlign = 'center';
+  feedbackTextbox.style.color = 'var(--color-success)';
+  feedbackTextbox.style.fontWeight = 'var(--font-weight-semibold)';
+  feedbackTextbox.placeholder = 'Thanks for the feedback!';
+    
+  // Change cursor to indicate disabled state
+  feedbackTextbox.style.cursor = 'not-allowed';
+}
+
+// Reset feedback form to initial state
+function resetFeedbackForm() {
+  const feedbackSendButton = document.getElementById('feedbackSendButton');
+  const feedbackTextbox = document.getElementById('feedbackTextbox');
+  
+  if (!feedbackSendButton || !feedbackTextbox) return;
+  
+  // Re-enable controls
+  feedbackTextbox.disabled = false;
+  feedbackSendButton.disabled = true;
+  
+  // Reset textbox styling and content
+  feedbackTextbox.value = '';
+  feedbackTextbox.style.position = '';
+  feedbackTextbox.style.textAlign = '';
+  feedbackTextbox.style.color = '';
+  feedbackTextbox.style.fontWeight = '';
+  feedbackTextbox.style.cursor = '';
+  feedbackTextbox.placeholder = 'Share your thoughts, suggestions, or report issues...';
 }
 
 // Handle edit profiles button click
