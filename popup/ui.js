@@ -43,7 +43,13 @@ const elements = {
   editAddItemInput: null,
   editSendButton: null,
   editResetButton: null,
-  websitePills: null
+  websitePills: null,
+  
+  // Settings view elements
+  settingsPage: null,
+  settingsBackButton: null,
+  settingsPowerUserModeToggle: null,
+  settingsBlockCounterToggle: null
 };
 
 // Cache DOM elements on initialization
@@ -89,6 +95,12 @@ function cacheElements() {
   elements.editSendButton = document.getElementById('editSendButton');
   elements.editResetButton = document.getElementById('editResetButton');
   elements.websitePills = document.querySelectorAll('.website-pill');
+  
+  // Settings page elements
+  elements.settingsPage = document.getElementById('settingsPage');
+  elements.settingsBackButton = document.getElementById('settingsBackButton');
+  elements.settingsPowerUserModeToggle = document.getElementById('settingsPowerUserModeToggle');
+  elements.settingsBlockCounterToggle = document.getElementById('settingsBlockCounterToggle');
 }
 
 // Main render function - called after state changes
@@ -103,10 +115,12 @@ function renderCurrentView() {
 
   if (state.currentView === 'main') {
     showMainView();
-    } else if (state.currentView === 'edit') {
-      showEditView();
-    }
-  } 
+  } else if (state.currentView === 'edit') {
+    showEditView();
+  } else if (state.currentView === 'settings') {
+    showSettingsView();
+  }
+}
 
 // Render extension toggle button
 function renderExtensionToggle() {
@@ -182,6 +196,10 @@ function showMainView() {
     elements.editPage.style.display = 'none';
     elements.editPage.classList.add('hidden');
   }
+  if (elements.settingsPage) {
+    elements.settingsPage.style.display = 'none';
+    elements.settingsPage.classList.add('hidden');
+  }
   
   if (state.isPowerUserMode) {
     showProfilesSection();
@@ -208,7 +226,34 @@ function showEditView() {
     elements.editPage.classList.remove('hidden');
   }
   
+  if (elements.settingsPage) {
+    elements.settingsPage.style.display = 'none';
+    elements.settingsPage.classList.add('hidden');
+  }
+  
   renderEditForm();
+}
+
+// Show settings view
+function showSettingsView() {
+  const { state } = window.appState;
+  
+  if (elements.mainPage) {
+    elements.mainPage.style.display = 'none';
+    elements.mainPage.classList.add('hidden');
+  }
+  
+  if (elements.editPage) {
+    elements.editPage.style.display = 'none';
+    elements.editPage.classList.add('hidden');
+  }
+  
+  if (elements.settingsPage) {
+    elements.settingsPage.style.display = '';
+    elements.settingsPage.classList.remove('hidden');
+  }
+  
+  renderSettingsForm();
 }
 
 // Render profiles grid
@@ -1136,6 +1181,20 @@ function showNotification(config) {
   }, config.duration || 3000);
 }
 
+// Render settings form
+function renderSettingsForm() {
+  const { state } = window.appState;
+  
+  // Set toggle values
+  if (elements.settingsPowerUserModeToggle) {
+    elements.settingsPowerUserModeToggle.checked = state.isPowerUserMode;
+  }
+  
+  if (elements.settingsBlockCounterToggle) {
+    elements.settingsBlockCounterToggle.checked = state.showBlockCounter;
+  }
+}
+
 // Export for use in other files
 window.ui = {
   cacheElements,
@@ -1144,6 +1203,7 @@ window.ui = {
   renderStats,
   showMainView,
   showEditView,
+  showSettingsView,
   renderProfilesGrid,
   hideProfilesGrid,
   showProfilesSection,
@@ -1161,6 +1221,7 @@ window.ui = {
   shouldShowCustomTagsForCurrentSite,
   addItemToSimpleMode,
   renderEditForm,
+  renderSettingsForm,
   renderTagChips,
   renderWebsitePills,
   setActiveTab,

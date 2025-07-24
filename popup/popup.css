@@ -41,10 +41,10 @@
     --border-focus: var(--color-primary);
     
     /* State Colors */
-    --color-success: #4caf50;
+    --color-success: #77DD77;
     --color-success-bg: #1b4332;
-    --color-error: #dc3545;
-    --color-error-light: #ff6b6b;
+    --color-error: #FF6961;
+    --color-error-light: #FF6961;
     --color-error-bg: #4a1e1e;
     --color-warning: #ffc107;
     --color-info: #17a2b8;
@@ -136,28 +136,31 @@
 
 body {
     width: var(--popup-width);
-    height: var(--popup-height);
+    min-height: var(--popup-height);
     margin: 0;
     padding: 0;
     font-family:
         -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: var(--bg-primary);
     color: var(--text-primary);
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: visible;
     position: relative;
+    display: flex;
+    flex-direction: column;
 }
 
 .container {
-    height: 100%;
     /*padding-top: var(--space-4xl);*/
-    padding-right: var(--space-xl);
+    padding-right: var(--space-md);
     padding-bottom: var(--space-3xl);
-    padding-left: var(--space-xl);
+    padding-left: var(--space-md);
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
     position: relative;
-    overflow: hidden;
+    overflow: visible;
+    flex-grow: 1;
 }
 
 /* Top Bar */
@@ -758,7 +761,6 @@ body {
 }
 
 .form-group {
-    margin-bottom: var(--space-2xl);
 }
 
 .form-group:last-child {
@@ -773,7 +775,7 @@ body {
     font-size: var(--font-size-base);
     font-weight: var(--font-weight-medium);
     color: var(--text-secondary);
-    margin-bottom: var(--space-sm);
+    /*margin-bottom: var(--space-sm);*/
 }
 
 .form-input,
@@ -1543,8 +1545,8 @@ body {
 
 .clear-button:hover {
     background: #444;
-    color: #ff6b6b;
-    border-color: #ff6b6b;
+    color: #FF6961;
+    border-color: #FF6961;
 }
 
 .clear-button:active {
@@ -1601,7 +1603,7 @@ body {
 }
 
 .confirmation-icon {
-    color: #ff6b6b;
+    color: #FF6961;
     margin-bottom: 12px;
 }
 
@@ -1645,7 +1647,7 @@ body {
 }
 
 .confirmation-button.confirm {
-    background: #ff6b6b;
+    background: #FF6961;
     color: white;
 }
 
@@ -1687,7 +1689,7 @@ body {
 .stats-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: var(--space-lg);
+    gap: var(--space-md);
 }
 
 .stat-item {
@@ -2114,7 +2116,7 @@ body {
 }
 
 .dialog-delete:hover {
-    background: #c82333;
+    background: #FF6961;
 }
 
 .dialog-cancel:active,
@@ -2139,7 +2141,7 @@ body {
     }
     
     .form-group {
-        margin-bottom: var(--space-2xl);
+        /*margin-bottom: var(--space-2xl);*/
     }
     
     .form-textarea {
@@ -2168,26 +2170,27 @@ body {
     min-height: 120px;
 }
 
-/* Settings Form Styling */
-.setting-item {
-    margin-bottom: 0;
-}
-
+/* Settings Form Styling - Full Screen Settings */
 .setting-label {
     display: flex;
     align-items: center;
     justify-content: space-between;
     cursor: pointer;
-    padding: var(--space-3xl);
-    border-radius: var(--radius-lg);
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-primary);
-    transition: var(--transition-all);
+    padding: var(--space-3xl) 0 0 0;
+    gap: var(--space-2xl);
 }
 
-.setting-label:hover {
-    background: var(--bg-modal);
-    border-color: var(--border-secondary);
+/* Override form-group label display block for settings */
+.form-group .setting-label {
+    display: flex !important;
+}
+
+.setting-info {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    max-width: calc(100% - 60px);
 }
 
 .setting-title {
@@ -2195,6 +2198,78 @@ body {
     font-weight: var(--font-weight-semibold);
     color: var(--text-primary);
     line-height: var(--line-height-normal);
+    margin: 0;
+}
+
+.setting-description {
+    font-size: var(--font-size-md);
+    color: var(--text-muted);
+    line-height: var(--line-height-loose);
+    margin: 0;
+    max-width: 30ch;
+}
+
+/* Feedback Send Button */
+#feedbackSendButton {
+    background: none;
+    border: none;
+    color: #77DD77;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+    padding: var(--space-sm) var(--space-lg);
+    border-radius: var(--radius-sm);
+    transition: var(--transition-all);
+}
+
+#feedbackSendButton:disabled {
+    background: none;
+    border: none;
+    color: var(--text-disabled);
+    cursor: not-allowed;
+}
+
+#feedbackSendButton:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+#feedbackSendButton:not(:disabled):active {
+    transform: scale(0.98);
+}
+
+/* Feedback Textarea Disabled State */
+#feedbackTextbox:disabled {
+    background: var(--bg-input);
+    color: var(--color-success);
+    cursor: not-allowed;
+    opacity: 1;
+    text-align: center;
+}
+
+#feedbackTextbox:disabled::placeholder {
+    color: var(--color-success);
+    opacity: 1;
+    font-weight: var(--font-weight-semibold);
+}
+
+/* Ko-fi Support Button */
+#kofiSupportButton:hover {
+    background: rgba(255, 255, 255, 0.1);
+    transform: translateY(-1px);
+}
+
+#kofiSupportButton:active {
+    transform: translateY(0);
+}
+
+/* Discord Support Button */
+#discordSupportButton:hover {
+    background: rgba(255, 255, 255, 0.1);
+    transform: translateY(-1px);
+}
+
+#discordSupportButton:active {
+    transform: translateY(0);
 }
 
 /* Toggle Switch Styling */
@@ -2203,6 +2278,8 @@ body {
     width: var(--toggle-width);
     height: var(--toggle-height);
     flex-shrink: 0;
+    margin-left: auto;
+
 }
 
 .toggle-input {
@@ -2380,21 +2457,21 @@ body {
 }
 
 .dialog-button.danger {
-    background: #dc3545;
+    background: #FF6961;
     color: white;
 }
 
 .dialog-button.danger:hover {
-    background: #c82333;
+    background: #FF6961;
 }
 
 /* Dialog type variations */
 .error-dialog .dialog-header {
-    border-bottom-color: #dc3545;
+    border-bottom-color: #FF6961;
 }
 
 .error-dialog .dialog-title {
-    color: #ff6b6b;
+    color: #FF6961;
 }
 
 /* Notification Component Styles */
@@ -2510,19 +2587,19 @@ body {
 
 /* Notification type variations */
 .success-notification {
-    border-color: #28a745;
+    border-color: #77DD77;
 }
 
 .success-notification .notification-icon {
-    color: #28a745;
+    color: #77DD77;
 }
 
 .error-notification {
-    border-color: #dc3545;
+    border-color: #FF6961;
 }
 
 .error-notification .notification-icon {
-    color: #dc3545;
+    color: #FF6961;
 }
 
 .warning-notification {
@@ -2668,12 +2745,12 @@ body {
 }
 
 .notification.success {
-    border-left-color: #4caf50;
+    border-left-color: #77DD77;
     background: #1b4332;
 }
 
 .notification.error {
-    border-left-color: #f44336;
+    border-left-color: #FF6961;
     background: #4a1e1e;
 }
 
@@ -2719,7 +2796,8 @@ body {
 
 /* Simple Mode Section (Whitelist/Blacklist) */
 .simple-mode-section {
-    display: block;
+    display: flex;
+    flex-direction: column;
     background: #252525;
     border-radius: 6px;
     padding: 12px;
@@ -2735,13 +2813,13 @@ body {
 .simple-mode-container {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    flex: 1;
 }
 
 .simple-chip-system {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    flex: 1;
 }
 
 .simple-chip-system .customization-toggle-container {
@@ -2924,7 +3002,7 @@ body {
 }
 
 .simple-chip-system .chip:hover:not(:disabled) {
-    background: #cc4444;
+    background: #FF6961;
     transform: scale(0.95);
 }
 
