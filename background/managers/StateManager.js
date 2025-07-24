@@ -145,7 +145,6 @@ class StateManager {
           });
           if (totalMigrated > 0) {
             this.state.globalBlockStats.totalBlocked = totalMigrated;
-            console.log(`Migrated ${totalMigrated} total blocked items from per-hostname stats to global stats`);
           }
         }
         
@@ -161,9 +160,7 @@ class StateManager {
       if (result.blockStats) {
         try {
           await chrome.storage.local.remove('blockStats');
-          console.log('Cleaned up old per-hostname blockStats after migration');
         } catch (cleanupError) {
-          console.warn('Failed to clean up old blockStats:', cleanupError);
         }
       }
   
@@ -471,22 +468,6 @@ class StateManager {
    * Take a snapshot of current state for comparison
    */
   takeProfileSnapshot() {
-    console.log('[stop heartbeat debug] Taking state snapshot for change detection', {
-      profileCount: this.state.profiles.length,
-      enabledProfiles: this.state.profiles.filter(p => p.isEnabled).map(p => p.profileName),
-      isPowerUserMode: this.state.isPowerUserMode,
-      customizationToggle: this.state.customizationToggle,
-      showBlockCounter: this.state.showBlockCounter,
-      profiles: this.state.profiles.map(p => ({
-        name: p.profileName,
-        enabled: p.isEnabled,
-        whitelistCount: p.whitelistTags?.length || 0,
-        blacklistCount: p.blacklistTags?.length || 0,
-        customWhitelistCount: p.customWhitelist?.length || 0,
-        customBlacklistCount: p.customBlacklist?.length || 0,
-        websiteCount: p.allowedWebsites?.length || 0
-      }))
-    });
     this.stateSnapshot = {
       profiles: JSON.parse(JSON.stringify(this.state.profiles)),
       isPowerUserMode: this.state.isPowerUserMode,
@@ -498,78 +479,32 @@ class StateManager {
   }
 
   hasRelevantProfileChanges() {
-    console.log('[stop heartbeat debug] Starting detailed state change analysis...');
     
     if (!this.profileSnapshot || !this.stateSnapshot) {
-      console.log('[stop heartbeat debug] State change analysis: NO SNAPSHOT EXISTS - returning false');
       return false;
     }
     
-    console.log('[stop heartbeat debug] Current state:', {
-      profiles: this.state.profiles.map(p => ({
-        name: p.profileName,
-        enabled: p.isEnabled,
-        whitelistTags: p.whitelistTags,
-        blacklistTags: p.blacklistTags,
-        customWhitelist: p.customWhitelist,
-        customBlacklist: p.customBlacklist
-      })),
-      isPowerUserMode: this.state.isPowerUserMode,
-      customizationToggle: this.state.customizationToggle,
-      showBlockCounter: this.state.showBlockCounter
-    });
-    
-    console.log('[stop heartbeat debug] Snapshot state:', {
-      profiles: this.stateSnapshot.profiles.map(p => ({
-        name: p.profileName,
-        enabled: p.isEnabled,
-        whitelistTags: p.whitelistTags,
-        blacklistTags: p.blacklistTags,
-        customWhitelist: p.customWhitelist,
-        customBlacklist: p.customBlacklist
-      })),
-      isPowerUserMode: this.stateSnapshot.isPowerUserMode,
-      customizationToggle: this.stateSnapshot.customizationToggle,
-      showBlockCounter: this.stateSnapshot.showBlockCounter
-    });
-    
+
     // Check power user mode changes
     if (this.state.isPowerUserMode !== this.stateSnapshot.isPowerUserMode) {
-      console.log('[stop heartbeat debug] State change detected: POWER USER MODE CHANGED', {
-        was: this.stateSnapshot.isPowerUserMode,
-        now: this.state.isPowerUserMode
-      });
       return true;
     }
     
     // Check customization toggle changes
     if (this.state.customizationToggle !== this.stateSnapshot.customizationToggle) {
-      console.log('[stop heartbeat debug] State change detected: CUSTOMIZATION TOGGLE CHANGED', {
-        was: this.stateSnapshot.customizationToggle,
-        now: this.state.customizationToggle
-      });
       return true;
     }
 
     // Check showBlockCounter changes
     if (this.state.showBlockCounter !== this.stateSnapshot.showBlockCounter) {
-      console.log('[stop heartbeat debug] State change detected: SHOW BLOCK COUNTER CHANGED', {
-        was: this.stateSnapshot.showBlockCounter,
-        now: this.state.showBlockCounter
-      });
       return true;
     }
     
     const current = this.state.profiles;
     const snapshot = this.profileSnapshot;
     
-    console.log('[stop heartbeat debug] Profile counts:', {
-      current: current.length,
-      snapshot: snapshot.length
-    });
     
     if (current.length !== snapshot.length) {
-      console.log('[stop heartbeat debug] Profile change detected: COUNT MISMATCH - refresh needed');
       return true;
     }
     
@@ -577,71 +512,37 @@ class StateManager {
       const curr = current[i];
       const snap = snapshot.find(p => p.profileName === curr.profileName);
       
-      console.log('[stop heartbeat debug] Analyzing profile:', curr.profileName);
       
       if (!snap) {
-        console.log('[stop heartbeat debug] Profile change detected: NEW PROFILE FOUND - refresh needed');
         return true;
       }
       
       if (curr.isEnabled !== snap.isEnabled) {
-        console.log('[stop heartbeat debug] Profile change detected: ENABLED STATE CHANGED', {
-          profile: curr.profileName,
-          was: snap.isEnabled,
-          now: curr.isEnabled
-        });
         return true;
       }
       
       if (JSON.stringify(curr.whitelistTags?.sort()) !== JSON.stringify(snap.whitelistTags?.sort())) {
-        console.log('[stop heartbeat debug] Profile change detected: WHITELIST TAGS CHANGED', {
-          profile: curr.profileName,
-          was: snap.whitelistTags,
-          now: curr.whitelistTags
-        });
         return true;
       }
       
       if (JSON.stringify(curr.blacklistTags?.sort()) !== JSON.stringify(snap.blacklistTags?.sort())) {
-        console.log('[stop heartbeat debug] Profile change detected: BLACKLIST TAGS CHANGED', {
-          profile: curr.profileName,
-          was: snap.blacklistTags,
-          now: curr.blacklistTags
-        });
         return true;
       }
       
       if (JSON.stringify(curr.allowedWebsites?.sort()) !== JSON.stringify(snap.allowedWebsites?.sort())) {
-        console.log('[stop heartbeat debug] Profile change detected: ALLOWED WEBSITES CHANGED', {
-          profile: curr.profileName,
-          was: snap.allowedWebsites,
-          now: curr.allowedWebsites
-        });
         return true;
       }
       
       if (JSON.stringify(curr.customWhitelist?.sort()) !== JSON.stringify(snap.customWhitelist?.sort())) {
-        console.log('[stop heartbeat debug] Profile change detected: CUSTOM WHITELIST CHANGED', {
-          profile: curr.profileName,
-          was: snap.customWhitelist,
-          now: curr.customWhitelist
-        });
         return true;
       }
       
       if (JSON.stringify(curr.customBlacklist?.sort()) !== JSON.stringify(snap.customBlacklist?.sort())) {
-        console.log('[stop heartbeat debug] Profile change detected: CUSTOM BLACKLIST CHANGED', {
-          profile: curr.profileName,
-          was: snap.customBlacklist,
-          now: curr.customBlacklist
-        });
         return true;
       }
       
-      console.log('[stop heartbeat debug] Profile unchanged:', curr.profileName);
     }
     
-    console.log('[stop heartbeat debug] State change analysis: NO CHANGES DETECTED - refresh not needed');
     return false;
   }
 

@@ -370,16 +370,23 @@ class ElementEffects {
    * @returns {number} Number of restored elements
    */
   async restoreAllElements() {
+    
     //// console.log(
     ////   "%c🔧 TOPAZ RESTORE: Starting restoreAllElements",
     ////   "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;"
     //// );
+    
     const restoredCount = await this.restoreElements();
+    
+    // Also clear all blurs
+    const clearedBlursCount = this.clearAllBlurs();
+    
     //// console.log(
     ////   "%c🔧 TOPAZ RESTORE: Completed restoreAllElements",
     ////   "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
     ////   { restoredCount }
     //// );
+    
     
     return restoredCount;
   }

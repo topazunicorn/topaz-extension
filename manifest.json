@@ -1,7 +1,11 @@
 {
   "name": "Topaz",
   "description": "Social media AI filtering",
+<<<<<<< HEAD
   "version": "0.1.3",
+=======
+  "version": "0.1.2",
+>>>>>>> refs/remotes/origin/develop
   "manifest_version": 3,
   "browser_specific_settings": {
     "gecko": {

@@ -60,13 +60,11 @@ class HeartbeatManager {
    * Stop heartbeat monitoring
    */
   async stopHeartbeatMonitoring() {
-    console.log('🔍 [TOPAZ DEBUG] HeartbeatManager stopHeartbeatMonitoring called');
+    
     if (!this.isMonitoring) {
-      console.log('🔍 [TOPAZ DEBUG] Not monitoring, returning early');
       return;
     }
 
-    console.log('🔍 [TOPAZ DEBUG] Stopping heartbeat monitoring for tab:', this.popupTabId);
 
     // Clear intervals and timeouts
     if (this.heartbeatInterval) {
@@ -84,11 +82,12 @@ class HeartbeatManager {
     this.popupTabId = null;
     this.missedBeats = 0;
 
-    console.log('🔍 [TOPAZ DEBUG] Emitting HEARTBEAT_MONITORING_STOPPED event for tab:', tabId);
+    
     // Emit event
     this.eventBus.emit(EVENTS.HEARTBEAT_MONITORING_STOPPED, {
       tabId
     });
+    
   }
 
   /**
@@ -119,17 +118,12 @@ class HeartbeatManager {
    */
   handleMissedHeartbeat() {
     this.missedBeats++;
-    console.log('🔍 [TOPAZ DEBUG] Missed heartbeat, count:', this.missedBeats, 'max:', this.MAX_MISSED_BEATS);
 
     if (this.missedBeats >= this.MAX_MISSED_BEATS) {
       // Start timing from missed heartbeat detection
-      console.time('⏱️ HEARTBEAT_TO_ENABLE_COMPLETE');
-      console.log('⏱️ TIMING START: Missed heartbeat detected, starting timer');
-      console.log('🔍 [TOPAZ DEBUG] Max missed beats reached, stopping monitoring');
       
       this.stopHeartbeatMonitoring();
     } else {
-      console.log('🔍 [TOPAZ DEBUG] Waiting for next heartbeat, timeout in', this.HEARTBEAT_TIMEOUT, 'ms');
       // Set timeout for next expected heartbeat
       this.heartbeatTimeout = setTimeout(() => {
         this.handleMissedHeartbeat();

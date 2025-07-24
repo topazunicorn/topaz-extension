@@ -401,7 +401,6 @@ function createSimpleChip(tag) {
     e.preventDefault();
     e.stopPropagation();
     // Call remove tag function (to be implemented)
-    console.log('Remove tag:', tag);
     if (window.removeTagFromSimpleMode) {
       window.removeTagFromSimpleMode(tag);
     }
@@ -432,14 +431,11 @@ async function setupSimpleModeTabs() {
 
 // Set up customization toggle
 async function setupCustomizationToggle() {
-  console.log('Setting up customization toggle...');
   
   if (!elements.simpleCustomizationToggle) {
-    console.warn('simpleCustomizationToggle element not found');
     return;
   }
   
-  console.log('Toggle element found:', elements.simpleCustomizationToggle);
   
   // Check if we're on an allowed website
   const isOnAllowedSite = await isCurrentSiteAllowed();
@@ -460,14 +456,11 @@ async function setupCustomizationToggle() {
     updateCustomizationState(isCustomizationEnabled);
   }
   const handleToggleChange = async (e) => {
-    console.log('Toggle event triggered:', e.type, 'checked:', e.target.checked);
     const isEnabled = e.target.checked;
-    console.log('Customization toggle changed:', isEnabled);
     
     // Check if we're on an allowed site before allowing toggle changes
     const isOnAllowedSite = await isCurrentSiteAllowed();
     if (!isOnAllowedSite) {
-      console.log('Toggle change blocked: not on allowed site');
       // Revert toggle to OFF and keep it disabled
       e.target.checked = false;
       e.target.disabled = true;
@@ -481,20 +474,16 @@ async function setupCustomizationToggle() {
     }
     updateCustomizationState(isEnabled);
     if (window.backgroundAPI && window.backgroundAPI.saveUserSettings) {
-      console.log('Saving customization toggle to background...');
       window.backgroundAPI.saveUserSettings({ customizationToggle: isEnabled })
         .then((result) => {
-          console.log('Customization toggle saved to background successfully:', result);
         })
         .catch(error => {
-          console.error('Failed to save customization toggle to background:', error);
           // Revert the toggle state on error
           elements.simpleCustomizationToggle.checked = !isEnabled;
           window.appState.updateState({ isCustomizationEnabled: !isEnabled });
           updateCustomizationState(!isEnabled);
         });
     } else {
-      console.warn('Background API not available, toggle change not persisted');
     }
     
     // Call external handler if available
@@ -509,9 +498,7 @@ async function setupCustomizationToggle() {
   // Also handle clicks on the entire toggle switch container
   const toggleContainer = elements.simpleCustomizationToggle.closest('.toggle-switch');
   if (toggleContainer) {
-    console.log('Toggle container found, adding click handler');
     toggleContainer.addEventListener('click', (e) => {
-      console.log('Toggle container clicked');
       // Don't prevent default here, let the checkbox handle it naturally
       if (e.target !== elements.simpleCustomizationToggle) {
         elements.simpleCustomizationToggle.checked = !elements.simpleCustomizationToggle.checked;
@@ -519,10 +506,8 @@ async function setupCustomizationToggle() {
       }
     });
   } else {
-    console.warn('Toggle container not found');
   }
   
-  console.log('Toggle setup complete');
 }
 
 // Update UI based on customization state
@@ -715,7 +700,6 @@ function setupSimpleModeAddItem() {
   // Handle reset button
   if (elements.simpleResetButton) {
     elements.simpleResetButton.addEventListener('click', () => {
-      console.log('Reset simple mode');
       if (window.resetSimpleMode) {
         window.resetSimpleMode();
       }
@@ -734,7 +718,6 @@ function addItemToSimpleMode() {
   const isWhitelistActive = elements.simpleWhitelistTab?.classList.contains('active');
   const listType = isWhitelistActive ? 'whitelist' : 'blacklist';
   
-  console.log('Add item to simple mode:', value, 'to', listType);
   
   // Call add tag function (to be implemented)
   if (window.addTagToSimpleMode) {
@@ -775,7 +758,6 @@ function createProfileChip(profile) {
     chip.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      console.log('Edit mode chip clicked:', profile.profileName);
       
       // Check if trying to edit a default profile
       if (profile.isDefault) {
@@ -794,7 +776,6 @@ function createProfileChip(profile) {
     chip.addEventListener('click', async (e) => {
       e.preventDefault();
       e.stopPropagation();
-      console.log('Toggle profile clicked:', profile.profileName);
       
       // Special handling for default profiles in power user mode
       if (profile.isDefault && state.isPowerUserMode) {
@@ -827,7 +808,6 @@ function createNewProfileButton() {
   button.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log('New profile button clicked');
     window.startEditMode();
   });
   
@@ -979,7 +959,6 @@ async function isCurrentSiteAllowed() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || !tab.url) {
-      console.log('No active tab or URL found');
       return false;
     }
     
@@ -993,11 +972,9 @@ async function isCurrentSiteAllowed() {
       return hostname === site || hostname.endsWith('.' + site);
     });
     
-    console.log('Checking current site:', hostname, 'allowed:', isOnAllowedSite);
     return isOnAllowedSite;
     
   } catch (error) {
-    console.error('Failed to check current site:', error);
     return false;
   }
 }
@@ -1019,7 +996,6 @@ async function getCurrentWebsiteProfile(profiles) {
     // Get current tab URL
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || !tab.url) {
-      console.log('No active tab or URL found, using first enabled profile');
       return profiles.find(p => p.isEnabled) || profiles[0];
     }
     
@@ -1037,16 +1013,13 @@ async function getCurrentWebsiteProfile(profiles) {
              });
     });
     if (matchingProfile) {
-      console.log('Found matching default profile for current site:', matchingProfile.profileName);
       return matchingProfile;
     } else {
-      console.log('No matching default profile found for site:', hostname);
       // Fallback to first enabled profile or first profile
       return profiles.find(p => p.isEnabled) || profiles[0];
     }
     
   } catch (error) {
-    console.error('Failed to get current website profile:', error);
     // Fallback to first enabled profile or first profile
     return profiles.find(p => p.isEnabled) || profiles[0];
   }
@@ -1076,14 +1049,11 @@ async function getCurrentDomain() {
 
 // Dialog/notification functions
 function showDialog(config) {
-  console.log('🪟 showDialog called with config:', config);
   
   try {
-    console.log('📦 Creating dialog overlay...');
     const overlay = document.createElement('div');
     overlay.className = 'dialog-overlay';
     
-    console.log('🔧 Building dialog HTML...');
     const dialogHTML = `
       <div class="dialog">
         <div class="dialog-header">
@@ -1100,50 +1070,33 @@ function showDialog(config) {
       </div>
     `;
     
-    console.log('📝 Dialog HTML generated:', dialogHTML);
     overlay.innerHTML = dialogHTML;
     
-    console.log('🌐 Document body:', document.body);
-    console.log('➕ Appending overlay to document body...');
     document.body.appendChild(overlay);
-    console.log('✅ Dialog overlay appended to DOM');
     
     // Add visible class to trigger CSS animation
     setTimeout(() => {
       overlay.classList.add('visible');
     }, 10);
     
-    console.log('🔍 Checking if overlay is in DOM:', document.body.contains(overlay));
-    console.log('🎨 Overlay element:', overlay);
-    console.log('📏 Overlay dimensions:', overlay.getBoundingClientRect());
-    
     // Handle button clicks
-    console.log('🖱️ Setting up dialog button click handlers...');
     overlay.addEventListener('click', (e) => {
-      console.log('🖱️ Dialog click event:', e.target);
       if (e.target.classList.contains('dialog-button')) {
-        console.log('🔘 Dialog button clicked:', e.target.dataset.action);
         const action = e.target.dataset.action;
         const button = config.buttons?.find(b => b.text === action);
         
         if (button?.onClick) {
-          console.log('🔄 Executing button onClick handler...');
           const shouldClose = button.onClick();
           if (shouldClose !== false) {
-            console.log('🗙 Closing dialog...');
             closeDialog(overlay);
           }
         } else {
-          console.log('🗙 No onClick handler, closing dialog...');
           closeDialog(overlay);
         }
       } else if (e.target === overlay) {
-        console.log('🗙 Clicked outside dialog, closing...');
         closeDialog(overlay);
       }
     });
-    
-    console.log('✅ Dialog event handlers set up');
     return overlay;
     
   } catch (error) {
@@ -1218,18 +1171,11 @@ window.ui = {
 
 // Debug function to test toggle manually
 window.testToggle = function() {
-  console.log('Testing toggle...');
   const toggle = document.getElementById('simpleCustomizationToggle');
   if (toggle) {
-    console.log('Toggle element:', toggle);
-    console.log('Toggle checked:', toggle.checked);
-    console.log('Toggle parent:', toggle.parentNode);
-    console.log('Toggle container:', toggle.closest('.toggle-switch'));
-    
     // Try to manually trigger the toggle
     toggle.checked = !toggle.checked;
     toggle.dispatchEvent(new Event('change'));
-    console.log('Toggle manually triggered, new state:', toggle.checked);
   } else {
     console.error('Toggle element not found!');
   }
@@ -1237,25 +1183,17 @@ window.testToggle = function() {
 
 // Debug function to check if elements are cached properly
 window.debugElements = function() {
-  console.log('Cached elements:', elements);
-  console.log('simpleCustomizationToggle:', elements.simpleCustomizationToggle);
-  console.log('DOM element:', document.getElementById('simpleCustomizationToggle'));
 };
 
 // Debug function to test site checking
 window.debugSite = async function() {
-  console.log('Testing site checking...');
   const isAllowed = await isCurrentSiteAllowed();
-  console.log('Is current site allowed:', isAllowed);
   
   const shouldShow = await shouldShowCustomTagsForCurrentSite(true);
-  console.log('Should show custom tags (customization ON):', shouldShow);
   
   const shouldShowOff = await shouldShowCustomTagsForCurrentSite(false);
-  console.log('Should show custom tags (customization OFF):', shouldShowOff);
   
   const domain = await getCurrentDomain();
-  console.log('Current domain:', domain);
 };
 
 // Simple Mode Tag Management Functions
@@ -1263,7 +1201,6 @@ window.debugSite = async function() {
 
 // Remove a tag from simple mode
 window.removeTagFromSimpleMode = async function(tag) {
-  console.log('Removing tag from simple mode:', tag);
   
   const { state } = window.appState;
   if (!state || !state.profiles || state.profiles.length === 0) {
@@ -1308,7 +1245,6 @@ window.removeTagFromSimpleMode = async function(tag) {
     try {
       const result = await window.backgroundAPI.saveProfiles(state.profiles);
       if (result.success) {
-        console.log('Profiles saved to background after tag removal:', result);
       } else {
         console.error('Failed to save profiles to background after tag removal:', result.error);
         // Show error notification to user
@@ -1332,13 +1268,10 @@ window.removeTagFromSimpleMode = async function(tag) {
   // Re-render the chips
   renderSimpleChips(currentProfile.customWhitelist || [], elements.simpleWhitelistChips);
   renderSimpleChips(currentProfile.customBlacklist || [], elements.simpleBlacklistChips);
-  
-  console.log('Tag removed successfully');
 };
 
 // Add a tag to simple mode
 window.addTagToSimpleMode = async function(value, listType) {
-  console.log('Adding tag to simple mode:', value, 'to', listType);
   
   if (!value || !value.trim()) {
     console.warn('Empty tag value provided');
@@ -1390,7 +1323,6 @@ window.addTagToSimpleMode = async function(value, listType) {
       // Remove from custom blacklist if it exists there
       currentProfile.customBlacklist = currentProfile.customBlacklist.filter(t => t !== trimmedValue);
     } else {
-      console.log('Tag already exists in custom whitelist');
       return;
     }
   } else if (listType === 'blacklist') {
@@ -1400,7 +1332,6 @@ window.addTagToSimpleMode = async function(value, listType) {
       // Remove from custom whitelist if it exists there
       currentProfile.customWhitelist = currentProfile.customWhitelist.filter(t => t !== trimmedValue);
     } else {
-      console.log('Tag already exists in custom blacklist');
       return;
     }
   } else {
@@ -1416,7 +1347,6 @@ window.addTagToSimpleMode = async function(value, listType) {
     try {
       const result = await window.backgroundAPI.saveProfiles(state.profiles);
       if (result.success) {
-        console.log('Profiles saved to background after tag addition:', result);
       } else {
         console.error('Failed to save profiles to background after tag addition:', result.error);
         // Show error notification to user
@@ -1440,13 +1370,10 @@ window.addTagToSimpleMode = async function(value, listType) {
   // Re-render the chips
   renderSimpleChips(currentProfile.customWhitelist || [], elements.simpleWhitelistChips);
   renderSimpleChips(currentProfile.customBlacklist || [], elements.simpleBlacklistChips);
-  
-  console.log('Tag added successfully');
 };
 
 // Reset simple mode to defaults
 window.resetSimpleMode = async function() {
-  console.log('Resetting simple mode to defaults');
   
   const { state } = window.appState;
   if (!state || !state.profiles || state.profiles.length === 0) {
@@ -1483,7 +1410,6 @@ window.resetSimpleMode = async function() {
       {
         text: 'Cancel',
         onClick: () => {
-          console.log('Reset cancelled');
           return true; // Close dialog
         }
       },
@@ -1503,7 +1429,6 @@ window.resetSimpleMode = async function() {
             try {
               const result = await window.backgroundAPI.saveProfiles(state.profiles);
               if (result.success) {
-                console.log('Profiles saved to background after reset:', result);
               } else {
                 console.error('Failed to save profiles to background after reset:', result.error);
                 // Show error notification to user
@@ -1537,7 +1462,6 @@ window.resetSimpleMode = async function() {
             duration: 2000
           });
           
-          console.log('Simple mode reset successfully');
           return true; // Close dialog
         }
       }
@@ -1549,15 +1473,10 @@ window.updateStatsUI = updateStatsUI;
 
 // Debug function to test stats labels
 window.testStatsLabels = function() {
-  console.log('Testing global stats labels...');
   
   renderStats(5, 25);
-  console.log('Updated stats with test values (5 today, 25 total)');
   
   if (elements.blockedTodayLabel && elements.totalBlockedLabel) {
-    console.log('Blocked today label:', elements.blockedTodayLabel.textContent);
-    console.log('Total blocked label:', elements.totalBlockedLabel.textContent);
   } else {
-    console.log('Label elements not found');
   }
 };

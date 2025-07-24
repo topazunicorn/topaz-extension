@@ -67,7 +67,6 @@ const backgroundAPI = {
       
       return { success: false, error: 'Failed to load settings' };
     } catch (error) {
-      console.error('Failed to load user settings:', error);
       return { success: false, error: error.message };
     }
   },
@@ -85,7 +84,6 @@ const backgroundAPI = {
         error: response?.error
       };
     } catch (error) {
-      console.error('Failed to save user settings:', error);
       return { success: false, error: error.message };
     }
   },
@@ -103,7 +101,6 @@ const backgroundAPI = {
         error: response?.error
       };
     } catch (error) {
-      console.error('Failed to toggle extension:', error);
       return { success: false, error: error.message };
     }
   },
@@ -121,14 +118,12 @@ const backgroundAPI = {
         error: response?.error
       };
     } catch (error) {
-      console.error('Failed to get extension state:', error);
       return { success: false, error: error.message };
     }
   },
   
   // Save profile data to background
   async saveProfiles(profiles) {
-    console.log('💾 Saving profiles to background:', profiles);
     
     try {
       const message = {
@@ -136,16 +131,14 @@ const backgroundAPI = {
         profiles: profiles // Send profiles directly, not in data.profileConfigs
       };
       
-      console.log('📤 Sending message to background:', message);
       const response = await sendMessage(message);
-      console.log('📥 Background response:', response);
+      
       
       return {
         success: response?.success || false,
         error: response?.error
       };
     } catch (error) {
-      console.error('❌ Failed to save profiles:', error);
       return { success: false, error: error.message };
     }
   },
@@ -162,7 +155,6 @@ const backgroundAPI = {
         timestamp: response?.timestamp
       };
     } catch (error) {
-      console.error('Failed to send heartbeat:', error);
       return { success: false, error: error.message };
     }
   },
@@ -170,7 +162,6 @@ const backgroundAPI = {
   // Notify background that popup is opened
   async notifyPopupOpened() {
     try {
-      console.log('📞 Sending popup opened notification through API...');
       
       // Get current tab info
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -181,13 +172,11 @@ const backgroundAPI = {
         url: tab?.url
       });
       
-      console.log('✅ Popup opened notification sent:', response);
       return {
         success: response?.success || false,
         message: response?.message
       };
     } catch (error) {
-      console.error('❌ Failed to notify popup opened:', error);
       return { success: false, error: error.message };
     }
   },
@@ -205,7 +194,6 @@ const backgroundAPI = {
         error: response?.error
       };
     } catch (error) {
-      console.error('Failed to unhide element:', error);
       return { success: false, error: error.message };
     }
   },
@@ -222,7 +210,6 @@ const backgroundAPI = {
         error: response?.error
       };
     } catch (error) {
-      console.error('Failed to restore all elements:', error);
       return { success: false, error: error.message };
     }
   },
