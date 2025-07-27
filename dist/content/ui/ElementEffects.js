@@ -1,4 +1,3 @@
-"use strict";
 /**
  * Handles all visual effects and DOM manipulations for elements
  */

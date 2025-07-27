@@ -1,4 +1,3 @@
-"use strict";
 // Simple UI Rendering Functions
 // Replaces the complex Component hierarchy and UIController
 // UI Element references (cached for performance)

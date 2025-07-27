@@ -3,6 +3,28 @@
  * Used by both popup and background scripts
  */
 
+// Re-export types from organized types folder
+export type {
+  Profile,
+  ExtensionState,
+  MessageResponse,
+  GridChild,
+  GridData,
+  GridStructure,
+  GlobalBlockStats,
+  InternalState,
+  MessageHandler,
+  EventCallback,
+  UnsubscribeFunction,
+  ContentEventCallback,
+  TabInfo,
+  SiteConfig,
+  ConfigData,
+  ApiRequest,
+  ApiResponse,
+  PopupState
+} from './types/index.js';
+
 // Chrome runtime message types (shared between popup and background)
 export const MESSAGE_TYPES = {
   // Grid analysis
@@ -37,7 +59,11 @@ export const MESSAGE_TYPES = {
   HEARTBEAT_PONG: 'HEARTBEAT_PONG',
   // Block stats
   GET_BLOCK_STATS: 'GET_BLOCK_STATS',
-};
+} as const;
+
+export type MessageType = typeof MESSAGE_TYPES[keyof typeof MESSAGE_TYPES];
+export type BackgroundEventType = typeof BACKGROUND_EVENTS[keyof typeof BACKGROUND_EVENTS];
+export type PopupEventType = typeof POPUP_EVENTS[keyof typeof POPUP_EVENTS];
 
 // Background EventBus events
 export const BACKGROUND_EVENTS = {

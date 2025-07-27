@@ -1,16 +1,22 @@
 import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG } from '../../shared/constants.js';
+import type { TabInfo } from '../../shared/types/chrome.js';
+import EventBus from '../core/EventBus.js';
+import StateManager from './StateManager.js';
 
 /**
  * TabManager - Manages tab operations and content script communication
  */
 class TabManager {
-  constructor(eventBus, stateManager) {
+  private eventBus: EventBus;
+  private stateManager: StateManager;
+
+  constructor(eventBus: EventBus, stateManager: StateManager) {
     this.eventBus = eventBus;
     this.stateManager = stateManager;
     this.setupEventListeners();
   }
 
-  setupEventListeners() {
+  private setupEventListeners(): void {
     chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       this.handleTabUpdated(tabId, changeInfo, tab);
     });
@@ -23,7 +29,7 @@ class TabManager {
 
   }
 
-  async handleTabUpdated(tabId, changeInfo, tab) {
+  async handleTabUpdated(tabId: number, changeInfo: chrome.tabs.TabChangeInfo, tab: chrome.tabs.Tab): Promise<void> {
     if (changeInfo.url) {
       try {
         await this.sendMessageToTab(tabId, {
@@ -35,7 +41,7 @@ class TabManager {
     }
   }
 
-  handleTabRemoved(tabId) {
+  handleTabRemoved(tabId: number): void {
     this.stateManager.removeTab(tabId);
     this.eventBus.emit(EVENTS.TAB_REMOVED, { tabId });
   }

@@ -1,4 +1,3 @@
-"use strict";
 class ContentFingerprint {
     constructor(options = {}) {
         // Configuration

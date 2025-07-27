@@ -1,10 +1,17 @@
 import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS, DEFAULT_PROFILES } from '../../shared/constants.js';
+import type { Profile, ExtensionState, GlobalBlockStats, InternalState } from '../../shared/types/index.js';
+import EventBus from '../core/EventBus.js';
 
 /**
  * StateManager - Manages the global extension state
  */
 class StateManager {
-  constructor(eventBus) {
+  private eventBus: EventBus;
+  public state: InternalState;
+  private profileSnapshot: Profile[] | null;
+  private stateSnapshot: InternalState | null;
+
+  constructor(eventBus: EventBus) {
     this.eventBus = eventBus;
     this.state = {
       extensionEnabled: true,
@@ -23,7 +30,7 @@ class StateManager {
     this.stateSnapshot = null;
   }
 
-  async initialize() {
+  async initialize(): Promise<void> {
     try {
       await this.loadExtensionState();
     } catch (error) {
@@ -33,7 +40,7 @@ class StateManager {
   /**
    * Load extension state from Chrome storage
    */
-  async loadExtensionState() {
+  async loadExtensionState(): Promise<void> {
     try {
       const result = await chrome.storage.local.get([
         STORAGE_KEYS.EXTENSION_ENABLED,
@@ -138,7 +145,7 @@ class StateManager {
         const oldBlockStats = result.blockStats;
         if (oldBlockStats && typeof oldBlockStats === 'object') {
           let totalMigrated = 0;
-          Object.values(oldBlockStats).forEach(hostStats => {
+          Object.values(oldBlockStats).forEach((hostStats: any) => {
             if (hostStats && typeof hostStats === 'object') {
               totalMigrated += (hostStats.totalBlocked || 0);
             }
@@ -182,7 +189,7 @@ class StateManager {
   /**
    * Save extension state to Chrome storage
    */
-  async saveExtensionState() {
+  async saveExtensionState(): Promise<void> {
     try {
       const dataToSave = {
         [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
@@ -216,7 +223,7 @@ class StateManager {
   /**
    * Set extension enabled state
    */
-  async setExtensionEnabled(enabled) {
+  async setExtensionEnabled(enabled: boolean): Promise<void> {
     const previousState = this.state.extensionEnabled;
     this.state.extensionEnabled = enabled;
     
@@ -468,6 +475,7 @@ class StateManager {
    * Take a snapshot of current state for comparison
    */
   takeProfileSnapshot() {
+    // @ts-ignore
     this.stateSnapshot = {
       profiles: JSON.parse(JSON.stringify(this.state.profiles)),
       isPowerUserMode: this.state.isPowerUserMode,

@@ -8,13 +8,22 @@ This is the **topaz-extension** directory of the Topaz project - a Chrome extens
 
 ## Build and Development Commands
 
-### TypeScript Compilation
+### Build System Commands
 ```bash
-# Compile TypeScript to JavaScript
-npx tsc
+# Full build (TypeScript compilation + asset copying)
+npm run build
 
-# Watch mode for development
-npx tsc --watch
+# Development with watch mode
+npm run watch
+
+# Copy assets only
+npm run copy-assets
+
+# Clean build artifacts
+npm run clean
+
+# Development cycle (build once then watch)
+npm run dev
 ```
 
 ### Chrome Extension Development
@@ -23,10 +32,11 @@ npx tsc --watch
 # 1. Go to chrome://extensions/
 # 2. Enable "Developer mode"
 # 3. Click "Load unpacked"
-# 4. Select the topaz-extension directory
+# 4. Select the DIST folder (not src folder)
 
-# After making changes, reload the extension:
-# Go to chrome://extensions/ and click the reload button for Topaz extension
+# After making changes:
+# 1. Run npm run build to compile changes
+# 2. Go to chrome://extensions/ and click reload button for Topaz extension
 ```
 
 ### Testing and Debugging
@@ -151,7 +161,18 @@ DOM Updates ← Message Router ← Response Processing
 - `background-api.js`: Background script communication wrapper
 
 #### **Shared Code** (`src/shared/`)
-- `constants.js`: Message types, events, configuration constants, and default profiles
+- `constants.ts`: Message types, events, configuration constants, and default profiles
+- `types/`: Organized TypeScript type definitions by category
+  - `index.ts`: Centralized type exports
+  - `core.ts`: Profile, ExtensionState, GlobalBlockStats
+  - `messaging.ts`: MessageResponse, MessageHandler
+  - `content.ts`: GridData, GridStructure, GridChild
+  - `events.ts`: EventCallback, UnsubscribeFunction
+  - `chrome.ts`: TabInfo, ChromeStorageData
+  - `config.ts`: SiteConfig, ConfigData
+  - `api.ts`: ApiRequest, ApiResponse
+  - `ui.ts`: PopupState
+  - `utility.ts`: DeepPartial, RequiredFields
 
 ## Configuration Files
 
@@ -180,16 +201,88 @@ Example configuration structure:
 ### TypeScript Configuration (`tsconfig.json`)
 
 The project uses TypeScript with ES2020 target and ESNext modules:
-- **Output Directory**: `dist/` (though this appears to be development-only)
+- **Output Directory**: `dist/` (compiled JavaScript for Chrome)
 - **Root Directory**: `src/`
 - **Library**: DOM types for browser APIs
-- **Strict Mode**: Enabled for type safety
+- **Strict Mode**: Currently relaxed (`false`) for gradual migration
+- **Type Organization**: Organized types folder `src/shared/types/` with category-based files
+- **Module System**: ES modules with `.js` extensions for imports (required for Chrome)
+
+### Current TypeScript Migration Status
+
+**✅ Completed Conversions:**
+- Core infrastructure: EventBus, StateManager, MessageRouter
+- Shared types system with organized folder structure
+- Background API client
+- Build system with automated asset copying
+
+**🚧 In Progress:**
+- Background script managers (TabManager, HeartbeatManager)
+- BackgroundController main entry point
+
+**📋 Remaining:**
+- Content scripts (ExtensionController, Grid system, UI components)
+- Popup interface scripts
+
+### Type System Architecture
+
+**Organized Types Folder** (`src/shared/types/`):
+- **`core.ts`**: Profile, ExtensionState, GlobalBlockStats, InternalState
+- **`messaging.ts`**: MessageResponse, MessageHandler for cross-context communication
+- **`content.ts`**: GridData, GridStructure, GridChild for content analysis
+- **`events.ts`**: EventCallback, UnsubscribeFunction for EventBus systems
+- **`chrome.ts`**: TabInfo, ChromeStorageData for browser APIs
+- **`config.ts`**: SiteConfig, ConfigData for platform settings
+- **`api.ts`**: ApiRequest, ApiResponse for backend communication
+- **`ui.ts`**: PopupState for interface management
+- **`utility.ts`**: DeepPartial, RequiredFields for advanced patterns
+- **`index.ts`**: Centralized re-exports from all category files
+
+**Type Import Patterns**:
+```typescript
+// Import specific types from category files
+import type { Profile, ExtensionState } from '../../shared/types/core.js';
+import type { MessageResponse } from '../../shared/types/messaging.js';
+
+// Import multiple types from centralized index
+import type { Profile, MessageResponse, GridData } from '../../shared/types/index.js';
+
+// Import constants and derived types
+import { MESSAGE_TYPES } from '../../shared/constants.js';
+import type { MessageType } from '../../shared/constants.js';
+```
+
+### TypeScript Development Guidelines
+
+**Adding New Types:**
+1. Determine the appropriate category file in `src/shared/types/`
+2. Add the type to the relevant category file (e.g., `core.ts`, `messaging.ts`)
+3. Export the type from `src/shared/types/index.ts`
+4. Update imports in relevant files
+
+**Import Best Practices:**
+```typescript
+// ✅ Import specific types from category files
+import type { Profile } from '../../shared/types/core.js';
+
+// ✅ Import multiple related types from index
+import type { GridData, ApiResponse } from '../../shared/types/index.js';
+
+// ❌ Avoid importing from constants.ts for types
+// Use this only for backward compatibility
+```
+
+**Common TypeScript Patterns:**
+- Use `// @ts-ignore` sparingly for complex legacy code during migration
+- Prefer explicit typing over `any` when possible
+- Use `Promise<void>` for async functions that don't return values
+- Import types with `import type` syntax for better build optimization
 
 ## Development Workflow
 
 ### Extension Development Cycle
 1. Make changes to TypeScript files in `src/`
-2. Compile with `npx tsc` (or use watch mode)
+2. Run `npm run build` to compile and copy assets to `dist/`
 3. Go to `chrome://extensions/` and reload the Topaz extension
 4. Test on supported websites (YouTube, Twitter/X, LinkedIn, Reddit)
 5. Use browser DevTools to debug:
@@ -197,13 +290,16 @@ The project uses TypeScript with ES2020 target and ESNext modules:
    - **Content**: F12 on target website
    - **Popup**: Right-click extension icon → Inspect
 
+**Pro Tip**: Use `npm run watch` during development to automatically recompile on file changes.
+
 ### Key Development Patterns
 
 **Event-Driven Communication**: All major functionality uses EventBus for loose coupling
 **State Persistence**: Chrome storage for settings, profiles, and extension state
-**Defensive Programming**: Extensive error handling and graceful degradation
+**Type-Safe Development**: Organized TypeScript types with category-based imports
 **Site-Specific Logic**: Configuration-driven behavior for different platforms
 **Performance Optimization**: Content fingerprinting to avoid re-analysis of unchanged content
+**Modular Architecture**: Dependency injection patterns for testable service layers
 
 ### Extension Permissions
 

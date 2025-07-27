@@ -1,4 +1,4 @@
-import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_TAGS, DEFAULT_PROFILES } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, STORAGE_KEYS, CONFIG, DEFAULT_PROFILES } from '../../shared/constants.js';
 /**
  * StateManager - Manages the global extension state
  */
@@ -130,7 +130,7 @@ class StateManager {
                 const oldBlockStats = result.blockStats;
                 if (oldBlockStats && typeof oldBlockStats === 'object') {
                     let totalMigrated = 0;
-                    Object.values(oldBlockStats).forEach(hostStats => {
+                    Object.values(oldBlockStats).forEach((hostStats) => {
                         if (hostStats && typeof hostStats === 'object') {
                             totalMigrated += (hostStats.totalBlocked || 0);
                         }
@@ -414,6 +414,7 @@ class StateManager {
      * Take a snapshot of current state for comparison
      */
     takeProfileSnapshot() {
+        // @ts-ignore
         this.stateSnapshot = {
             profiles: JSON.parse(JSON.stringify(this.state.profiles)),
             isPowerUserMode: this.state.isPowerUserMode,

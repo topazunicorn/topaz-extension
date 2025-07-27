@@ -1,4 +1,3 @@
-"use strict";
 /**
  * Manages toast notifications for blocked content
  */

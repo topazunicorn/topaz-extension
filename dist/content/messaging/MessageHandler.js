@@ -1,4 +1,3 @@
-"use strict";
 /**
  * Handles Chrome extension messaging
  */

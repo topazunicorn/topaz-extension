@@ -5,9 +5,6 @@ class EventBus {
     }
     /**
      * Subscribe to an event
-     * @param {string} eventName - Name of the event
-     * @param {Function} callback - Function to call when event is emitted
-     * @returns {Function} Unsubscribe function
      */
     on(eventName, callback) {
         if (!this.events.has(eventName)) {
@@ -29,8 +26,6 @@ class EventBus {
     }
     /**
      * Emit an event
-     * @param {string} eventName - Name of the event
-     * @param {*} data - Data to pass to subscribers
      */
     emit(eventName, data) {
         if (this.debug) {
@@ -48,8 +43,6 @@ class EventBus {
     }
     /**
      * Subscribe to an event only once
-     * @param {string} eventName - Name of the event
-     * @param {Function} callback - Function to call when event is emitted
      */
     once(eventName, callback) {
         const unsubscribe = this.on(eventName, (data) => {
@@ -59,7 +52,6 @@ class EventBus {
     }
     /**
      * Remove all listeners for an event
-     * @param {string} eventName - Name of the event
      */
     off(eventName) {
         this.events.delete(eventName);
@@ -72,14 +64,12 @@ class EventBus {
     }
     /**
      * Get all registered events
-     * @returns {string[]} Array of event names
      */
     getEvents() {
         return Array.from(this.events.keys());
     }
     /**
      * Enable/disable debug logging
-     * @param {boolean} enabled
      */
     setDebug(enabled) {
         this.debug = enabled;

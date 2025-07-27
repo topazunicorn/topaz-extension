@@ -1,4 +1,3 @@
-"use strict";
 class ExtensionController {
     constructor() {
         this.isDisabled = false;

@@ -1,20 +1,23 @@
+import type { EventCallback, UnsubscribeFunction } from '../../shared/types/events.js';
+
 class EventBus {
+  private events: Map<string, Set<EventCallback>>;
+  private debug: boolean;
+
   constructor() {
     this.events = new Map();
     this.debug = false;
   }
+
   /**
    * Subscribe to an event
-   * @param {string} eventName - Name of the event
-   * @param {Function} callback - Function to call when event is emitted
-   * @returns {Function} Unsubscribe function
    */
-  on(eventName, callback) {
+  on<T = any>(eventName: string, callback: EventCallback<T>): UnsubscribeFunction {
     if (!this.events.has(eventName)) {
       this.events.set(eventName, new Set());
     }
     
-    this.events.get(eventName).add(callback);
+    this.events.get(eventName)!.add(callback);
     
     if (this.debug) {
     }
@@ -33,10 +36,8 @@ class EventBus {
 
   /**
    * Emit an event
-   * @param {string} eventName - Name of the event
-   * @param {*} data - Data to pass to subscribers
    */
-  emit(eventName, data) {
+  emit<T = any>(eventName: string, data?: T): void {
     if (this.debug) {
     }
     
@@ -53,10 +54,8 @@ class EventBus {
 
   /**
    * Subscribe to an event only once
-   * @param {string} eventName - Name of the event
-   * @param {Function} callback - Function to call when event is emitted
    */
-  once(eventName, callback) {
+  once<T = any>(eventName: string, callback: EventCallback<T>): void {
     const unsubscribe = this.on(eventName, (data) => {
       unsubscribe();
       callback(data);
@@ -65,32 +64,29 @@ class EventBus {
 
   /**
    * Remove all listeners for an event
-   * @param {string} eventName - Name of the event
    */
-  off(eventName) {
+  off(eventName: string): void {
     this.events.delete(eventName);
   }
 
   /**
    * Remove all listeners
    */
-  clear() {
+  clear(): void {
     this.events.clear();
   }
 
   /**
    * Get all registered events
-   * @returns {string[]} Array of event names
    */
-  getEvents() {
+  getEvents(): string[] {
     return Array.from(this.events.keys());
   }
 
   /**
    * Enable/disable debug logging
-   * @param {boolean} enabled
    */
-  setDebug(enabled) {
+  setDebug(enabled: boolean): void {
     this.debug = enabled;
   }
 }

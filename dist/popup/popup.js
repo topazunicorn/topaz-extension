@@ -1,4 +1,3 @@
-"use strict";
 async function initializePopup() {
     try {
         // Check if all required modules are available

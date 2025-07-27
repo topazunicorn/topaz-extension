@@ -1,4 +1,3 @@
-"use strict";
 /**
  * EventBus provides a decoupled communication mechanism between modules
  * using the publish-subscribe pattern
@@ -10,9 +9,6 @@ class EventBus {
     }
     /**
      * Subscribe to an event
-     * @param {string} event - Event name
-     * @param {Function} callback - Callback function
-     * @returns {Function} Unsubscribe function
      */
     on(event, callback) {
         if (!this.events.has(event)) {
@@ -24,8 +20,6 @@ class EventBus {
     }
     /**
      * Subscribe to an event only once
-     * @param {string} event - Event name
-     * @param {Function} callback - Callback function
      */
     once(event, callback) {
         const wrappedCallback = (...args) => {
@@ -36,8 +30,6 @@ class EventBus {
     }
     /**
      * Unsubscribe from an event
-     * @param {string} event - Event name
-     * @param {Function} callback - Callback function
      */
     off(event, callback) {
         if (!this.events.has(event)) {
@@ -50,26 +42,25 @@ class EventBus {
     }
     /**
      * Emit an event
-     * @param {string} event - Event name
-     * @param {...any} args - Arguments to pass to callbacks
      */
     emit(event, ...args) {
         if (!this.events.has(event)) {
             return;
         }
         const callbacks = this.events.get(event);
-        callbacks.forEach(callback => {
-            try {
-                callback(...args);
-            }
-            catch (error) {
-                // Error handling removed
-            }
-        });
+        if (callbacks) {
+            callbacks.forEach(callback => {
+                try {
+                    callback(...args);
+                }
+                catch (error) {
+                    // Error handling removed
+                }
+            });
+        }
     }
     /**
      * Remove all listeners for an event
-     * @param {string} event - Event name
      */
     removeAllListeners(event) {
         if (event) {
@@ -81,8 +72,6 @@ class EventBus {
     }
     /**
      * Get listener count for an event
-     * @param {string} event - Event name
-     * @returns {number} Number of listeners
      */
     listenerCount(event) {
         return this.events.has(event) ? this.events.get(event).size : 0;
@@ -96,7 +85,7 @@ class EventBus {
     }
 }
 // Event names used across the extension
-const EVENTS = {
+export const EVENTS = {
     // Configuration events
     CONFIG_UPDATED: 'config:updated',
     CONFIG_RESET: 'config:reset',
@@ -124,3 +113,4 @@ const EVENTS = {
     MESSAGE_RECEIVED: 'message:received',
     MESSAGE_SENT: 'message:sent'
 };
+export default EventBus;

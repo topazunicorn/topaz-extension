@@ -1,4 +1,3 @@
-"use strict";
 // Simple Background Communication
 // Replaces the complex MessageManager + EventBus architecture
 // Message types (simplified from shared constants)

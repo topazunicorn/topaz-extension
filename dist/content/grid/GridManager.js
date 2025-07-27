@@ -1,4 +1,3 @@
-"use strict";
 class GridManager {
     constructor() {
         this.grids = [];

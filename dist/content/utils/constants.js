@@ -1,4 +1,3 @@
-"use strict";
 // Message types for Chrome extension communication
 const MESSAGE_TYPES = {
     ANALYZE_GRID_STRUCTURE: "ANALYZE_GRID_STRUCTURE",

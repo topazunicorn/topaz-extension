@@ -1,4 +1,3 @@
-"use strict";
 class ConfigManager {
     constructor(eventBus) {
         this.eventBus = eventBus;

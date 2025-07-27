@@ -1,4 +1,4 @@
-import { MESSAGE_TYPES, BACKGROUND_EVENTS as EVENTS } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS } from '../../shared/constants.js';
 class MessageRouter {
     constructor(eventBus) {
         this.eventBus = eventBus;
@@ -87,7 +87,9 @@ class MessageRouter {
      * Send a message to all tabs
      */
     async sendToAllTabs(message) {
+        // @ts-ignore
         const tabs = await this.getAllTabs();
+        // @ts-ignore
         const promises = tabs.map(tab => this.sendToTab(tab.id, message).catch(error => {
             return null;
         }));
@@ -97,10 +99,13 @@ class MessageRouter {
      * Send a message to the active tab
      */
     async sendToActiveTab(message) {
+        // @ts-ignore
         const tabs = await this.getActiveTabs();
+        // @ts-ignore
         if (tabs.length === 0) {
             throw new Error('No active tab found');
         }
+        // @ts-ignore
         return this.sendToTab(tabs[0].id, message);
     }
     /**

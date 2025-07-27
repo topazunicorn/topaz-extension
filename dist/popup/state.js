@@ -1,4 +1,3 @@
-"use strict";
 // Simple Global State Management
 // Replaces the complex CentralizedState + EventBus architecture
 const state = {

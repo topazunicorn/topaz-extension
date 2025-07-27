@@ -2,7 +2,13 @@
  * EventBus provides a decoupled communication mechanism between modules
  * using the publish-subscribe pattern
  */
+
+import type { ContentEventCallback as EventCallback, UnsubscribeFunction } from '../../shared/types/events.js';
+
 class EventBus {
+  private events: Map<string, Set<EventCallback>>;
+  private oneTimeEvents: Map<string, Set<EventCallback>>;
+
   constructor() {
     this.events = new Map();
     this.oneTimeEvents = new Map();
@@ -10,15 +16,12 @@ class EventBus {
 
   /**
    * Subscribe to an event
-   * @param {string} event - Event name
-   * @param {Function} callback - Callback function
-   * @returns {Function} Unsubscribe function
    */
-  on(event, callback) {
+  on<T = any>(event: string, callback: EventCallback<T>): UnsubscribeFunction {
     if (!this.events.has(event)) {
       this.events.set(event, new Set());
     }
-    this.events.get(event).add(callback);
+    this.events.get(event)!.add(callback);
     
     // Return unsubscribe function
     return () => this.off(event, callback);
@@ -26,11 +29,9 @@ class EventBus {
 
   /**
    * Subscribe to an event only once
-   * @param {string} event - Event name
-   * @param {Function} callback - Callback function
    */
-  once(event, callback) {
-    const wrappedCallback = (...args) => {
+  once<T = any>(event: string, callback: EventCallback<T>): void {
+    const wrappedCallback = (...args: T[]) => {
       callback(...args);
       this.off(event, wrappedCallback);
     };
@@ -40,47 +41,44 @@ class EventBus {
 
   /**
    * Unsubscribe from an event
-   * @param {string} event - Event name
-   * @param {Function} callback - Callback function
    */
-  off(event, callback) {
+  off<T = any>(event: string, callback: EventCallback<T>): void {
     if (!this.events.has(event)) {
       return;
     }
     
-    this.events.get(event).delete(callback);
+    this.events.get(event)!.delete(callback);
     
-    if (this.events.get(event).size === 0) {
+    if (this.events.get(event)!.size === 0) {
       this.events.delete(event);
     }
   }
 
   /**
    * Emit an event
-   * @param {string} event - Event name
-   * @param {...any} args - Arguments to pass to callbacks
    */
-  emit(event, ...args) {
+  emit<T = any>(event: string, ...args: T[]): void {
     
     if (!this.events.has(event)) {
       return;
     }
     
     const callbacks = this.events.get(event);
-    callbacks.forEach(callback => {
-      try {
-        callback(...args);
-      } catch (error) {
-        // Error handling removed
-      }
-    });
+    if (callbacks) {
+      callbacks.forEach(callback => {
+        try {
+          callback(...args);
+        } catch (error) {
+          // Error handling removed
+        }
+      });
+    }
   }
 
   /**
    * Remove all listeners for an event
-   * @param {string} event - Event name
    */
-  removeAllListeners(event) {
+  removeAllListeners(event?: string): void {
     if (event) {
       this.events.delete(event);
     } else {
@@ -90,24 +88,22 @@ class EventBus {
 
   /**
    * Get listener count for an event
-   * @param {string} event - Event name
-   * @returns {number} Number of listeners
    */
-  listenerCount(event) {
-    return this.events.has(event) ? this.events.get(event).size : 0;
+  listenerCount(event: string): number {
+    return this.events.has(event) ? this.events.get(event)!.size : 0;
   }
 
   /**
    * Destroy the event bus
    */
-  destroy() {
+  destroy(): void {
     this.events.clear();
     this.oneTimeEvents.clear();
   }
 }
 
 // Event names used across the extension
-const EVENTS = {
+export const EVENTS = {
   // Configuration events
   CONFIG_UPDATED: 'config:updated',
   CONFIG_RESET: 'config:reset',
@@ -141,4 +137,8 @@ const EVENTS = {
   // Message events
   MESSAGE_RECEIVED: 'message:received',
   MESSAGE_SENT: 'message:sent'
-}; 
+} as const;
+
+export type ContentEventType = typeof EVENTS[keyof typeof EVENTS];
+
+export default EventBus; 

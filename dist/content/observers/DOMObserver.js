@@ -1,4 +1,3 @@
-"use strict";
 class DOMObserver {
     constructor(eventBus, options = {}) {
         this.eventBus = eventBus;

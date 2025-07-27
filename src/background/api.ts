@@ -1,6 +1,15 @@
 import { API_ENDPOINTS, CONFIG } from '../shared/constants.js';
+import type { ApiRequest, ApiResponse } from '../shared/types/api.js';
+import type { GridStructure } from '../shared/types/content.js';
+
+interface AuthHeaders {
+  'Content-Type': string;
+  'X-Visitor-ID'?: string;
+}
 
 class API {
+  private VISITOR_ID_KEY: string;
+
   constructor() {
 
     // COMMENTED OUT: Auth functionality disabled
@@ -103,12 +112,18 @@ class API {
   //   }
   // }
 
-  getAuthHeaders() {
-    const headers = {
+  getAuthHeaders(): AuthHeaders {
+    const headers: AuthHeaders = {
       "Content-Type": "application/json",
     };
 
     return headers;
+  }
+
+  // Placeholder for auth functionality
+  async clearAuthState(): Promise<void> {
+    // COMMENTED OUT: Auth functionality disabled
+    // Implementation would clear auth state from storage
   }
 
   // COMMENTED OUT: Auth functionality disabled
@@ -167,7 +182,7 @@ class API {
   // }
 
   // Make authenticated API request
-  async makeAuthenticatedRequest(endpoint, options = {}, website=CONFIG.STAGING_WEBSITE) {
+  async makeAuthenticatedRequest(endpoint: string, options: RequestInit = {}, website: string = CONFIG.STAGING_WEBSITE): Promise<Response> {
     // COMMENTED OUT: Login functionality disabled
     // if (!this.authState.isAuthenticated) {
     //   await this.clearAuthState();
@@ -223,17 +238,15 @@ class API {
 
   /**
    * Generate a random visitor ID
-   * @returns {string} Random visitor ID
    */
-  generateVisitorId() {
+  generateVisitorId(): string {
     return 'visitor_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now().toString(36);
   }
 
   /**
    * Get or create visitor ID from storage
-   * @returns {Promise<string>} Visitor ID
    */
-  async getVisitorId() {
+  async getVisitorId(): Promise<string> {
     try {
       const result = await chrome.storage.local.get([this.VISITOR_ID_KEY]);
       
@@ -255,7 +268,7 @@ class API {
   // API METHODS
   // =============================================================================
 
-  async fetchDistractingChunks(gridStructure, currentUrl, whitelist = [], blacklist = []) {
+  async fetchDistractingChunks(gridStructure: GridStructure, currentUrl: string, whitelist: string[] = [], blacklist: string[] = []): Promise<ApiResponse> {
 
     try {
       const visitorId = await this.getVisitorId();
