@@ -1,5 +1,50 @@
+import EventBus from './EventBus.js';
+import ConfigManager from './ConfigManager.js';
+import GridManager from '../grid/GridManager.js';
+import DOMObserver from '../observers/DOMObserver.js';
+import MessageHandler from '../messaging/MessageHandler.js';
+import NotificationManager from '../ui/NotificationManager.js';
+import ElementEffects from '../ui/ElementEffects.js';
+import ContentFingerprint from '../grid/ContentFingerprint.js';
+import { MESSAGE_TYPES } from '../../shared/constants.js';
+import { EVENTS, TIMINGS } from '../utils/constants.js';
+import type { MessageResponse } from '../../shared/types/messaging.js';
+import type { GridStructure, GridData } from '../../shared/types/content.js';
+
+interface ElementToHide {
+  id: string;
+  element: Element;
+}
+
+interface AnalyzedElement {
+  id: string;
+  element: Element;
+  wasHidden: boolean;
+}
+
+interface GridInstruction {
+  [gridId: string]: string[];
+}
+
+interface AnalysisData {
+  timestamp: string;
+  totalGrids: number;
+  grids: GridData[];
+}
 
 class ExtensionController {
+  private isDisabled: boolean;
+  private analysisTimeout: NodeJS.Timeout | null;
+  private eventBus: EventBus;
+  private configManager: ConfigManager;
+  private gridManager: GridManager;
+  private domObserver: DOMObserver;
+  private messageHandler: MessageHandler;
+  private notificationManager: NotificationManager;
+  private elementEffects: ElementEffects;
+  private contentFingerprint: ContentFingerprint;
+  private elementsAnalyzedInCurrentCycle: Map<string, AnalyzedElement>;
+
   constructor() {
     this.isDisabled = false;
     this.analysisTimeout = null;
@@ -16,60 +61,62 @@ class ExtensionController {
     this.messageHandler.setupMessageListener();
   }
 
-  setupEventListeners() {
-    this.eventBus.on(EVENTS.DOM_MUTATED, async (data) => {
+  private setupEventListeners(): void {
+    this.eventBus.on(EVENTS.DOM_MUTATED, async (data: any) => {
       await this.handleDOMMutation(data);
     });
 
-    this.eventBus.on("message:disable", ({ revive, sendResponse }) => {
+    this.eventBus.on("message:disable", ({ revive, sendResponse }: any) => {
       this.handleDisable(revive, sendResponse);
     });
 
-    this.eventBus.on("message:enable", ({ config, sendResponse }) => {
+    this.eventBus.on("message:enable", ({ config, sendResponse }: any) => {
       this.handleEnable(config, sendResponse);
     });
+    
     this.eventBus.on(
       "message:hide-grid-children",
-      ({ gridInstructions, totalFlaggedCount, sendResponse }) => {
+      ({ gridInstructions, totalFlaggedCount, sendResponse }: any) => {
         this.handleHideGridChildren(gridInstructions, totalFlaggedCount, sendResponse);
       },
     );
-    this.eventBus.on("message:stop-observing", ({ sendResponse }) => {
+    
+    this.eventBus.on("message:stop-observing", ({ sendResponse }: any) => {
       this.handleStopObserving(sendResponse);
     });
+    
     this.eventBus.on(
       "message:unhide-element",
-      ({ elementId, sendResponse }) => {
+      ({ elementId, sendResponse }: any) => {
         this.handleUnhideElement(elementId, sendResponse);
       },
     );
 
     this.eventBus.on(
       "message:restore-all-elements",
-      ({ sendResponse }) => {
+      ({ sendResponse }: any) => {
         this.handleRestoreAllElements(sendResponse);
       },
     );
 
-    this.eventBus.on("message:get-hidden-elements", ({ sendResponse }) => {
+    this.eventBus.on("message:get-hidden-elements", ({ sendResponse }: any) => {
       this.handleGetHiddenElements(sendResponse);
     });
 
-    this.eventBus.on("message:url-changed", ({ url }) => {
+    this.eventBus.on("message:url-changed", ({ url }: any) => {
       this.handleUrlChanged(url);
     });
 
-
-    this.eventBus.on("message:error", ({ errorMessage, errorType, sendResponse }) => {
+    this.eventBus.on("message:error", ({ errorMessage, errorType, sendResponse }: any) => {
       this.handleError(errorMessage, errorType, sendResponse);
     });
 
-    this.eventBus.on(EVENTS.CONFIG_UPDATED, (config) => {
+    this.eventBus.on(EVENTS.CONFIG_UPDATED, (config: any) => {
       this.handleConfigUpdate(config);
     });
   }
 
-  handleConfigUpdate(config) {
+  private handleConfigUpdate(config: any): void {
     if (!config) {
       return;
     }
@@ -85,7 +132,7 @@ class ExtensionController {
   /**
    * Check if toast notifications are enabled by querying background
    */
-  async isToastEnabled() {
+  async isToastEnabled(): Promise<boolean> {
     try {
       const response = await this.messageHandler.sendMessageToBackground({
         type: MESSAGE_TYPES.GET_TOAST_ENABLED
@@ -100,48 +147,39 @@ class ExtensionController {
       return true; // Default to enabled if there's an error
     }
   }
-  async enable() {
-    
-    //// console.log("🔍 [TOPAZ DEBUG] ExtensionController.enable() called");
-    
+
+  async enable(): Promise<void> {
     // Don't enable if page is not ready (prefetched or hidden)
     if (!this.isPageReady()) {
-      //// console.log("🔍 [TOPAZ DEBUG] Page not ready for enable, skipping");
       return;
     }
     
     try {
       const result = await chrome.storage.local.get(['extensionEnabled']);
       const isExtensionEnabled = result.extensionEnabled !== undefined ? result.extensionEnabled : true;
-      //// console.log("🔍 [TOPAZ DEBUG] Extension enabled check:", { result, isExtensionEnabled });
 
       if (!isExtensionEnabled) {
-        //// console.log("🔍 [TOPAZ DEBUG] Extension is disabled globally, exiting");
         this.isDisabled = true;
         return;
       }
     } catch (error) {
-      //// console.log("🔍 [TOPAZ DEBUG] Error checking extension enabled state:", error);
+      // Error handling
     }
-    //// console.time("[blur timing debug] enable duration");
+    
     this.isDisabled = false;
     
-    //// console.log("🔍 [TOPAZ DEBUG] About to call configManager.setConfigFromUrl with:", window.location.href);
     await this.configManager.setConfigFromUrl(window.location.href);
     
     const shouldSkip = this.configManager.shouldSkipExtraction();
-    //// console.log("🔍 [TOPAZ DEBUG] shouldSkipExtraction result:", shouldSkip);
     
     if (!shouldSkip) {
       await this.performInitialExtraction();
-    } else {
-      //// console.log("🔍 [TOPAZ DEBUG] Skipping extraction due to config");
     }
+    
     this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
   }
 
-  async disable(revive = true) {
-    
+  async disable(revive: boolean = true): Promise<void> {
     this.isDisabled = true;
     
     this.domObserver.stopObserving();
@@ -150,7 +188,6 @@ class ExtensionController {
     
     if (revive) {
       await this.elementEffects.restoreAllElements();
-    } else {
     }
     
     this.gridManager.reset();
@@ -159,33 +196,22 @@ class ExtensionController {
     this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
   }
 
-  async performInitialExtraction() {
-    //// console.log("🔍 [TOPAZ DEBUG] performInitialExtraction() started");
-    
+  async performInitialExtraction(): Promise<void> {
     // Clear tracking of analyzed elements for new cycle
     this.elementsAnalyzedInCurrentCycle.clear();
     
     const analysisRequired = await this.checkAnalysisRequired();
-    //// console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired result:", analysisRequired);
     if (!analysisRequired) {
-      //// console.log("🔍 [TOPAZ DEBUG] Analysis not required, exiting performInitialExtraction");
       return;
     }
 
-    //// console.log("🔍 [TOPAZ DEBUG] Finding all grid containers");
     this.gridManager.findAllGridContainers();
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
-    //// console.log("🔍 [TOPAZ DEBUG] Elements to blur:", elementsToBlur.length);
-    //// console.log("[blur timing debug] About to blur", elementsToBlur.length, "elements");
     const blurredCount = this.elementEffects.blurElements(elementsToBlur);
-    //// console.log("🔍 [TOPAZ DEBUG] Blurred", blurredCount, "elements successfully");
-    //// console.log("[blur timing debug] Blurred", blurredCount, "elements successfully");
-    //// console.timeEnd("[blur timing debug] DOM content loaded to blur completion");
 
     const allGrids = this.gridManager.getAllGrids();
-    //// console.log("🔍 [TOPAZ DEBUG] All grids found:", allGrids.length);
-    const gridStructure = {
+    const gridStructure: GridStructure = {
       timestamp: new Date().toISOString(),
       totalGrids: 0,
       grids: []
@@ -231,10 +257,8 @@ class ExtensionController {
     }
 
     gridStructure.totalGrids = gridStructure.grids.length;
-    //// console.log("🔍 [TOPAZ DEBUG] Final grid structure:", gridStructure.totalGrids, "grids to analyze");
 
     if (gridStructure.totalGrids > 0) {
-      //// console.log("🔍 [TOPAZ DEBUG] Sending grid structure for analysis");
       this.sendGridStructureForAnalysis(gridStructure);
 
       for (const gridData of gridStructure.grids) {
@@ -253,24 +277,19 @@ class ExtensionController {
           }
         }
       }
-    } else {
-      //// console.log("🔍 [TOPAZ DEBUG] No grids found to analyze");
     }
 
-    //// console.log("🔍 [TOPAZ DEBUG] Starting DOM observer");
     this.domObserver.startObserving();
-    //// console.log("🔍 [TOPAZ DEBUG] performInitialExtraction completed");
   }
 
-  async handleUrlChanged(url) {
+  async handleUrlChanged(url: string): Promise<void> {
     this.clearAnalysisTimeout();
     this.gridManager.reset();
     //this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
   }
 
-  
-  async handleDOMMutation(data) {
+  async handleDOMMutation(data: any): Promise<void> {
     if (this.isDisabled) {
       return;
     }
@@ -279,9 +298,7 @@ class ExtensionController {
     }
     
     // Check if analysis is required before doing any work
-    //// console.time("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     const analysisRequired = await this.checkAnalysisRequired();
-    //// console.timeEnd("[blur timing debug] checkAnalysisRequired duration (DOM mutation)");
     if (!analysisRequired) {
       return;
     }
@@ -293,11 +310,11 @@ class ExtensionController {
         grid.children.map((child) => [child.id, child.text]),
       ),
     }));
-    //// console.time("[blur timing debug] findAllGridContainers duration (DOM mutation)");
+    
     const newGrids = this.gridManager.findAllGridContainers();
-    //// console.timeEnd("[blur timing debug] findAllGridContainers duration (DOM mutation)");
     const currentGrids = this.gridManager.getAllGrids();
     const gridStructure = [];
+    
     for (const grid of newGrids) {
       const childrenToAnalyze = [];
 
@@ -367,6 +384,7 @@ class ExtensionController {
           childrenToAnalyze.push(child);
         }
       }
+      
       for (const child of changedChildren) {
         const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
 
@@ -384,6 +402,7 @@ class ExtensionController {
           childrenToAnalyze.push(child);
         }
       }
+      
       if (childrenToAnalyze.length > 0) {
         this.elementEffects.blurElements(childrenToAnalyze);
         gridStructure.push({
@@ -398,12 +417,13 @@ class ExtensionController {
     }
 
     if (gridStructure.length > 0) {
-      const analysisData = {
+      const analysisData: AnalysisData = {
         timestamp: new Date().toISOString(),
         totalGrids: gridStructure.length,
         grids: gridStructure,
       };
       this.sendGridStructureForAnalysis(analysisData);
+      
       for (const grid of gridStructure) {
         const gridObj = this.gridManager.getGridById(grid.id);
         if (gridObj) {
@@ -426,40 +446,34 @@ class ExtensionController {
   /**
    * Check if page is ready for analysis (not prefetched)
    */
-  isPageReady() {
+  private isPageReady(): boolean {
     return document.visibilityState === 'visible' && 
            !document.hidden && 
            window.location.href !== 'chrome://newtab/' &&
            window.location.href !== 'about:blank';
   }
 
-  async checkAnalysisRequired() {
-    //// console.log("🔍 [TOPAZ DEBUG] checkAnalysisRequired() called");
-    
+  async checkAnalysisRequired(): Promise<boolean> {
     // Don't analyze if we're on a prefetched/hidden page
     if (!this.isPageReady()) {
-      //// console.log("🔍 [TOPAZ DEBUG] Page not ready (prefetched or hidden), skipping analysis");
       return false;
     }
     
     try {
-      //// console.log("🔍 [TOPAZ DEBUG] Sending CHECK_ANALYSIS_REQUIRED message to background");
       const response = await this.messageHandler
         .sendMessageToBackground({
           type: MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED,
           gridStructure: null, // Not needed for the check
         });
 
-      //// console.log("🔍 [TOPAZ DEBUG] Background response for CHECK_ANALYSIS_REQUIRED:", response);
       return response.analysisRequired;
     } catch (error) {
-      //// console.log("🔍 [TOPAZ DEBUG] Error in checkAnalysisRequired, defaulting to true:", error);
       // If check fails, assume analysis is required and continue
       return true;
     }
   }
 
-  async sendGridStructureForAnalysis(gridStructure) {
+  async sendGridStructureForAnalysis(gridStructure: GridStructure | AnalysisData): Promise<void> {
     if (this.isDisabled || !gridStructure || gridStructure.totalGrids === 0) {
       return;
     }
@@ -472,7 +486,6 @@ class ExtensionController {
       this.analysisTimeout = null;
     }, TIMINGS.ANALYSIS_TIMEOUT);
 
-
     this.messageHandler
       .sendMessageToBackground({
         type: MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE,
@@ -483,35 +496,30 @@ class ExtensionController {
     this.eventBus.emit(EVENTS.ANALYSIS_REQUESTED, gridStructure);
   }
 
-  async autoCollapseElements() {
+  async autoCollapseElements(): Promise<void> {
     const tagsToCollapse = this.configManager.getTagsToCollapse();
     
     if (!tagsToCollapse || tagsToCollapse.length === 0) {
       return;
     }
     
-    //// console.log('🔧 AUTO-COLLAPSE: Hiding elements matching selectors:', tagsToCollapse);
-    
     const hidingMethod = this.configManager.getHidingMethod();
     const hiddenCount = this.elementEffects.hideElementsBySelectors(tagsToCollapse, hidingMethod);
     
     if (hiddenCount > 0) {
-      //// console.log(`✅ AUTO-COLLAPSE: Hidden ${hiddenCount} elements`);
-      
       // Auto-collapsed elements don't contribute to the count
       // Count is handled centrally when background sends HIDE_GRID_CHILDREN
     }
   }
 
-  clearAnalysisTimeout() {
+  private clearAnalysisTimeout(): void {
     if (this.analysisTimeout) {
       clearTimeout(this.analysisTimeout);
       this.analysisTimeout = null;
     }
   }
 
-  handleDisable(revive = true, sendResponse) {
-    
+  handleDisable(revive: boolean = true, sendResponse: (response: any) => void): void {
     this.disable(revive);
     
     sendResponse(
@@ -522,9 +530,8 @@ class ExtensionController {
     );
   }
 
-  handleEnable(config, sendResponse) {
-    
-    this.enable(config);
+  handleEnable(config: any, sendResponse: (response: any) => void): void {
+    this.enable();
     
     sendResponse(
       this.messageHandler.createResponse(
@@ -534,7 +541,7 @@ class ExtensionController {
     );
   }
 
-  async handleHideGridChildren(gridInstructions, totalFlaggedCount, sendResponse) {
+  async handleHideGridChildren(gridInstructions: GridInstruction[], totalFlaggedCount: number, sendResponse: (response: any) => void): Promise<void> {
     if (this.isDisabled) {
       sendResponse(
         this.messageHandler.createResponse(false, "Extension is disabled", {
@@ -555,10 +562,10 @@ class ExtensionController {
       );
       return;
     }
+    
     const clearedCount = this.elementEffects.clearAllBlurs();
     
     const elementsToHide = this.gridManager.getElementsToHide(gridInstructions);
-    //// console.log("🔍 [TOPAZ DEBUG] New elements to hide:", elementsToHide.length);
     
     // Create a set of element IDs that should be hidden based on new instructions
     const elementsToHideIds = new Set(elementsToHide.map(el => el.id));
@@ -572,12 +579,9 @@ class ExtensionController {
       }
     }
     
-    //// console.log("🔍 [TOPAZ DEBUG] Analyzed elements that were hidden but not in new instructions:", elementsToUnhide.length);
-    
     // Unhide elements that were analyzed but no longer match the filter criteria
     if (elementsToUnhide.length > 0) {
       const unhiddenCount = await this.elementEffects.restoreElements(elementsToUnhide);
-      //// console.log("🔍 [TOPAZ DEBUG] Unhidden", unhiddenCount, "analyzed elements that no longer match criteria");
     }
 
     if (elementsToHide.length > 0) {
@@ -585,6 +589,7 @@ class ExtensionController {
         elementsToHide.map(el => el.element)
       );
     }
+    
     const hidingMethod = this.configManager.getHidingMethod();
     const markedCount = this.elementEffects.hideElements(
       elementsToHide,
@@ -597,7 +602,6 @@ class ExtensionController {
     if (displayCount > 0) {
       const toastEnabled = await this.isToastEnabled();
       if (toastEnabled) {
-        //// console.log(`🎯 Showing toast notification: ${displayCount} items blocked`);
         this.notificationManager.incrementBlockedCount(displayCount);
       }
       this.messageHandler.sendMessageToBackground({
@@ -611,6 +615,7 @@ class ExtensionController {
         currentUrl: window.location.href,
       });
     }
+    
     sendResponse(
       this.messageHandler.createResponse(true, "Grid children hidden", {
         markedCount,
@@ -619,12 +624,12 @@ class ExtensionController {
     this.eventBus.emit(EVENTS.GRID_CHILDREN_HIDDEN, { markedCount });
   }
 
-  handleStopObserving(sendResponse) {
+  handleStopObserving(sendResponse: (response: any) => void): void {
     this.domObserver.stopObserving();
     sendResponse(this.messageHandler.createResponse(true, "Observer stopped"));
   }
 
-  handleUnhideElement(elementId, sendResponse) {
+  handleUnhideElement(elementId: string, sendResponse: (response: any) => void): void {
     if (this.isDisabled) {
       sendResponse(
         this.messageHandler.createResponse(false, "Extension is disabled"),
@@ -638,6 +643,7 @@ class ExtensionController {
       );
       return;
     }
+    
     const result = this.gridManager.findChildById(elementId);
     let success = false;
 
@@ -650,6 +656,7 @@ class ExtensionController {
       ]);
       success = unhiddenCount > 0;
       if (success) {
+        // @ts-ignore - Property may not exist on child interface
         result.child.isHidden = false;
       }
     } else {
@@ -660,13 +667,14 @@ class ExtensionController {
       ]);
       success = unhiddenCount > 0;
     }
+    
     const message = success ? "Element unhidden" : "Element not found";
     sendResponse(
       this.messageHandler.createResponse(success, message, { elementId }),
     );
   }
 
-  handleGetHiddenElements(sendResponse) {
+  handleGetHiddenElements(sendResponse: (response: any) => void): void {
     const hiddenElements = this.gridManager.getHiddenElements();
 
     if (!Array.isArray(hiddenElements)) {
@@ -687,7 +695,7 @@ class ExtensionController {
     );
   }
 
-  async handleRestoreAllElements(sendResponse) {
+  async handleRestoreAllElements(sendResponse: (response: any) => void): Promise<void> {
     try {
       const restoredCount = await this.elementEffects.restoreAllElements();
 
@@ -696,14 +704,14 @@ class ExtensionController {
           restoredCount: restoredCount,
         }),
       );
-    } catch (error) {
+    } catch (error: any) {
       sendResponse(
         this.messageHandler.createResponse(false, `Error restoring elements: ${error.message}`),
       );
     }
   }
 
-  handleError(errorMessage, errorType, sendResponse) {
+  handleError(errorMessage: string, errorType: string, sendResponse?: (response: any) => void): void {
     // Show error notification using the notification manager
     this.notificationManager.showError(errorMessage, errorType);
     
@@ -712,7 +720,7 @@ class ExtensionController {
     }
   }
 
-  destroy() {
+  destroy(): void {
     this.disable();
     this.configManager.destroy();
     this.gridManager.destroy();
@@ -724,3 +732,12 @@ class ExtensionController {
     this.eventBus.destroy();
   }
 }
+
+// Global declaration for content script
+declare global {
+  interface Window {
+    __topazController?: ExtensionController;
+  }
+}
+
+export default ExtensionController;

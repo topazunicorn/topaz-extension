@@ -6,7 +6,6 @@ const controller = new BackgroundController();
 // Initialize the extension
 controller.initialize().then(() => {
   // All console.log statements removed
-}).catch(error => {
+}).catch((error: Error) => {
   // All console.log statements removed
 });
-

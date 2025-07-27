@@ -1,10 +1,35 @@
 import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES } from '../../shared/constants.js';
+import EventBus from '../core/EventBus.js';
+import StateManager from './StateManager.js';
+import TabManager from './TabManager.js';
+
+interface HeartbeatStatus {
+  isMonitoring: boolean;
+  popupTabId: number | null;
+  missedBeats: number;
+}
 
 /**
  * HeartbeatManager - Manages popup lifecycle detection
  */
 class HeartbeatManager {
-  constructor(eventBus, stateManager, tabManager) {
+  private eventBus: EventBus;
+  private stateManager: StateManager;
+  private tabManager: TabManager;
+  
+  // Heartbeat state
+  private isMonitoring: boolean;
+  private heartbeatInterval: NodeJS.Timeout | null;
+  private heartbeatTimeout: NodeJS.Timeout | null;
+  private popupTabId: number | null;
+  
+  // Configuration
+  private readonly HEARTBEAT_INTERVAL: number;
+  private readonly HEARTBEAT_TIMEOUT: number;
+  private readonly MAX_MISSED_BEATS: number;
+  private missedBeats: number;
+
+  constructor(eventBus: EventBus, stateManager: StateManager, tabManager: TabManager) {
     this.eventBus = eventBus;
     this.stateManager = stateManager;
     this.tabManager = tabManager;
@@ -23,8 +48,8 @@ class HeartbeatManager {
     this.setupEventListeners();
   }
 
-  setupEventListeners() {
-    this.eventBus.on(EVENTS.POPUP_OPENED, (data) => {
+  private setupEventListeners(): void {
+    this.eventBus.on(EVENTS.POPUP_OPENED, (data: any) => {
       this.startHeartbeatMonitoring(data.tabId);
     });
 
@@ -36,7 +61,7 @@ class HeartbeatManager {
   /**
    * Start heartbeat monitoring for the popup
    */
-  startHeartbeatMonitoring(tabId = null) {
+  startHeartbeatMonitoring(tabId: number | null = null): void {
     if (this.isMonitoring) {
       this.stopHeartbeatMonitoring();
     }
@@ -59,12 +84,10 @@ class HeartbeatManager {
   /**
    * Stop heartbeat monitoring
    */
-  async stopHeartbeatMonitoring() {
-    
+  async stopHeartbeatMonitoring(): Promise<void> {
     if (!this.isMonitoring) {
       return;
     }
-
 
     // Clear intervals and timeouts
     if (this.heartbeatInterval) {
@@ -82,18 +105,16 @@ class HeartbeatManager {
     this.popupTabId = null;
     this.missedBeats = 0;
 
-    
     // Emit event
     this.eventBus.emit(EVENTS.HEARTBEAT_MONITORING_STOPPED, {
       tabId
     });
-    
   }
 
   /**
    * Record heartbeat received from popup
    */
-  recordHeartbeat() {
+  recordHeartbeat(): void {
     if (!this.isMonitoring) {
       return;
     }
@@ -116,12 +137,11 @@ class HeartbeatManager {
   /**
    * Handle missed heartbeat
    */
-  handleMissedHeartbeat() {
+  private handleMissedHeartbeat(): void {
     this.missedBeats++;
 
     if (this.missedBeats >= this.MAX_MISSED_BEATS) {
       // Start timing from missed heartbeat detection
-      
       this.stopHeartbeatMonitoring();
     } else {
       // Set timeout for next expected heartbeat
@@ -134,7 +154,7 @@ class HeartbeatManager {
   /**
    * Get current monitoring status
    */
-  getStatus() {
+  getStatus(): HeartbeatStatus {
     return {
       isMonitoring: this.isMonitoring,
       popupTabId: this.popupTabId,
