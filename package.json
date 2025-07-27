@@ -1,0 +1,14 @@
+{
+  "scripts": {
+    "build": "tsc && npm run copy-assets",
+    "watch": "tsc --watch",
+    "copy-assets": "cpy 'src/**/*.{html,css,json,png,svg}' dist --parents && cpy 'src/icons/**/*' dist/icons --parents",
+    "dev": "npm run build && npm run watch",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.1",
+    "cpy-cli": "^5.0.0",
+    "typescript": "^5.8.3"
+  }
+}
