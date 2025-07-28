@@ -72,9 +72,9 @@ This Chrome extension uses **Manifest V3** with a modular architecture spanning 
 - **MessageHandler** (`src/content/messaging/MessageHandler.ts`): Content script message handling
 
 **State Management**
-- **StateManager** (`src/background/managers/StateManager.ts`): Centralized state with Chrome storage persistence
-- **AppState** (popup): Local state management for UI interactions
-- **Chrome Storage**: Extension state, user profiles, and settings persistence
+- **Background StateManager** (`src/background/managers/StateManager.ts`): Manages shared states only (extensionEnabled, profiles, showBlockCounter)
+- **Popup StateManager** (`src/popup/state.ts`): Combined popup-local state manager handling isPowerUserMode, customizationToggle, globalBlockStats, and all UI states
+- **Chrome Storage**: Component-specific storage keys with automatic migration from legacy formats
 
 **Content Analysis Pipeline**
 1. **GridDetector** (`src/content/grid/GridDetector.ts`): Identifies content containers on social media pages
@@ -161,7 +161,7 @@ DOM Updates ← Message Router ← Response Processing
 - `popup.html`: Extension popup HTML structure
 - `popup.ts`: Main popup initialization and event handling
 - `ui.ts`: UI rendering and component management
-- `state.ts`: Local popup state management
+- `state.ts`: Combined popup state manager with Chrome storage persistence (no ES module imports)
 - `background-api.ts`: Background script communication wrapper
 
 #### **Shared Code** (`src/shared/`)
@@ -225,8 +225,9 @@ The project uses TypeScript with ES2020 target and ESNext modules:
 - Content messaging and observers
 - Build system with automated asset copying
 
-**📋 Remaining:**
-- Popup interface scripts (popup.ts, ui.ts, state.ts, background-api.ts)
+**✅ Completed Conversions:**
+- All core components are now converted to TypeScript
+- Popup state management system with combined state manager for Chrome extension compatibility
 - Final content script entry point (index.ts)
 
 ### Type System Architecture

@@ -129,30 +129,18 @@ class BackgroundController {
    * Handler for grid children blocked event
    */
   async handleGridChildrenBlocked(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
-    // message: { type, count, url }
-    try {
-      const count = message.count || 0;
-      if (!count) return { success: true };
-      await this.stateManager.incrementGlobalBlockStats(count);
-      return { success: true };
-    } catch (e) {
-      return { success: false, error: 'Failed to update block stats' };
-    }
+    // Block stats are now managed by popup state manager
+    // Background no longer tracks these stats
+    return { success: true };
   }
 
   /**
    * Handler for content blocked event (alternative stats tracking)
    */
   async handleContentBlocked(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
-    // message: { type, blockedCount, currentUrl }
-    try {
-      const count = message.blockedCount || 0;
-      if (!count) return { success: true };
-      await this.stateManager.incrementGlobalBlockStats(count);
-      return { success: true };
-    } catch (e) {
-      return { success: false, error: 'Failed to update block stats' };
-    }
+    // Block stats are now managed by popup state manager
+    // Background no longer tracks these stats
+    return { success: true };
   }
 
   async handleGetProfileData(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
@@ -345,6 +333,11 @@ class BackgroundController {
   async handleHeartbeatPing(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
     // Record the heartbeat in the heartbeat manager
     this.heartbeatManager.recordHeartbeat();
+    
+    // Track significant changes for tab refresh on popup close
+    if (message.hasSignificantChanges !== undefined) {
+      this.heartbeatManager.setSignificantChanges(message.hasSignificantChanges);
+    }
    
     return {
       success: true,
@@ -367,12 +360,16 @@ class BackgroundController {
 
   private async handleHeartbeatMonitoringStopped(data: any): Promise<void> {
     try {
-      // Check if there were relevant changes during the popup session
-      const hasRelevantChanges = this.stateManager.hasRelevantProfileChanges();
+      // Check for significant changes reported by popup during the session
+      const hasSignificantChanges = data.hasSignificantChanges || false;
+      console.log('[BACKGROUND] Heartbeat stopped - significant changes:', hasSignificantChanges);
       
-      if (!hasRelevantChanges) {
+      if (!hasSignificantChanges) {
+        console.log('[BACKGROUND] No significant changes detected, skipping tab refresh');
         return;
       }
+      
+      console.log('[BACKGROUND] Significant changes detected, refreshing tabs');
 
       // Get the tab that had the popup open to determine which hostname to refresh
       let targetTab: chrome.tabs.Tab | null = null;
@@ -517,16 +514,12 @@ class BackgroundController {
 
   async handleCheckAnalysisRequired(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
     console.log('[DEBUG] handleCheckAnalysisRequired: Starting analysis check');
-    // Auto-enable default profiles for non-power users
-    const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
-    console.log('[DEBUG] handleCheckAnalysisRequired: isPowerUserMode =', isPowerUserMode);
-    
-    if (!isPowerUserMode) {
-      const url = message.currentUrl || sender.tab?.url;
-      if (url) {
-        console.log('[DEBUG] handleCheckAnalysisRequired: Auto-enabling profiles for URL =', url);
-        await this.autoEnableDefaultProfileForSite(url);
-      }
+
+    // Power user mode is now managed by popup - always auto-enable for consistency
+    const url = message.currentUrl || sender.tab?.url;
+    if (url) {
+      console.log('[DEBUG] handleCheckAnalysisRequired: Auto-enabling profiles for URL =', url);
+      await this.autoEnableDefaultProfileForSite(url);
     }
     
     const allProfiles = this.stateManager.getProfiles();
@@ -541,7 +534,6 @@ class BackgroundController {
       };
     }
     
-    const url = message.currentUrl || sender.tab?.url;
     console.log('[DEBUG] handleCheckAnalysisRequired: Current URL =', url);
     if (!url) {
       console.log('[DEBUG] handleCheckAnalysisRequired: No URL available, returning false');
@@ -626,8 +618,7 @@ class BackgroundController {
       // }
 
       // Get state settings for conditional tag bundling
-      const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
-      const isCustomizationEnabled = this.stateManager.isCustomizationToggleEnabled();
+      // Power user mode and customization settings are now managed by popup
       
       // Get tags from enabled profiles that are allowed on the current site
       const allProfiles = this.stateManager.getProfiles();
@@ -645,40 +636,22 @@ class BackgroundController {
         });
       });
 
-      // Combine tags based on mode and settings
+      // Combine tags from all applicable profiles
       const allWhitelistTags: string[] = [];
       const allBlacklistTags: string[] = [];
 
-      if (isPowerUserMode) {
-        // Power Mode: combine all whitelist/blacklist tags from all enabled profiles (ignore custom tags)
-        applicableProfiles.forEach(profile => {
-          allWhitelistTags.push(...(profile.whitelistTags || []));
-          allBlacklistTags.push(...(profile.blacklistTags || []));
-        });
-      } else {
-        // Simple Mode: different logic based on customization toggle
-        if (isCustomizationEnabled) {
-          // Customization enabled: bundle default tags + custom tags from enabled default profiles
-          applicableProfiles.forEach(profile => {
-            if (profile.isDefault) {
-              allWhitelistTags.push(...(profile.whitelistTags || []));
-              allBlacklistTags.push(...(profile.blacklistTags || []));
-              // @ts-ignore - Custom properties may not be in interface
-              allWhitelistTags.push(...(profile.customWhitelist || []));
-              // @ts-ignore - Custom properties may not be in interface
-              allBlacklistTags.push(...(profile.customBlacklist || []));
-            }
-          });
-        } else {
-          // Customization disabled: only bundle default tags from enabled default profiles
-          applicableProfiles.forEach(profile => {
-            if (profile.isDefault) {
-              allWhitelistTags.push(...(profile.whitelistTags || []));
-              allBlacklistTags.push(...(profile.blacklistTags || []));
-            }
-          });
+      applicableProfiles.forEach(profile => {
+        allWhitelistTags.push(...(profile.whitelistTags || []));
+        allBlacklistTags.push(...(profile.blacklistTags || []));
+        
+        // Include custom tags if they exist
+        if (profile.customWhitelist) {
+          allWhitelistTags.push(...profile.customWhitelist);
         }
-      }
+        if (profile.customBlacklist) {
+          allBlacklistTags.push(...profile.customBlacklist);
+        }
+      });
 
       // Remove duplicates
       const whitelistToSend = [...new Set(allWhitelistTags)];
@@ -1000,12 +973,12 @@ class BackgroundController {
   // }
 
   /**
-   * Handler for GET_BLOCK_STATS message
+   * Handler for GET_BLOCK_STATS message - now deprecated as stats are managed by popup
    */
   async handleGetBlockStats(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
     return { 
-      success: true, 
-      globalBlockStats: this.stateManager.getGlobalBlockStats() 
+      success: false,
+      error: 'Block stats are now managed by popup state - use popup API instead'
     };
   }
 

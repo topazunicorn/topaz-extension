@@ -140,27 +140,29 @@ async function initializePopup(): Promise<void> {
 
 async function loadInitialData(): Promise<void> {
   try {
+    // Initialize popup state manager first (loads popup-local state)
+    await window.appState.initialize();
+    console.log('[POPUP] Initial popup state after initialize:', {
+      customizationToggle: window.appState.state.customizationToggle,
+      isPowerUserMode: window.appState.state.isPowerUserMode
+    });
+    
+    // Then load shared state from background
     const result = await window.backgroundAPI.loadUserSettings();
     
     if (result.success && result.settings) {
       const settings = result.settings;
       
-      // If not in power mode, auto-enable the appropriate default profile
-      if (!settings.isPowerUserMode && settings.profiles) {
+      // Auto-enable the appropriate default profile based on current site
+      if (settings.profiles) {
         await autoEnableProfileForCurrentSite(settings.profiles);
       }
       
-      // Fetch block stats for the current site
-      const stats = await loadBlockStats();
-      
-      window.appState.updateState({
+      // Update shared state from background
+      window.appState.updateSharedState({
         isExtensionEnabled: settings.extensionEnabled ?? true,
-        isPowerUserMode: settings.isPowerUserMode ?? false,
-        isCustomizationEnabled: settings.customizationToggle ?? false,
         showBlockCounter: settings.showBlockCounter ?? true,
-        profiles: settings.profiles || [],
-        blockedCount: stats.blockedCount,
-        totalBlocked: stats.totalBlocked
+        profiles: settings.profiles || []
       });
     }
   } catch (error: any) {
@@ -168,23 +170,7 @@ async function loadInitialData(): Promise<void> {
   }
 }
 
-// Helper function to load global block stats
-async function loadBlockStats(): Promise<BlockStats> {
-  let blockedCount = 0;
-  let totalBlocked = 0;
-  
-  try {
-    const statsResult = await window.backgroundAPI.getBlockStats();
-    if (statsResult.success && statsResult.globalBlockStats) {
-      blockedCount = statsResult.globalBlockStats.blockedToday || 0;
-      totalBlocked = statsResult.globalBlockStats.totalBlocked || 0;
-    }
-  } catch (error) {
-    // Error handling is silent as per original
-  }
-  
-  return { blockedCount, totalBlocked };
-}
+// Block stats are now managed locally by PopupStateManager
 
 // Set up all event listeners
 function setupEventListeners(): void {
@@ -213,6 +199,13 @@ function setupEventListeners(): void {
   const settingsBlockCounterToggle = document.getElementById('settingsBlockCounterToggle') as HTMLInputElement | null;
   if (settingsBlockCounterToggle) {
     settingsBlockCounterToggle.addEventListener('change', handleBlockCounterToggle);
+  }
+  
+  const simpleCustomizationToggle = document.getElementById('simpleCustomizationToggle') as HTMLInputElement | null;
+  console.log('[POPUP] Setup: simpleCustomizationToggle element found:', !!simpleCustomizationToggle);
+  if (simpleCustomizationToggle) {
+    simpleCustomizationToggle.addEventListener('change', handleCustomizationToggle);
+    console.log('[POPUP] Setup: Added event listener to simpleCustomizationToggle');
   }
   
   // Feedback textbox event listener
@@ -360,24 +353,31 @@ function handleSettingsOpen(): void {
 async function handleSettingsBack(): Promise<void> {
   const powerUserToggle = document.getElementById('settingsPowerUserModeToggle') as HTMLInputElement | null;
   const blockCounterToggle = document.getElementById('settingsBlockCounterToggle') as HTMLInputElement | null;
+  
   const newPowerUserMode = powerUserToggle?.checked || false;
   const newShowBlockCounter = blockCounterToggle?.checked ?? true;
   
   try {
-    const newSettings = {
-      isPowerUserMode: newPowerUserMode,
+    // Update popup-local state first (this will save to popup Chrome storage)
+    window.appState.updateState({ 
+      isPowerUserMode: newPowerUserMode
+    });
+    
+    // Save shared settings to background
+    const sharedSettings = {
       showBlockCounter: newShowBlockCounter,
       extensionEnabled: window.appState.state.isExtensionEnabled,
       profiles: window.appState.state.profiles
     };
     
-    const result = await window.backgroundAPI.saveUserSettings(newSettings);
+    const result = await window.backgroundAPI.saveSharedSettings(sharedSettings);
     
     if (result.success) {
+      // Update shared state
       window.appState.updateState({ 
-        isPowerUserMode: newPowerUserMode,
         showBlockCounter: newShowBlockCounter
       });
+      
       window.ui.showNotification({
         type: 'success',
         message: 'Settings saved successfully',
@@ -398,6 +398,7 @@ async function handleSettingsBack(): Promise<void> {
 function handlePowerUserModeToggle(e: Event): void {
   const target = e.target as HTMLInputElement;
   const isEnabled = target.checked;
+  // Update local state (will auto-save to popup Chrome storage)
   window.appState.updateState({ isPowerUserMode: isEnabled });
 }
 
@@ -405,7 +406,20 @@ function handlePowerUserModeToggle(e: Event): void {
 function handleBlockCounterToggle(e: Event): void {
   const target = e.target as HTMLInputElement;
   const isEnabled = target.checked;
+  // This is shared state, will be saved when settings back button is clicked
   window.appState.updateState({ showBlockCounter: isEnabled });
+}
+
+// Handle customization toggle change
+function handleCustomizationToggle(e: Event): void {
+  const target = e.target as HTMLInputElement;
+  const isEnabled = target.checked;
+  console.log('[POPUP] Customization toggle changed:', isEnabled);
+  
+  // Update local state (will auto-save to popup Chrome storage)
+  window.appState.updateState({ customizationToggle: isEnabled });
+  
+  console.log('[POPUP] Customization toggle state updated in appState:', window.appState.state.customizationToggle);
 }
 
 // Handle feedback textbox input change
@@ -1054,7 +1068,15 @@ async function notifyPopupOpened(): Promise<void> {
 function startHeartbeatSystem(): void {
   const heartbeatInterval = setInterval(async () => {
     try {
-      const result = await window.backgroundAPI.sendHeartbeat();
+      // Get significant changes status from state manager
+      const hasSignificantChanges = window.appState && window.appState.getSignificantChanges ? 
+        window.appState.getSignificantChanges() : false;
+      
+      if (hasSignificantChanges) {
+        console.log('[POPUP-HEARTBEAT] Sending significant changes flag: true');
+      }
+      
+      const result = await window.backgroundAPI.sendHeartbeat(hasSignificantChanges);
       if (!result.success) {
         // Error handling is silent as per original
       }
@@ -1063,23 +1085,36 @@ function startHeartbeatSystem(): void {
     }
   }, 100);
   
-  const statsInterval = setInterval(async () => {
-    try {
-      const stats = await loadBlockStats();
-      window.appState.updateState({
-        blockedCount: stats.blockedCount,
-        totalBlocked: stats.totalBlocked
-      });
-      window.ui.renderStats(stats.blockedCount, stats.totalBlocked);
-    } catch (error) {
-      // Error handling is silent as per original
-    }
-  }, 2000);
+  // Stats are now managed locally by PopupStateManager
   
-  window.addEventListener('beforeunload', () => {
+  window.addEventListener('beforeunload', async () => {
     clearInterval(heartbeatInterval);
-    clearInterval(statsInterval);
+    
+    // Sync any pending state changes to background before closing
+    try {
+      await syncPendingChangesToBackground();
+    } catch (error) {
+      // Silent error handling on popup close
+    }
   });
+}
+
+// Sync any pending changes to background when popup closes
+async function syncPendingChangesToBackground(): Promise<void> {
+  try {
+    const { state } = window.appState;
+    
+    // Save shared settings that might have changed
+    const sharedSettings = {
+      showBlockCounter: state.showBlockCounter,
+      extensionEnabled: state.isExtensionEnabled,
+      profiles: state.profiles
+    };
+    
+    await window.backgroundAPI.saveSharedSettings(sharedSettings);
+  } catch (error) {
+    // Silent error handling
+  }
 }
 
 // Add item to simple mode

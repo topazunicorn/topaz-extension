@@ -93,7 +93,7 @@ interface AppState {
   state: {
     isExtensionEnabled: boolean;
     isPowerUserMode: boolean;
-    isCustomizationEnabled: boolean;
+    customizationToggle: boolean;
     showBlockCounter: boolean;
     currentView: 'main' | 'edit' | 'settings';
     isEditMode: boolean;
@@ -486,9 +486,9 @@ async function renderSimpleModeContent(): Promise<void> {
         updateCustomizationState(false);
       } else {
         // On allowed sites, use the actual state value
-        elements.simpleCustomizationToggle.checked = state.isCustomizationEnabled;
+        elements.simpleCustomizationToggle.checked = state.customizationToggle;
         elements.simpleCustomizationToggle.disabled = false;
-        updateCustomizationState(state.isCustomizationEnabled);
+        updateCustomizationState(state.customizationToggle);
       }
     }
   }
@@ -513,7 +513,7 @@ async function renderSimpleModeContent(): Promise<void> {
     const currentProfile = await getCurrentWebsiteProfile(state.profiles);
     
     // Check if we should show custom tags based on customization toggle
-    const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
+    const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.customizationToggle);
     
     if (currentProfile && shouldShowCustomTags) {
       renderSimpleChips((currentProfile as any).customWhitelist || [], elements.simpleWhitelistChips);
@@ -546,7 +546,7 @@ function renderSimpleChips(tags: string[], container: HTMLElement | null): void 
   // Apply disabled state if customization is turned off
   const appState = window.appState as AppState;
   const { state } = appState;
-  const isCustomizationEnabled = state.isCustomizationEnabled;
+  const isCustomizationEnabled = state.customizationToggle;
   
   if (!isCustomizationEnabled) {
     const allChips = container.querySelectorAll('.chip');
@@ -612,7 +612,7 @@ async function setupCustomizationToggle(): Promise<void> {
   // Set initial state based on loaded app state and current site
   const appState = window.appState as AppState;
   const { state } = appState;
-  const isCustomizationEnabled = state.isCustomizationEnabled;
+  const isCustomizationEnabled = state.customizationToggle;
   
   if (!isOnAllowedSite) {
     // On non-allowed sites, force toggle to OFF and disable it (don't update state)
@@ -642,7 +642,7 @@ async function setupCustomizationToggle(): Promise<void> {
     
     // Update local app state
     if (window.appState && window.appState.state) {
-      window.appState.updateState({ isCustomizationEnabled: isEnabled });
+      window.appState.updateState({ customizationToggle: isEnabled });
     }
     updateCustomizationState(isEnabled);
     if (window.backgroundAPI && window.backgroundAPI.saveUserSettings) {
@@ -653,7 +653,7 @@ async function setupCustomizationToggle(): Promise<void> {
         .catch(error => {
           // Revert the toggle state on error
           elements.simpleCustomizationToggle!.checked = !isEnabled;
-          window.appState.updateState({ isCustomizationEnabled: !isEnabled });
+          window.appState.updateState({ customizationToggle: !isEnabled });
           updateCustomizationState(!isEnabled);
         });
     }
@@ -1173,9 +1173,9 @@ async function isCurrentSiteAllowed(): Promise<boolean> {
 }
 
 // Check if we should show custom tags based on customization toggle and current site
-async function shouldShowCustomTagsForCurrentSite(isCustomizationEnabled: boolean): Promise<boolean> {
+async function shouldShowCustomTagsForCurrentSite(customizationToggle: boolean): Promise<boolean> {
   // If customization is enabled, always show custom tags
-  if (isCustomizationEnabled) {
+  if (customizationToggle) {
     return true;
   }
   
@@ -1363,7 +1363,7 @@ async function removeTagFromSimpleMode(tag: string): Promise<void> {
   }
   
   // Check if we should allow custom tag modification
-  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
+  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.customizationToggle);
   if (!shouldShowCustomTags) {
     console.warn('Custom tag modification not allowed: customization disabled');
     return;
@@ -1441,8 +1441,8 @@ async function addTagToSimpleMode(value: string, listType: string): Promise<void
   }
   
   // Check if we should allow custom tag modification
-  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
-  console.log('shouldShowCustomTags:', shouldShowCustomTags, 'customizationEnabled:', state.isCustomizationEnabled);
+  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.customizationToggle);
+  console.log('shouldShowCustomTags:', shouldShowCustomTags, 'customizationEnabled:', state.customizationToggle);
   if (!shouldShowCustomTags) {
     console.warn('Custom tag modification not allowed: customization disabled');
     return;
@@ -1550,7 +1550,7 @@ async function resetSimpleMode(): Promise<void> {
   }
   
   // Check if we should allow custom tag modification
-  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.isCustomizationEnabled);
+  const shouldShowCustomTags = await shouldShowCustomTagsForCurrentSite(state.customizationToggle);
   if (!shouldShowCustomTags) {
     console.warn('Custom tag modification not allowed: customization disabled');
     return;

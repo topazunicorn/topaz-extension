@@ -57,14 +57,17 @@ const POPUP_MESSAGE_TYPES = {
   SEND_FEEDBACK: 'SEND_FEEDBACK'
 };
 
-// Type definitions - duplicated from shared types for popup compatibility
+// Type definitions - Only for background communication, state types are managed by state.ts
 interface Profile {
   profileName: string;
   isEnabled: boolean;
   whitelistTags: string[];
   blacklistTags: string[];
+  customWhitelist?: string[];
+  customBlacklist?: string[];
   allowedWebsites: string[];
   colour: string;
+  isDefault?: boolean;
 }
 
 interface MessageResponse {
@@ -89,8 +92,8 @@ interface ExtensionState {
 
 interface GlobalBlockStats {
   totalBlocked: number;
-  todayBlocked: number;
-  lastReset: string;
+  blockedToday: number;
+  lastBlockedDate: string;
 }
 
 // Interface for message data
@@ -114,6 +117,8 @@ interface BlockStatsResponse {
   globalBlockStats?: GlobalBlockStats;
   error?: string;
 }
+
+// Removed ValidationResult - now managed by state.ts
 
 // Interface for extension state response
 interface ExtensionStateResponse {
@@ -206,8 +211,8 @@ const backgroundAPI = {
     }
   },
   
-  // Save user settings to background
-  async saveUserSettings(settings: Partial<UserSettings>): Promise<MessageResponse> {
+  // Save shared settings to background (popup-only settings managed locally)
+  async saveSharedSettings(settings: { extensionEnabled?: boolean; profiles?: Profile[]; showBlockCounter?: boolean }): Promise<MessageResponse> {
     try {
       const response = await sendMessage({
         type: POPUP_MESSAGE_TYPES.UPDATE_USER_SETTINGS,
@@ -221,6 +226,23 @@ const backgroundAPI = {
     } catch (error: any) {
       return { success: false, error: error.message };
     }
+  },
+
+  // Legacy method - filters settings to only send shared ones
+  async saveUserSettings(settings: Partial<UserSettings>): Promise<MessageResponse> {
+    const sharedSettings: any = {};
+    
+    if (settings.extensionEnabled !== undefined) {
+      sharedSettings.extensionEnabled = settings.extensionEnabled;
+    }
+    if (settings.profiles !== undefined) {
+      sharedSettings.profiles = settings.profiles;
+    }
+    if (settings.showBlockCounter !== undefined) {
+      sharedSettings.showBlockCounter = settings.showBlockCounter;
+    }
+    
+    return this.saveSharedSettings(sharedSettings);
   },
 
   // Toggle extension enabled/disabled
@@ -268,12 +290,14 @@ const backgroundAPI = {
     }
   },
   
-  // Save profile data to background
+  // Background Communication Methods - Only handles persistence, no state management
+  
+  // Save profile data to background (called by state.ts)
   async saveProfiles(profiles: Profile[]): Promise<MessageResponse> {
     try {
       const message: MessageData = {
         type: POPUP_MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
-        profiles: profiles // Send profiles directly, not in data.profileConfigs
+        profiles: profiles
       };
       
       const response = await sendMessage(message);
@@ -287,11 +311,12 @@ const backgroundAPI = {
     }
   },
   
-  // Send heartbeat ping to background
-  async sendHeartbeat(): Promise<MessageResponse & { timestamp?: number }> {
+  // Send heartbeat ping to background with significant changes flag
+  async sendHeartbeat(hasSignificantChanges: boolean = false): Promise<MessageResponse & { timestamp?: number }> {
     try {
       const response = await sendMessage({
-        type: POPUP_MESSAGE_TYPES.HEARTBEAT_PING
+        type: POPUP_MESSAGE_TYPES.HEARTBEAT_PING,
+        hasSignificantChanges: hasSignificantChanges
       });
       
       return { 
@@ -357,23 +382,12 @@ const backgroundAPI = {
     }
   },
 
-  // Fetch global block stats from background
+  // Block stats are now managed locally by popup - this method is deprecated
   async getBlockStats(): Promise<BlockStatsResponse> {
-    try {
-      const response = await sendMessage({
-        type: POPUP_MESSAGE_TYPES.GET_BLOCK_STATS
-      });
-      
-      if (response?.success && response.globalBlockStats) {
-        return { 
-          success: true, 
-          globalBlockStats: response.globalBlockStats as GlobalBlockStats 
-        };
-      }
-      return { success: false, error: 'Failed to fetch global block stats' };
-    } catch (error: any) {
-      return { success: false, error: error.message };
-    }
+    return { 
+      success: false, 
+      error: 'Block stats are now managed locally by popup state manager' 
+    };
   }
 };
 

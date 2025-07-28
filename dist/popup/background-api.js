@@ -110,8 +110,8 @@ const backgroundAPI = {
             return { success: false, error: error.message };
         }
     },
-    // Save user settings to background
-    async saveUserSettings(settings) {
+    // Save shared settings to background (popup-only settings managed locally)
+    async saveSharedSettings(settings) {
         try {
             const response = await sendMessage({
                 type: POPUP_MESSAGE_TYPES.UPDATE_USER_SETTINGS,
@@ -125,6 +125,20 @@ const backgroundAPI = {
         catch (error) {
             return { success: false, error: error.message };
         }
+    },
+    // Legacy method - filters settings to only send shared ones
+    async saveUserSettings(settings) {
+        const sharedSettings = {};
+        if (settings.extensionEnabled !== undefined) {
+            sharedSettings.extensionEnabled = settings.extensionEnabled;
+        }
+        if (settings.profiles !== undefined) {
+            sharedSettings.profiles = settings.profiles;
+        }
+        if (settings.showBlockCounter !== undefined) {
+            sharedSettings.showBlockCounter = settings.showBlockCounter;
+        }
+        return this.saveSharedSettings(sharedSettings);
     },
     // Toggle extension enabled/disabled
     async toggleExtension(enabled) {
@@ -167,12 +181,13 @@ const backgroundAPI = {
             return { success: false, error: error.message };
         }
     },
-    // Save profile data to background
+    // Background Communication Methods - Only handles persistence, no state management
+    // Save profile data to background (called by state.ts)
     async saveProfiles(profiles) {
         try {
             const message = {
                 type: POPUP_MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
-                profiles: profiles // Send profiles directly, not in data.profileConfigs
+                profiles: profiles
             };
             const response = await sendMessage(message);
             return {
@@ -184,11 +199,12 @@ const backgroundAPI = {
             return { success: false, error: error.message };
         }
     },
-    // Send heartbeat ping to background
-    async sendHeartbeat() {
+    // Send heartbeat ping to background with significant changes flag
+    async sendHeartbeat(hasSignificantChanges = false) {
         try {
             const response = await sendMessage({
-                type: POPUP_MESSAGE_TYPES.HEARTBEAT_PING
+                type: POPUP_MESSAGE_TYPES.HEARTBEAT_PING,
+                hasSignificantChanges: hasSignificantChanges
             });
             return {
                 success: response?.type === POPUP_MESSAGE_TYPES.HEARTBEAT_PONG,
@@ -249,23 +265,12 @@ const backgroundAPI = {
             return { success: false, error: error.message };
         }
     },
-    // Fetch global block stats from background
+    // Block stats are now managed locally by popup - this method is deprecated
     async getBlockStats() {
-        try {
-            const response = await sendMessage({
-                type: POPUP_MESSAGE_TYPES.GET_BLOCK_STATS
-            });
-            if (response?.success && response.globalBlockStats) {
-                return {
-                    success: true,
-                    globalBlockStats: response.globalBlockStats
-                };
-            }
-            return { success: false, error: 'Failed to fetch global block stats' };
-        }
-        catch (error) {
-            return { success: false, error: error.message };
-        }
+        return {
+            success: false,
+            error: 'Block stats are now managed locally by popup state manager'
+        };
     }
 };
 // Export for use in other files

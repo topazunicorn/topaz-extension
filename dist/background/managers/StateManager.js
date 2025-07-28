@@ -7,15 +7,10 @@ class StateManager {
         this.eventBus = eventBus;
         this.state = {
             extensionEnabled: true,
-            // COMMENTED OUT: Auth functionality disabled
-            // isAuthenticated: false,
             tabUrls: new Map(),
             tabCooldownMap: new Map(),
             profiles: [],
-            isPowerUserMode: false,
-            customizationToggle: false,
-            showBlockCounter: true,
-            globalBlockStats: { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) } // Global stats instead of per-hostname
+            showBlockCounter: true
         };
         // State snapshots for change detection
         this.profileSnapshot = null;
@@ -36,11 +31,7 @@ class StateManager {
             const result = await chrome.storage.local.get([
                 STORAGE_KEYS.EXTENSION_ENABLED,
                 STORAGE_KEYS.PROFILES,
-                'userSettings', // Load power user mode and customization 
-                'globalBlockStats', // Load global block stats
-                'blockStats' // For migration from old per-hostname stats
-                // COMMENTED OUT: Auth functionality disabled
-                // STORAGE_KEYS.IS_AUTHENTICATED
+                'userSettings' // For migration - only showBlockCounter needed
             ]);
             let needsSave = false;
             // Handle extension enabled state
@@ -51,29 +42,13 @@ class StateManager {
                 this.state.extensionEnabled = true; // Default value
                 needsSave = true;
             }
-            // Handle power user mode
-            if (result.userSettings?.isPowerUserMode !== undefined) {
-                this.state.isPowerUserMode = result.userSettings.isPowerUserMode;
-            }
-            else {
-                this.state.isPowerUserMode = false; // Default value
-                needsSave = true;
-            }
-            // Handle customization toggle
-            if (result.userSettings?.customizationToggle !== undefined) {
-                this.state.customizationToggle = result.userSettings.customizationToggle;
-            }
-            else {
-                this.state.customizationToggle = false; // Default value
-                needsSave = true;
-            }
-            // Handle showBlockCounter
+            // Handle showBlockCounter (migrating from old userSettings)
             if (result.userSettings?.showBlockCounter !== undefined) {
                 this.state.showBlockCounter = result.userSettings.showBlockCounter;
+                needsSave = true; // Need to save in new format
             }
             else {
                 this.state.showBlockCounter = true; // Default value
-                needsSave = true;
             }
             // Handle profiles
             if (result[STORAGE_KEYS.PROFILES] !== undefined && Array.isArray(result[STORAGE_KEYS.PROFILES]) && result[STORAGE_KEYS.PROFILES].length > 0) {
@@ -110,57 +85,15 @@ class StateManager {
                 this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
                 needsSave = true;
             }
-            // Handle globalBlockStats with migration from old per-hostname stats
-            if (result.globalBlockStats && typeof result.globalBlockStats === 'object') {
-                this.state.globalBlockStats = result.globalBlockStats;
-                // Ensure we have all required fields
-                if (!this.state.globalBlockStats.totalBlocked)
-                    this.state.globalBlockStats.totalBlocked = 0;
-                if (!this.state.globalBlockStats.blockedToday)
-                    this.state.globalBlockStats.blockedToday = 0;
-                if (!this.state.globalBlockStats.lastBlockedDate) {
-                    this.state.globalBlockStats.lastBlockedDate = new Date().toISOString().slice(0, 10);
-                    needsSave = true;
-                }
-            }
-            else {
-                // No global stats exist - initialize and migrate from old per-hostname stats if they exist
-                this.state.globalBlockStats = { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) };
-                // Migrate from old per-hostname blockStats if they exist
-                const oldBlockStats = result.blockStats;
-                if (oldBlockStats && typeof oldBlockStats === 'object') {
-                    let totalMigrated = 0;
-                    Object.values(oldBlockStats).forEach((hostStats) => {
-                        if (hostStats && typeof hostStats === 'object') {
-                            totalMigrated += (hostStats.totalBlocked || 0);
-                        }
-                    });
-                    if (totalMigrated > 0) {
-                        this.state.globalBlockStats.totalBlocked = totalMigrated;
-                    }
-                }
-                needsSave = true;
-            }
             // Save defaults to storage if any were missing
             if (needsSave) {
                 await this.saveExtensionState();
             }
-            // Clean up old per-hostname blockStats after migration
-            if (result.blockStats) {
-                try {
-                    await chrome.storage.local.remove('blockStats');
-                }
-                catch (cleanupError) {
-                }
-            }
         }
         catch (error) {
             this.state.extensionEnabled = true;
-            this.state.isPowerUserMode = false;
-            this.state.customizationToggle = false;
             this.state.showBlockCounter = true;
             this.state.profiles = JSON.parse(JSON.stringify(DEFAULT_PROFILES));
-            this.state.globalBlockStats = { totalBlocked: 0, blockedToday: 0, lastBlockedDate: new Date().toISOString().slice(0, 10) };
             try {
                 await this.saveExtensionState();
             }
@@ -176,25 +109,14 @@ class StateManager {
             const dataToSave = {
                 [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
                 [STORAGE_KEYS.PROFILES]: this.state.profiles,
-                userSettings: {
-                    isPowerUserMode: this.state.isPowerUserMode,
-                    customizationToggle: this.state.customizationToggle,
-                    showBlockCounter: this.state.showBlockCounter
-                },
-                globalBlockStats: this.state.globalBlockStats
-                // COMMENTED OUT: Auth functionality disabled
-                // [STORAGE_KEYS.IS_AUTHENTICATED]: this.state.isAuthenticated
+                showBlockCounter: this.state.showBlockCounter
             };
             await chrome.storage.local.set(dataToSave);
-            // Emit state changed event
+            // Emit state changed event with shared states only
             const eventData = {
                 extensionEnabled: this.state.extensionEnabled,
                 profiles: this.state.profiles,
-                isPowerUserMode: this.state.isPowerUserMode,
-                customizationToggle: this.state.customizationToggle,
                 showBlockCounter: this.state.showBlockCounter
-                // COMMENTED OUT: Auth functionality disabled
-                // isAuthenticated: this.state.isAuthenticated
             };
             this.eventBus.emit(EVENTS.STATE_CHANGED, eventData);
         }
@@ -408,17 +330,23 @@ class StateManager {
         return this.state.profiles.filter(profile => profile.isEnabled);
     }
     /**
-     * Get current state snapshot
+     * Get current shared state snapshot
+     */
+    getSharedState() {
+        return {
+            extensionEnabled: this.state.extensionEnabled,
+            profiles: this.state.profiles,
+            showBlockCounter: this.state.showBlockCounter
+        };
+    }
+    /**
+     * Get current state snapshot (legacy method for compatibility)
      */
     getState() {
         return {
             extensionEnabled: this.state.extensionEnabled,
-            // COMMENTED OUT: Auth functionality disabled
-            // isAuthenticated: this.state.isAuthenticated,
             trackedTabs: this.state.tabUrls.size,
             profiles: this.state.profiles,
-            isPowerUserMode: this.state.isPowerUserMode,
-            customizationToggle: this.state.customizationToggle,
             showBlockCounter: this.state.showBlockCounter
         };
     }
@@ -429,8 +357,6 @@ class StateManager {
         // @ts-ignore
         this.stateSnapshot = {
             profiles: JSON.parse(JSON.stringify(this.state.profiles)),
-            isPowerUserMode: this.state.isPowerUserMode,
-            customizationToggle: this.state.customizationToggle,
             showBlockCounter: this.state.showBlockCounter
         };
         // Keep backward compatibility
@@ -439,14 +365,6 @@ class StateManager {
     hasRelevantProfileChanges() {
         if (!this.profileSnapshot || !this.stateSnapshot) {
             return false;
-        }
-        // Check power user mode changes
-        if (this.state.isPowerUserMode !== this.stateSnapshot.isPowerUserMode) {
-            return true;
-        }
-        // Check customization toggle changes
-        if (this.state.customizationToggle !== this.stateSnapshot.customizationToggle) {
-            return true;
         }
         // Check showBlockCounter changes
         if (this.state.showBlockCounter !== this.stateSnapshot.showBlockCounter) {
@@ -485,53 +403,49 @@ class StateManager {
         return false;
     }
     /**
-     * Get all user settings in one call - this encapsulates all loading logic
+     * Get shared settings - only returns states managed by background
      */
-    async getUserSettings() {
+    async getSharedSettings() {
         try {
             // Ensure we have the latest data from storage
             await this.loadExtensionState();
-            const settings = {
+            return {
                 extensionEnabled: this.state.extensionEnabled,
                 profiles: [...this.state.profiles], // Return a copy
-                isPowerUserMode: this.state.isPowerUserMode,
-                customizationToggle: this.state.customizationToggle,
                 showBlockCounter: this.state.showBlockCounter
             };
-            return settings;
         }
         catch (error) {
             throw error;
         }
     }
     /**
-     * Update user settings - handles any settings updates
+     * Legacy method for compatibility - returns shared settings
      */
-    async updateUserSettings(newSettings) {
+    async getUserSettings() {
+        return this.getSharedSettings();
+    }
+    /**
+     * Update shared settings - only handles states managed by background
+     */
+    async updateSharedSettings(newSettings) {
         try {
             let settingsChanged = false;
-            // Handle power user mode update
-            if (newSettings.hasOwnProperty('isPowerUserMode') &&
-                newSettings.isPowerUserMode !== this.state.isPowerUserMode) {
-                this.state.isPowerUserMode = newSettings.isPowerUserMode;
-                settingsChanged = true;
-            }
             // Handle extension enabled state update
             if (newSettings.hasOwnProperty('extensionEnabled') &&
                 newSettings.extensionEnabled !== this.state.extensionEnabled) {
                 this.state.extensionEnabled = newSettings.extensionEnabled;
                 settingsChanged = true;
             }
-            // Handle customization toggle update
-            if (newSettings.hasOwnProperty('customizationToggle') &&
-                newSettings.customizationToggle !== this.state.customizationToggle) {
-                this.state.customizationToggle = newSettings.customizationToggle;
-                settingsChanged = true;
-            }
             // Handle showBlockCounter update
             if (newSettings.hasOwnProperty('showBlockCounter') &&
                 newSettings.showBlockCounter !== this.state.showBlockCounter) {
                 this.state.showBlockCounter = newSettings.showBlockCounter;
+                settingsChanged = true;
+            }
+            // Handle profiles update
+            if (newSettings.hasOwnProperty('profiles') && newSettings.profiles) {
+                this.state.profiles = [...newSettings.profiles];
                 settingsChanged = true;
             }
             // Save to storage if any settings changed
@@ -545,93 +459,29 @@ class StateManager {
         }
     }
     /**
-     * Set power user mode
+     * Legacy method for compatibility
      */
-    async setPowerUserMode(enabled) {
-        try {
-            this.state.isPowerUserMode = enabled;
-            // Save to Chrome storage
-            const userSettings = {
-                isPowerUserMode: enabled,
-                customizationToggle: this.state.customizationToggle,
-                showBlockCounter: this.state.showBlockCounter
-            };
-            await chrome.storage.local.set({ userSettings });
-            // Emit event for any listeners
-            this.eventBus.emit(EVENTS.STATE_CHANGED, {
-                extensionEnabled: this.state.extensionEnabled,
-                profiles: this.state.profiles,
-                isPowerUserMode: this.state.isPowerUserMode,
-                customizationToggle: this.state.customizationToggle,
-                showBlockCounter: this.state.showBlockCounter
-            });
-            return true;
+    async updateUserSettings(newSettings) {
+        // Filter out popup-only settings and only update shared ones
+        const sharedSettings = {};
+        if (newSettings.hasOwnProperty('extensionEnabled')) {
+            sharedSettings.extensionEnabled = newSettings.extensionEnabled;
         }
-        catch (error) {
-            throw error;
+        if (newSettings.hasOwnProperty('showBlockCounter')) {
+            sharedSettings.showBlockCounter = newSettings.showBlockCounter;
         }
+        if (newSettings.hasOwnProperty('profiles')) {
+            sharedSettings.profiles = newSettings.profiles;
+        }
+        return this.updateSharedSettings(sharedSettings);
     }
     /**
-     * Get power user mode state
-     */
-    isPowerUserModeEnabled() {
-        return this.state.isPowerUserMode;
-    }
-    /**
-     * Set customization toggle state
-     */
-    async setCustomizationToggle(enabled) {
-        try {
-            this.state.customizationToggle = enabled;
-            // Save to Chrome storage
-            const userSettings = {
-                isPowerUserMode: this.state.isPowerUserMode,
-                customizationToggle: enabled,
-                showBlockCounter: this.state.showBlockCounter
-            };
-            await chrome.storage.local.set({ userSettings });
-            // Emit event for any listeners
-            this.eventBus.emit(EVENTS.STATE_CHANGED, {
-                extensionEnabled: this.state.extensionEnabled,
-                profiles: this.state.profiles,
-                isPowerUserMode: this.state.isPowerUserMode,
-                customizationToggle: this.state.customizationToggle,
-                showBlockCounter: this.state.showBlockCounter
-            });
-            return true;
-        }
-        catch (error) {
-            throw error;
-        }
-    }
-    /**
-     * Get customization toggle state
-     */
-    isCustomizationToggleEnabled() {
-        return this.state.customizationToggle;
-    }
-    /**
-     * Set show block counter state
+     * Set show block counter state (shared setting)
      */
     async setShowBlockCounter(enabled) {
         try {
             this.state.showBlockCounter = enabled;
-            // Save to Chrome storage
-            const userSettings = {
-                isPowerUserMode: this.state.isPowerUserMode,
-                customizationToggle: this.state.customizationToggle,
-                showBlockCounter: enabled
-            };
-            await chrome.storage.local.set({ userSettings });
-            // Emit event for any listeners
-            this.eventBus.emit(EVENTS.STATE_CHANGED, {
-                extensionEnabled: this.state.extensionEnabled,
-                profiles: this.state.profiles,
-                isPowerUserMode: this.state.isPowerUserMode,
-                customizationToggle: this.state.customizationToggle,
-                showBlockCounter: this.state.showBlockCounter
-            });
-            return true;
+            await this.saveExtensionState();
         }
         catch (error) {
             throw error;
@@ -642,40 +492,6 @@ class StateManager {
      */
     isShowBlockCounterEnabled() {
         return this.state.showBlockCounter;
-    }
-    /**
-     * Increment global block stats
-     * @param {number} count - Number of items blocked (default 1)
-     */
-    async incrementGlobalBlockStats(count = 1) {
-        try {
-            const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-            const stats = this.state.globalBlockStats;
-            // Reset today's count if date changed
-            if (stats.lastBlockedDate !== today) {
-                stats.blockedToday = 0;
-                stats.lastBlockedDate = today;
-            }
-            stats.totalBlocked += count;
-            stats.blockedToday += count;
-            await this.saveExtensionState();
-        }
-        catch (e) { }
-    }
-    /**
-     * Get global block stats object
-     */
-    getGlobalBlockStats() {
-        return { ...this.state.globalBlockStats };
-    }
-    /**
-     * Reset 'blockedToday' stat (e.g. at midnight)
-     */
-    async resetBlockedToday() {
-        const today = new Date().toISOString().slice(0, 10);
-        this.state.globalBlockStats.blockedToday = 0;
-        this.state.globalBlockStats.lastBlockedDate = today;
-        await this.saveExtensionState();
     }
 }
 export default StateManager;

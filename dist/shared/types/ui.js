@@ -1,5 +1,3 @@
 /**
- * User interface and popup state types
- * Manages popup views, edit modes, and UI interactions
- */
-export {};
+ * User interface types (PopupState moved to core.ts)
+ */ 

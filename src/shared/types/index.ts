@@ -6,7 +6,11 @@
 // Core data types and state management
 export type {
   Profile,
+  SharedState,
   ExtensionState,
+  PopupLocalState,
+  PopupState,
+  TempProfileData,
   GlobalBlockStats,
   InternalState
 } from './core.js';
@@ -49,10 +53,7 @@ export type {
   ApiResponse
 } from './api.js';
 
-// User interface and popup
-export type {
-  PopupState
-} from './ui.js';
+// User interface types - PopupState is now in core.ts
 
 // Utility types
 export type {

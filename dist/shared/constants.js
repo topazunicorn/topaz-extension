@@ -61,7 +61,9 @@ export const BACKGROUND_EVENTS = {
 // Storage keys
 export const STORAGE_KEYS = {
     EXTENSION_ENABLED: 'extensionEnabled',
-    PROFILES: 'profiles'
+    PROFILES: 'profiles',
+    POPUP_SETTINGS: 'popupSettings',
+    CONTENT_SETTINGS: 'contentSettings'
 };
 export const CONFIG = {
     STAGING_WEBSITE: 'https://my.topazblock.com',

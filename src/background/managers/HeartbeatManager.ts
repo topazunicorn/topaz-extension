@@ -28,6 +28,9 @@ class HeartbeatManager {
   private readonly HEARTBEAT_TIMEOUT: number;
   private readonly MAX_MISSED_BEATS: number;
   private missedBeats: number;
+  
+  // Significant changes tracking
+  private hasSignificantChanges: boolean;
 
   constructor(eventBus: EventBus, stateManager: StateManager, tabManager: TabManager) {
     this.eventBus = eventBus;
@@ -45,6 +48,10 @@ class HeartbeatManager {
     this.HEARTBEAT_TIMEOUT = 50; // 100ms timeout for response
     this.MAX_MISSED_BEATS = 5; // Allow 3 missed beats before considering popup closed
     this.missedBeats = 0;
+    
+    // Initialize significant changes tracking
+    this.hasSignificantChanges = false;
+    
     this.setupEventListeners();
   }
 
@@ -102,13 +109,34 @@ class HeartbeatManager {
 
     this.isMonitoring = false;
     const tabId = this.popupTabId;
+    const hadSignificantChanges = this.hasSignificantChanges;
+    
     this.popupTabId = null;
     this.missedBeats = 0;
+    this.hasSignificantChanges = false; // Reset for next popup session
 
-    // Emit event
+    // Emit event with significant changes information
     this.eventBus.emit(EVENTS.HEARTBEAT_MONITORING_STOPPED, {
-      tabId
+      tabId,
+      hasSignificantChanges: hadSignificantChanges
     });
+  }
+
+  /**
+   * Set significant changes flag (called from heartbeat handler)
+   */
+  setSignificantChanges(hasChanges: boolean): void {
+    if (hasChanges !== this.hasSignificantChanges) {
+      console.log('[HEARTBEAT] Significant changes flag updated:', hasChanges);
+      this.hasSignificantChanges = hasChanges;
+    }
+  }
+  
+  /**
+   * Get current significant changes status
+   */
+  getSignificantChanges(): boolean {
+    return this.hasSignificantChanges;
   }
 
   /**
