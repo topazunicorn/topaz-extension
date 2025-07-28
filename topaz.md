@@ -367,10 +367,11 @@ The extension communicates with a backend API service for content analysis:
     totalGrids: number,
     grids: [{
       id: string,
-      gridText: string,
+      gridTag: string,
       children: [{
         id: string,
-        text: string
+        text: string,
+        image: string  // URL of largest image in the content, or empty string if none
       }]
     }]
   },

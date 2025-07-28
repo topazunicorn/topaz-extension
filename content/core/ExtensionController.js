@@ -221,10 +221,11 @@ class ExtensionController {
         gridStructure.grids.push({
           id: grid.id,
           totalChildren: childrenToAnalyze.length,
-          gridText: grid.element.innerText,
+          gridTag: getBestAccessibilitySelector(grid.element),
           children: childrenToAnalyze.map(child => ({
             id: child.id,
-            text: child.text
+            text: child.text,
+            image: child.element.largestImage || ""
           }))
         });
       }
@@ -324,10 +325,11 @@ class ExtensionController {
 
         gridStructure.push({
           id: grid.id,
-          gridText: grid.element.innerText,
+          gridTag: getBestAccessibilitySelector(grid.element),
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,
+            image: child.element.largestImage || "",
           })),
         });
       }
@@ -388,10 +390,11 @@ class ExtensionController {
         this.elementEffects.blurElements(childrenToAnalyze);
         gridStructure.push({
           id: currentGrid.id,
-          gridText: currentGrid.element.innerText,
+          gridTag: getBestAccessibilitySelector(currentGrid.element),
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,
+            image: child.element.largestImage || "",
           })),
         });
       }

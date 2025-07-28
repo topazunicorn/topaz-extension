@@ -174,7 +174,8 @@ export const POPUP_EVENTS = {
 // Storage keys
 export const STORAGE_KEYS = {
   EXTENSION_ENABLED: 'extensionEnabled',
-  PROFILES: 'profiles'
+  PROFILES: 'profiles',
+  EXTENSION_VERSION: 'extension_version'
 };
 
 export const CONFIG = {
@@ -187,7 +188,7 @@ export const CONFIG = {
 export const DEFAULT_TAGS = {
   'youtube.com': {
     defaultWhitelist: [],
-    defaultBlacklist: ['anything with very little long term value to a user', 'clickbait/exaggerated titles','TV/movie clips', 'brainrot', 'youtube shorts', 'youtube playables', 'shorts', 'playables']
+    defaultBlacklist: ['low value/quality content','clickbait/exaggerated titles','TV/movie clips', 'brainrot', 'youtube shorts', 'youtube playables', 'shorts', 'playables']
   },
   'twitter.com': {
     defaultWhitelist: [],
@@ -257,7 +258,7 @@ export const DEFAULT_PROFILES = [
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: 'https://my.topazblock.com',
+  BASE_URL: "http://localhost:8000",//'https://my.topazblock.com',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
   FETCH_SEARCH_RESULTS: '/fetch_search_results'
 };

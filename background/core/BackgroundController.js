@@ -3,7 +3,7 @@ import StateManager from '../managers/StateManager.js';
 import TabManager from '../managers/TabManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import HeartbeatManager from '../managers/HeartbeatManager.js';
-import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS, API_CONFIG } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS, API_CONFIG, STORAGE_KEYS } from '../../shared/constants.js';
 
 import API from '../api.js';
 
@@ -32,11 +32,42 @@ class BackgroundController {
    */
   async initialize() {
     try {
+      // Check for version updates and redirect if needed
+      await this.checkVersionUpdate();
+      
       // Initialize state manager
       await this.stateManager.initialize();
     } catch (error) {
 
       throw error;
+    }
+  }
+
+  /**
+   * Check for version updates and redirect user to update page if needed
+   */
+  async checkVersionUpdate() {
+    try {
+      // Get current version from manifest
+      const manifest = chrome.runtime.getManifest();
+      const currentVersion = manifest.version;
+      
+      // Get stored version from chrome storage
+      const result = await chrome.storage.local.get([STORAGE_KEYS.EXTENSION_VERSION]);
+      const storedVersion = result[STORAGE_KEYS.EXTENSION_VERSION];
+      
+      // Check if version is missing or different
+      if (!storedVersion || storedVersion !== currentVersion) {
+        // Store the new version
+        await chrome.storage.local.set({ [STORAGE_KEYS.EXTENSION_VERSION]: currentVersion });
+        
+        // Open update page in new tab
+        const updateUrl = `https://topazblock.com/update/v${currentVersion}`;
+        await chrome.tabs.create({ url: updateUrl });
+      }
+    } catch (error) {
+      // Silently handle errors to not break extension initialization
+      console.warn('Failed to check version update:', error);
     }
   }
 
@@ -746,7 +777,7 @@ class BackgroundController {
           allChildrenWithGridInfo.push({
             child: child,
             gridId: grid.id,
-            gridText: grid.gridText
+            gridTag: grid.gridTag
           });
         });
       }
@@ -768,7 +799,7 @@ class BackgroundController {
         if (!gridMap.has(item.gridId)) {
           gridMap.set(item.gridId, {
             id: item.gridId,
-            gridText: item.gridText,
+            gridTag: item.gridTag,
             children: []
           });
         }

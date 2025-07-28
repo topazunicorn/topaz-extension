@@ -113,10 +113,11 @@ class GridManager {
       const gridData = {
         id: grid.id,
         totalChildren: grid.children.length,
-        gridText: grid.element.innerText,
+        gridTag: getBestAccessibilitySelector(grid.element),
         children: grid.children.map(child => ({
           id: child.id,
-          text: child.text
+          text: child.text,
+          image: child.element.largestImage || ""
         }))
       };
       gridStructure.grids.push(gridData);

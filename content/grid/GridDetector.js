@@ -1,4 +1,3 @@
-
 class GridDetector {
   constructor() {
     this.tagsToIgnore = [];
@@ -10,12 +9,17 @@ class GridDetector {
     this.tagsToIgnore = tags || [];
   }
 
+  /**
+   * Finds all grid-like structures on the page.
+   * @returns {Array<HTMLElement>} An array of grid container elements.
+   */
   findAllGridContainers() {
     // Clear caches at the start of each run to ensure data is not stale
     this.signatureCache.clear();
     this.ancestorCache.clear();
 
-    const foundGrids = new Set();
+    const foundGridElements = new Set();
+
     const allElements = Array.from(document.querySelectorAll("body *"));
 
     // Merge hardcoded tags with user-defined selectors
@@ -30,8 +34,8 @@ class GridDetector {
       }
 
       let isProcessed = false;
-      for (const grid of foundGrids) {
-        if (grid.contains(element)) {
+      for (const gridEl of foundGridElements) {
+        if (gridEl.contains(element)) {
           isProcessed = true;
           break;
         }
@@ -42,7 +46,7 @@ class GridDetector {
       const gridContainer = this.findGridContainer(element);
       if (
         gridContainer &&
-        !foundGrids.has(gridContainer) &&
+        !foundGridElements.has(gridContainer) &&
         this.isGridValid(gridContainer)
       ) {
         // Check if grid container matches any CSS selector to ignore
@@ -50,12 +54,11 @@ class GridDetector {
           continue;
         }
 
-        foundGrids.add(gridContainer);
+        foundGridElements.add(gridContainer);
       }
     }
-
-    const gridsArray = Array.from(foundGrids);
-    return gridsArray;
+    
+    return Array.from(foundGridElements);
   }
 
   findGridContainer(startElement) {
@@ -91,8 +94,6 @@ class GridDetector {
       if (!parent) continue;
 
       // --- Scoring Logic ---
-
-      // 1. Cluster Score: How many siblings have the same structure?
       const siblings = Array.from(parent.children);
       const ourSignature = this.generateDeepSignature(currentNode);
       const matchCount = siblings.filter(
@@ -104,7 +105,6 @@ class GridDetector {
       const clusterStrengthScore =
         Math.min(matchCount, CLUSTER_SCORE_CAP) / CLUSTER_SCORE_CAP;
 
-      // 2. Containment Score: Does this element look like a container?
       const children = Array.from(currentNode.children);
       let containmentScore = 0.5; // Default score
       if (children.length > 0) {
@@ -115,7 +115,6 @@ class GridDetector {
         containmentScore = 1 - simplicityRatio;
       }
 
-      // Combine scores (cluster strength is more important)
       const finalScore = clusterStrengthScore * 0.6 + containmentScore * 0.4;
 
       if (finalScore > highestScore) {
@@ -160,18 +159,13 @@ class GridDetector {
 
   isGridValid(gridElement) {
     if (!gridElement || gridElement.children.length < 2) return false;
-
-    // Merge hardcoded tags with user-defined selectors
     const allSelectorsToIgnore = [
       ...HARDCODED_TAGS_TO_IGNORE,
       ...this.tagsToIgnore
     ];
-
-    // Check if grid element matches any CSS selector to ignore
     if (this.matchesAnySelector(gridElement, allSelectorsToIgnore)) {
       return false;
     }
-
     const childrenWithText = Array.from(gridElement.children).filter(
       (child) => child.innerText && child.innerText.trim().length > 10,
     );
@@ -179,45 +173,78 @@ class GridDetector {
     return childrenWithText.length >= MIN_VALID_CHILDREN;
   }
 
+  /**
+   * Filters the children of a grid container and adds largest image data to each element.
+   * @param {HTMLElement} gridElement - The grid container element.
+   * @returns {Array<HTMLElement>} An array of valid child elements with largestImage property added.
+   */
   getValidGridChildren(gridElement) {
     if (!gridElement || !document.contains(gridElement)) {
       return [];
     }
     const children = Array.from(gridElement.children);
-
-    // Merge hardcoded tags with user-defined selectors
     const allSelectorsToIgnore = [
       ...HARDCODED_TAGS_TO_IGNORE,
       ...this.tagsToIgnore
     ];
-
     const validChildren = [];
 
-    for (let i = 0; i < children.length; i++) {
-      const child = children[i];
-
-      // Check if child matches any CSS selector to ignore
+    for (const child of children) {
       if (this.matchesAnySelector(child, allSelectorsToIgnore)) {
         continue;
       }
-
       /* 
       if (child.offsetParent === null) {
         continue;
       }
       */
-
+      
+      // Find the largest image within this specific child and add it to the element
+      const largestImageSrc = this.findLargestImageInElement(child);
+      child.largestImage = largestImageSrc;
+      
       validChildren.push(child);
     }
 
     return validChildren;
   }
+  
+  /**
+   * (New Helper) Finds the largest image within an element based on its rendered pixel dimensions.
+   * @param {HTMLElement} element - The parent element to search within.
+   * @returns {string | null} The src URL of the largest image, or null if no images are found.
+   */
+  findLargestImageInElement(element) {
+    const images = element.querySelectorAll('img');
+    if (images.length === 0) {
+      return null;
+    }
+
+    let largestImage = null;
+    let maxArea = -1;
+
+    for (const img of images) {
+      // Use getBoundingClientRect to get the rendered size on the page, as it's more
+      // accurate than offsetWidth/Height for elements affected by CSS transforms.
+      const rect = img.getBoundingClientRect();
+      const area = rect.width * rect.height;
+
+      // Ensure the image has a visible area before considering it.
+      if (area > maxArea) {
+        maxArea = area;
+        largestImage = img;
+      }
+    }
+
+    // Return the `src` attribute which contains the image URL.
+    return largestImage ? largestImage.src : null;
+  }
 
   /**
-   * Check if an element matches any of the provided CSS selectors
-   * @param {Element} element - The element to check
-   * @param {Array} selectors - Array of CSS selectors to test against
-   * @returns {boolean} - True if element matches any selector
+   * Check if an element matches any of the provided CSS selectors.
+   * @param {Element} element - The element to check.
+   * @param {Array<string>} selectors - Array of CSS selectors to test against.
+   * @returns {boolean} - True if element matches any selector.
    */
   matchesAnySelector(element, selectors) {
     if (!element || !selectors || selectors.length === 0) {
