@@ -86,11 +86,8 @@ class MessageRouter {
       // Execute handler
       const result = await handler(message, sender);
       
-      // Send response
-      const response = {
-        success: true,
-        ...result
-      };
+      // Send response - use result as-is (handlers should set success)
+      const response = result;
       
       if (messageType === 'EXTENSION_TOGGLED') {
         console.log('[extension toggle debug] MessageRouter: Handler completed, sending response:', response);
@@ -99,12 +96,12 @@ class MessageRouter {
       sendResponse(response);
     } catch (error) {
       if (messageType === 'EXTENSION_TOGGLED') {
-        console.log('[extension toggle debug] MessageRouter: ERROR in handler:', error.message);
+        console.log('[extension toggle debug] MessageRouter: ERROR in handler:', (error as any)?.message);
       }
       
       const errorResponse = {
         success: false,
-        error: error.message || 'Internal error'
+        error: (error as any)?.message || 'Internal error'
       };
       
       sendResponse(errorResponse);
@@ -114,9 +111,9 @@ class MessageRouter {
   /**
    * Send a message to a specific tab
    */
-  async sendToTab(tabId, message) {
+  async sendToTab(tabId: number, message: any) {
     return new Promise((resolve, reject) => {
-      chrome.tabs.sendMessage(tabId, message, (response) => {
+      chrome.tabs.sendMessage(tabId, message, (response: any) => {
         if (chrome.runtime.lastError) {
           reject(new Error(chrome.runtime.lastError.message));
         } else {
@@ -129,7 +126,7 @@ class MessageRouter {
   /**
    * Send a message to all tabs
    */
-  async sendToAllTabs(message) {
+  async sendToAllTabs(message: any) {
     // @ts-ignore
     const tabs = await this.getAllTabs();
     // @ts-ignore
@@ -145,7 +142,7 @@ class MessageRouter {
   /**
    * Send a message to the active tab
    */
-  async sendToActiveTab(message) {
+  async sendToActiveTab(message: any) {
     // @ts-ignore
     const tabs = await this.getActiveTabs();
     // @ts-ignore

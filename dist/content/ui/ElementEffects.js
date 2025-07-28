@@ -1,3 +1,4 @@
+"use strict";
 // @ts-nocheck - Chrome extension content script using global objects
 /**
  * Handles all visual effects and DOM manipulations for elements

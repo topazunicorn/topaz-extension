@@ -49,7 +49,7 @@ class TabManager {
             this.eventBus.emit(EVENTS.TAB_READY, { tabId, url });
         }
         catch (error) {
-            const isContentScriptNotReady = error.message?.includes('Receiving end does not exist');
+            const isContentScriptNotReady = error?.message?.includes('Receiving end does not exist');
             if (isContentScriptNotReady && attempt < maxRetries) {
                 setTimeout(() => {
                     this.enableTab(tabId, url, maxRetries, delay, attempt + 1);
@@ -83,7 +83,7 @@ class TabManager {
             console.log('[extension toggle debug] TabManager: Found', tabsArray.length, 'tabs to message');
         }
         const promises = tabsArray.map(tab => {
-            return this.sendMessageToTab(tab.id, message).catch(error => {
+            return this.sendMessageToTab(tab.id, message).catch((error) => {
                 if (message.type === 'ENABLE' || message.type === 'DISABLE') {
                     console.log('[extension toggle debug] TabManager: Failed to send to tab', tab.id, ':', error.message);
                 }

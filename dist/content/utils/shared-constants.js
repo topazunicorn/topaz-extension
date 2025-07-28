@@ -1,3 +1,4 @@
+"use strict";
 // @ts-nocheck - Chrome extension content script using global objects
 /**
  * Content script constants loader

@@ -1,3 +1,4 @@
+"use strict";
 /**
  * Background Communication API
  * Handles message passing between popup and background script
@@ -51,7 +52,7 @@ async function sendMessage(messageData, timeout = 5000, maxRetries = 3) {
     console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Starting message send, attempt 1/' + (maxRetries + 1));
     console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Message data:', messageData);
     console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Timeout:', timeout, 'ms, Max retries:', maxRetries);
-    let lastError;
+    let lastError = new Error('Unknown error');
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Attempt', attempt + 1, 'of', maxRetries + 1);
         try {

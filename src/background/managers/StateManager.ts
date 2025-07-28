@@ -211,21 +211,21 @@ class StateManager {
   /**
    * Track tab URL
    */
-  setTabUrl(tabId, url) {
+  setTabUrl(tabId: number, url: string) {
     this.state.tabUrls.set(tabId, url);
   }
 
   /**
    * Get tab URL
    */
-  getTabUrl(tabId) {
+  getTabUrl(tabId: number) {
     return this.state.tabUrls.get(tabId);
   }
 
   /**
    * Remove tab tracking
    */
-  removeTab(tabId) {
+  removeTab(tabId: number) {
     this.state.tabUrls.delete(tabId);
     this.state.tabCooldownMap.delete(tabId);
   }
@@ -233,7 +233,7 @@ class StateManager {
   /**
    * Check if URL is from an allowed website
    */
-  isAllowedWebsite(url) {
+  isAllowedWebsite(url: string) {
     if (!url) return false;
 
     try {
@@ -259,12 +259,12 @@ class StateManager {
   /**
    * Get a specific profile by name
    */
-  getProfile(profileName) {
+  getProfile(profileName: string) {
     return this.state.profiles.find(profile => profile.profileName === profileName);
   }
 
 
-  async addProfile(profileData) {
+  async addProfile(profileData: any) {
     if (!profileData.profileName || typeof profileData.profileName !== 'string') {
       throw new Error('Profile name must be a valid string');
     }
@@ -293,7 +293,7 @@ class StateManager {
   /**
    * Update an existing profile
    */
-  async updateProfile(profileName, updates) {
+  async updateProfile(profileName: string, updates: any) {
     const profileIndex = this.state.profiles.findIndex(profile => profile.profileName === profileName);
     
     if (profileIndex === -1) {
@@ -335,7 +335,7 @@ class StateManager {
   /**
    * Delete a profile
    */
-  async deleteProfile(profileName) {
+  async deleteProfile(profileName: string) {
     const profileIndex = this.state.profiles.findIndex(profile => profile.profileName === profileName);
     
     if (profileIndex === -1) {
@@ -352,7 +352,7 @@ class StateManager {
   /**
    * Enable a specific profile
    */
-  async enableProfile(profileName) {
+  async enableProfile(profileName: string) {
     const profile = this.state.profiles.find(p => p.profileName === profileName);
     
     if (!profile) {
@@ -370,7 +370,7 @@ class StateManager {
   /**
    * Disable a specific profile
    */
-  async disableProfile(profileName) {
+  async disableProfile(profileName: string) {
     const profile = this.state.profiles.find(p => p.profileName === profileName);
     
     if (!profile) {
@@ -425,7 +425,7 @@ class StateManager {
       showBlockCounter: this.state.showBlockCounter
     };
     // Keep backward compatibility
-    this.profileSnapshot = this.stateSnapshot.profiles;
+    this.profileSnapshot = this.stateSnapshot?.profiles || null;
   }
 
   hasRelevantProfileChanges() {

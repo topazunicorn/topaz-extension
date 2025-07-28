@@ -2,7 +2,7 @@ import { API_ENDPOINTS, CONFIG } from '../shared/constants.js';
 import type { ApiRequest, ApiResponse } from '../shared/types/api.js';
 import type { GridStructure } from '../shared/types/content.js';
 
-interface AuthHeaders extends Record<string, string> {
+interface AuthHeaders {
   'Content-Type': string;
   'X-Visitor-ID'?: string;
 }
@@ -191,7 +191,7 @@ class API {
 
     const url = `${website}${endpoint}`;
     const defaultOptions: RequestInit = {
-      headers: this.getAuthHeaders(),
+      headers: this.getAuthHeaders() as unknown as HeadersInit,
       credentials: "include" as RequestCredentials,
     };
 
@@ -309,8 +309,8 @@ class API {
       const data = await response.json();
 
       return { success: true, data };
-    } catch (error) {
-      return { success: false, error: error.message };
+    } catch (error: any) {
+      return { success: false, error: error?.message || 'Unknown error' };
     }
   }
 

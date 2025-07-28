@@ -1,3 +1,4 @@
+"use strict";
 // @ts-nocheck - Chrome extension popup using global window objects
 /**
  * Global State Management for Popup

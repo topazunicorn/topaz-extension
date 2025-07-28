@@ -256,7 +256,7 @@ class API {
             return { success: true, data };
         }
         catch (error) {
-            return { success: false, error: error.message };
+            return { success: false, error: error?.message || 'Unknown error' };
         }
     }
 }

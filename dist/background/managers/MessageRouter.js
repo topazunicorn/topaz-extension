@@ -66,11 +66,8 @@ class MessageRouter {
             }
             // Execute handler
             const result = await handler(message, sender);
-            // Send response
-            const response = {
-                success: true,
-                ...result
-            };
+            // Send response - use result as-is (handlers should set success)
+            const response = result;
             if (messageType === 'EXTENSION_TOGGLED') {
                 console.log('[extension toggle debug] MessageRouter: Handler completed, sending response:', response);
             }
@@ -78,11 +75,11 @@ class MessageRouter {
         }
         catch (error) {
             if (messageType === 'EXTENSION_TOGGLED') {
-                console.log('[extension toggle debug] MessageRouter: ERROR in handler:', error.message);
+                console.log('[extension toggle debug] MessageRouter: ERROR in handler:', error?.message);
             }
             const errorResponse = {
                 success: false,
-                error: error.message || 'Internal error'
+                error: error?.message || 'Internal error'
             };
             sendResponse(errorResponse);
         }

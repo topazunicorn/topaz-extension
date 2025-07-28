@@ -23,7 +23,7 @@ class TabManager {
 
     chrome.tabs.onCreated.addListener((tab) => {
       if (tab.url && this.stateManager.isAllowedWebsite(tab.url)) {
-        this.enableTab(tab.id, tab.url);
+        this.enableTab(tab.id!, tab.url);
       }
     });
 
@@ -46,13 +46,13 @@ class TabManager {
     this.eventBus.emit(EVENTS.TAB_REMOVED, { tabId });
   }
 
-  handleTabActivated(activeInfo) {
+  handleTabActivated(activeInfo: any) {
     this.eventBus.emit(EVENTS.TAB_ACTIVATED, activeInfo);
   }
 
   async enableTab(
-    tabId,
-    url = null,
+    tabId: number,
+    url: string | null = null,
     maxRetries = CONFIG.TAB_ENABLE_MAX_RETRIES,
     delay = CONFIG.TAB_ENABLE_RETRY_DELAY,
     attempt = 1
@@ -68,8 +68,8 @@ class TabManager {
       });
       
       this.eventBus.emit(EVENTS.TAB_READY, { tabId, url });
-    } catch (error) {
-      const isContentScriptNotReady = error.message?.includes('Receiving end does not exist');
+    } catch (error: any) {
+      const isContentScriptNotReady = error?.message?.includes('Receiving end does not exist');
       
       if (isContentScriptNotReady && attempt < maxRetries) {
         setTimeout(() => {
@@ -82,9 +82,9 @@ class TabManager {
   /**
    * Send message to a specific tab
    */
-  async sendMessageToTab(tabId, message) {
+  async sendMessageToTab(tabId: number, message: any) {
     return new Promise((resolve, reject) => {
-      chrome.tabs.sendMessage(tabId, message, (response) => {
+      chrome.tabs.sendMessage(tabId, message, (response: any) => {
         if (chrome.runtime.lastError) {
           reject(new Error(chrome.runtime.lastError.message));
         } else {
@@ -108,7 +108,7 @@ class TabManager {
     }
     
     const promises = tabsArray.map(tab => {
-      return this.sendMessageToTab(tab.id, message).catch(error => {
+      return this.sendMessageToTab(tab.id!, message).catch((error: any) => {
         if (message.type === 'ENABLE' || message.type === 'DISABLE') {
           console.log('[extension toggle debug] TabManager: Failed to send to tab', tab.id, ':', error.message);
         }
@@ -151,7 +151,7 @@ class TabManager {
   /**
    * Create a new tab
    */
-  async createTab(url, options = {}) {
+  async createTab(url: string, options: any = {}) {
     return new Promise((resolve) => {
       chrome.tabs.create({ url, ...options }, (tab) => {
         resolve(tab);
@@ -162,7 +162,7 @@ class TabManager {
   /**
    * Update a tab
    */
-  async updateTab(tabId, updateProperties) {
+  async updateTab(tabId: number, updateProperties: any) {
     return new Promise((resolve, reject) => {
       chrome.tabs.update(tabId, updateProperties, (tab) => {
         if (chrome.runtime.lastError) {
@@ -177,7 +177,7 @@ class TabManager {
   /**
    * Get tab by ID
    */
-  async getTab(tabId) {
+  async getTab(tabId: number) {
     return new Promise((resolve, reject) => {
       chrome.tabs.get(tabId, (tab) => {
         if (chrome.runtime.lastError) {
@@ -192,7 +192,7 @@ class TabManager {
   /**
    * Query tabs
    */
-  async queryTabs(queryInfo) {
+  async queryTabs(queryInfo: any) {
     return new Promise((resolve) => {
       chrome.tabs.query(queryInfo, (tabs) => {
         resolve(tabs);

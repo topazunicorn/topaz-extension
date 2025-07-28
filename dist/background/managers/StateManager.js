@@ -360,7 +360,7 @@ class StateManager {
             showBlockCounter: this.state.showBlockCounter
         };
         // Keep backward compatibility
-        this.profileSnapshot = this.stateSnapshot.profiles;
+        this.profileSnapshot = this.stateSnapshot?.profiles || null;
     }
     hasRelevantProfileChanges() {
         if (!this.profileSnapshot || !this.stateSnapshot) {

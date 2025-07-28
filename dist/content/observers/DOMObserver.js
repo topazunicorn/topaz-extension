@@ -1,3 +1,4 @@
+"use strict";
 // @ts-nocheck - Chrome extension content script using global objects
 /**
  * DOMObserver handles DOM mutation observation for dynamic content detection
