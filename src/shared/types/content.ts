@@ -6,7 +6,7 @@
 export interface GridChild {
   id: string;
   text: string;
-  element?: Element;
+  element?: HTMLElement;
 }
 
 export interface GridData {

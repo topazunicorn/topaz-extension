@@ -1,3 +1,4 @@
+// @ts-nocheck - Chrome extension content script using global objects
 /**
  * Manages toast notifications for blocked content
  */
@@ -9,7 +10,18 @@ class NotificationManager {
         this.blockedCount = 0;
         this.counterAnimationFrame = null;
         this.enabled = true;
+        this.notificationElement = null;
+        this.notificationTimeout = null;
+        this.fadeTimeout = null;
+        this.blockedCount = 0;
+        this.counterAnimationFrame = null;
+        this.enabled = true;
     }
+    /**
+     * Show notification with blocked count
+     * @param count - Number of items blocked
+     * @param startValue - Starting value for counter animation
+     */
     show(count, startValue = null) {
         if (!this.enabled)
             return;
@@ -21,7 +33,9 @@ class NotificationManager {
         document.body.appendChild(this.notificationElement);
         // Trigger animation after DOM insertion
         setTimeout(() => {
-            this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_VISIBLE);
+            if (!this.notificationElement)
+                return;
+            this.notificationElement.classList.add(window.TopazContent.CSS_CLASSES.NOTIFICATION_VISIBLE);
             const counterElement = this.notificationElement.querySelector('.topaz-notification-counter');
             if (counterElement) {
                 // Ensure values are valid and non-negative
@@ -34,18 +48,18 @@ class NotificationManager {
     }
     /**
      * Update notification with additional blocked count
-     * @param {number} additionalCount - Additional items blocked
+     * @param additionalCount - Additional items blocked
      */
     update(additionalCount) {
         if (!this.notificationElement)
             return;
         const counterElement = this.notificationElement.querySelector('.topaz-notification-counter');
         if (counterElement) {
-            const currentDisplayValue = Math.max(0, parseInt(counterElement.textContent) || 0);
+            const currentDisplayValue = Math.max(0, parseInt(counterElement.textContent || '0') || 0);
             const targetValue = Math.max(0, this.blockedCount);
             this.animateCounter(counterElement, currentDisplayValue, targetValue);
         }
-        this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_VISIBLE);
+        this.notificationElement.classList.add(window.TopazContent.CSS_CLASSES.NOTIFICATION_VISIBLE);
         this.resetNotificationTimeout();
         this.resetFadeTimeout();
     }
@@ -55,8 +69,8 @@ class NotificationManager {
     hide() {
         if (!this.notificationElement)
             return;
-        this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_HIDING);
-        this.notificationElement.classList.remove(CSS_CLASSES.NOTIFICATION_VISIBLE);
+        this.notificationElement.classList.add(window.TopazContent.CSS_CLASSES.NOTIFICATION_HIDING);
+        this.notificationElement.classList.remove(window.TopazContent.CSS_CLASSES.NOTIFICATION_VISIBLE);
         setTimeout(() => {
             if (this.notificationElement && this.notificationElement.parentNode) {
                 this.notificationElement.parentNode.removeChild(this.notificationElement);
@@ -71,7 +85,7 @@ class NotificationManager {
     }
     /**
      * Update blocked count and show notification
-     * @param {number} delta - Number to add to blocked count
+     * @param delta - Number to add to blocked count
      */
     incrementBlockedCount(delta) {
         // Validate delta is a positive integer
@@ -86,11 +100,11 @@ class NotificationManager {
     }
     /**
      * Create notification DOM element
-     * @returns {HTMLElement} Notification element
+     * @returns Notification element
      */
     createNotificationElement() {
         const notification = document.createElement('div');
-        notification.className = CSS_CLASSES.NOTIFICATION;
+        notification.className = window.TopazContent.CSS_CLASSES.NOTIFICATION;
         notification.addEventListener('click', () => this.hide());
         notification.addEventListener('mouseover', () => this.hide());
         const content = document.createElement('div');
@@ -104,9 +118,9 @@ class NotificationManager {
     }
     /**
      * Animate counter from start to end value
-     * @param {HTMLElement} element - Counter element
-     * @param {number} startValue - Starting value
-     * @param {number} endValue - Ending value
+     * @param element - Counter element
+     * @param startValue - Starting value
+     * @param endValue - Ending value
      */
     animateCounter(element, startValue, endValue) {
         if (this.counterAnimationFrame) {
@@ -114,11 +128,11 @@ class NotificationManager {
             this.counterAnimationFrame = null;
         }
         if (startValue === endValue) {
-            element.textContent = endValue;
+            element.textContent = endValue.toString();
             return;
         }
         const incrementSize = Math.abs(endValue - startValue);
-        const duration = incrementSize <= 3 ? TIMINGS.COUNTER_ANIMATION_SHORT : TIMINGS.COUNTER_ANIMATION_LONG;
+        const duration = incrementSize <= 3 ? window.TopazContent.TIMINGS.COUNTER_ANIMATION_SHORT : window.TopazContent.TIMINGS.COUNTER_ANIMATION_LONG;
         const startTime = performance.now();
         const updateCounter = (currentTime) => {
             const elapsed = currentTime - startTime;
@@ -126,14 +140,14 @@ class NotificationManager {
             const easedProgress = incrementSize <= 3
                 ? 1 - Math.pow(1 - progress, 2)
                 : 1 - Math.pow(1 - progress, 3);
-            const prevValue = parseInt(element.textContent) || 0;
+            const prevValue = parseInt(element.textContent || '0') || 0;
             const currentValue = Math.round(startValue + (endValue - startValue) * easedProgress);
             if (currentValue !== prevValue && currentValue !== startValue) {
-                element.classList.remove(CSS_CLASSES.NOTIFICATION_COUNTER_POP);
+                element.classList.remove(window.TopazContent.CSS_CLASSES.NOTIFICATION_COUNTER_POP);
                 element.style.transform = 'scale(1.4)';
                 element.style.color = '#ffb74d';
                 void element.offsetWidth;
-                element.classList.add(CSS_CLASSES.NOTIFICATION_COUNTER_POP);
+                element.classList.add(window.TopazContent.CSS_CLASSES.NOTIFICATION_COUNTER_POP);
                 setTimeout(() => {
                     if (element && document.contains(element)) {
                         element.style.transform = '';
@@ -141,12 +155,12 @@ class NotificationManager {
                     }
                 }, 600);
             }
-            element.textContent = currentValue;
+            element.textContent = currentValue.toString();
             if (progress < 1) {
                 this.counterAnimationFrame = requestAnimationFrame(updateCounter);
             }
             else {
-                element.textContent = endValue;
+                element.textContent = endValue.toString();
                 this.counterAnimationFrame = null;
             }
         };
@@ -164,11 +178,11 @@ class NotificationManager {
             this.hide();
             // Reset the counter after auto-hide so next notification starts fresh
             this.blockedCount = 0;
-        }, TIMINGS.NOTIFICATION_DISPLAY);
+        }, window.TopazContent.TIMINGS.NOTIFICATION_DISPLAY);
         this.resetFadeTimeout();
         if (this.notificationElement &&
-            this.notificationElement.classList.contains(CSS_CLASSES.NOTIFICATION_FADED)) {
-            this.notificationElement.classList.remove(CSS_CLASSES.NOTIFICATION_FADED);
+            this.notificationElement.classList.contains(window.TopazContent.CSS_CLASSES.NOTIFICATION_FADED)) {
+            this.notificationElement.classList.remove(window.TopazContent.CSS_CLASSES.NOTIFICATION_FADED);
         }
     }
     /**
@@ -180,19 +194,19 @@ class NotificationManager {
             this.fadeTimeout = null;
         }
         if (this.notificationElement &&
-            this.notificationElement.classList.contains(CSS_CLASSES.NOTIFICATION_FADED)) {
-            this.notificationElement.classList.remove(CSS_CLASSES.NOTIFICATION_FADED);
+            this.notificationElement.classList.contains(window.TopazContent.CSS_CLASSES.NOTIFICATION_FADED)) {
+            this.notificationElement.classList.remove(window.TopazContent.CSS_CLASSES.NOTIFICATION_FADED);
         }
         this.fadeTimeout = setTimeout(() => {
             if (this.notificationElement) {
-                this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_FADED);
+                this.notificationElement.classList.add(window.TopazContent.CSS_CLASSES.NOTIFICATION_FADED);
             }
-        }, TIMINGS.NOTIFICATION_FADE);
+        }, window.TopazContent.TIMINGS.NOTIFICATION_FADE);
     }
     /**
      * Show error notification with message
-     * @param {string} errorMessage - Error message to display
-     * @param {string} errorType - Type of error for styling
+     * @param errorMessage - Error message to display
+     * @param errorType - Type of error for styling
      */
     showError(errorMessage, errorType = 'general') {
         if (!this.enabled)
@@ -204,26 +218,34 @@ class NotificationManager {
         document.body.appendChild(this.notificationElement);
         // Trigger animation after DOM insertion
         setTimeout(() => {
-            this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_VISIBLE);
+            if (!this.notificationElement)
+                return;
+            this.notificationElement.classList.add(window.TopazContent.CSS_CLASSES.NOTIFICATION_VISIBLE);
         }, 10);
         // Set longer timeout for error messages
         this.notificationTimeout = setTimeout(() => {
             this.hide();
-        }, TIMINGS.NOTIFICATION_DISPLAY * 2); // Double the normal display time for errors
+        }, window.TopazContent.TIMINGS.NOTIFICATION_DISPLAY * 2); // Double the normal display time for errors
         this.resetFadeTimeout();
     }
+    /**
+     * Create error notification DOM element
+     * @param errorMessage - Error message to display
+     * @param errorType - Type of error for styling
+     * @returns Error notification element
+     */
     createErrorNotificationElement(errorMessage, errorType) {
         const notification = document.createElement('div');
-        notification.className = `${CSS_CLASSES.NOTIFICATION} ${CSS_CLASSES.NOTIFICATION_ERROR}`;
+        notification.className = `${window.TopazContent.CSS_CLASSES.NOTIFICATION} ${window.TopazContent.CSS_CLASSES.NOTIFICATION_ERROR}`;
         notification.addEventListener('click', () => this.hide());
         notification.addEventListener('mouseover', () => this.hide());
         const content = document.createElement('div');
         content.className = 'topaz-notification-content';
         const title = document.createElement('div');
-        title.className = `topaz-notification-title ${CSS_CLASSES.NOTIFICATION_ERROR_TITLE}`;
+        title.className = `topaz-notification-title ${window.TopazContent.CSS_CLASSES.NOTIFICATION_ERROR_TITLE}`;
         title.textContent = 'Topaz Error';
         const message = document.createElement('div');
-        message.className = CSS_CLASSES.NOTIFICATION_ERROR_MESSAGE;
+        message.className = window.TopazContent.CSS_CLASSES.NOTIFICATION_ERROR_MESSAGE;
         message.textContent = errorMessage;
         content.appendChild(title);
         content.appendChild(message);
@@ -245,7 +267,7 @@ class NotificationManager {
     }
     /**
      * Set whether notifications are enabled
-     * @param {boolean} enabled - Whether to show notifications
+     * @param enabled - Whether to show notifications
      */
     setEnabled(enabled) {
         this.enabled = enabled;
@@ -261,3 +283,6 @@ class NotificationManager {
         this.clearTimeouts();
     }
 }
+// Make NotificationManager available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.NotificationManager = NotificationManager;

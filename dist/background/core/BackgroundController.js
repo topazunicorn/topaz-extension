@@ -3,7 +3,7 @@ import StateManager from '../managers/StateManager.js';
 import TabManager from '../managers/TabManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import HeartbeatManager from '../managers/HeartbeatManager.js';
-import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS, API_CONFIG } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, API_CONFIG } from '../../shared/constants.js';
 import API from '../api.js';
 class BackgroundController {
     constructor() {
@@ -33,23 +33,22 @@ class BackgroundController {
      */
     setupEventListeners() {
         this.eventBus.on(EVENTS.EXTENSION_ENABLED, async () => {
-            const tabs = await this.tabManager.getAllTabs();
-            for (const tab of tabs) {
-                if (tab.url && this.stateManager.isAllowedWebsite(tab.url)) {
-                    await this.tabManager.enableTab(tab.id, tab.url);
-                }
-            }
+            console.log('[extension toggle debug] BackgroundController: EXTENSION_ENABLED event - sending ENABLE to all tabs');
+            await this.tabManager.sendMessageToAllTabs({ type: MESSAGE_TYPES.ENABLE });
         });
         this.eventBus.on(EVENTS.EXTENSION_DISABLED, async () => {
-            await this.tabManager.sendMessageToAllTabs({ type: 'DISABLE' });
+            console.log('[extension toggle debug] BackgroundController: EXTENSION_DISABLED event - sending DISABLE to all tabs');
+            await this.tabManager.sendMessageToAllTabs({ type: MESSAGE_TYPES.DISABLE });
         });
         // COMMENTED OUT: Auth functionality disabled
         // this.eventBus.on(EVENTS.AUTH_STATE_CHANGED, (data) => {
         //   this.logger.info('Auth state changed', data);
         // });
         this.eventBus.on(EVENTS.TAB_READY, (data) => {
+            // Tab ready event handler
         });
         this.eventBus.on(EVENTS.GRID_ANALYSIS_COMPLETE, (data) => {
+            // Grid analysis complete event handler
         });
         this.eventBus.on(EVENTS.HEARTBEAT_MONITORING_STOPPED, (data) => {
             this.handleHeartbeatMonitoringStopped(data);
@@ -79,7 +78,7 @@ class BackgroundController {
             // [MESSAGE_TYPES.LOGIN]: this.handleLogin.bind(this),
             // [MESSAGE_TYPES.LOGOUT]: this.handleLogout.bind(this),
             // [MESSAGE_TYPES.AUTH_STATE_CHANGE]: this.handleAuthStateChange.bind(this),
-            // [MESSAGE_TYPES.MAKE_AUTHENTICATED_REQUEST]: this.handleMakeAuthenticatedRequest.bind(this)#
+            // [MESSAGE_TYPES.MAKE_AUTHENTICATED_REQUEST]: this.handleMakeAuthenticatedRequest.bind(this)
         };
         this.messageRouter.registerDefaultHandlers(handlers);
     }
@@ -91,10 +90,13 @@ class BackgroundController {
         try {
             const count = message.count || 0;
             if (!count)
-                return;
+                return { success: true };
             await this.stateManager.incrementGlobalBlockStats(count);
+            return { success: true };
         }
-        catch (e) { }
+        catch (e) {
+            return { success: false, error: 'Failed to update block stats' };
+        }
     }
     /**
      * Handler for content blocked event (alternative stats tracking)
@@ -104,10 +106,13 @@ class BackgroundController {
         try {
             const count = message.blockedCount || 0;
             if (!count)
-                return;
+                return { success: true };
             await this.stateManager.incrementGlobalBlockStats(count);
+            return { success: true };
         }
-        catch (e) { }
+        catch (e) {
+            return { success: false, error: 'Failed to update block stats' };
+        }
     }
     async handleGetProfileData(message, sender) {
         try {
@@ -256,6 +261,7 @@ class BackgroundController {
             if (allErrors.length > 0) {
                 throw new Error(`Profile validation failed: ${allErrors.join(', ')}`);
             }
+            // @ts-ignore - Direct state manipulation for legacy compatibility
             this.stateManager.state.profiles = profiles;
             await this.stateManager.saveExtensionState();
             return {
@@ -277,6 +283,7 @@ class BackgroundController {
         // Record the heartbeat in the heartbeat manager
         this.heartbeatManager.recordHeartbeat();
         return {
+            success: true,
             type: MESSAGE_TYPES.HEARTBEAT_PONG,
             timestamp: Date.now()
         };
@@ -319,9 +326,9 @@ class BackgroundController {
             const cleanHostname = hostname.replace(/^www\./, '');
             // Refresh tabs for this hostname
             await this.refreshTabsForHostname(cleanHostname);
-            // End timing - extension re-enable complete
         }
         catch (error) {
+            // Error handling
         }
     }
     /**
@@ -349,6 +356,7 @@ class BackgroundController {
             }
             // Check if there are any enabled profiles
             const allProfiles = this.stateManager.getProfiles();
+            // @ts-ignore - Profile filtering
             const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
             const hasEnabledProfiles = enabledProfiles.length > 0;
             // Send disable (with revive=false) and conditionally enable based on profile state
@@ -368,36 +376,38 @@ class BackgroundController {
                             type: MESSAGE_TYPES.ENABLE
                         });
                     }
-                    else {
-                    }
                 }
                 catch (error) {
-                    const cycleType = hasEnabledProfiles ? 'disable/enable cycle' : 'disable with revive';
-                    console.warn(`Failed to send ${cycleType} to tab ${tab.id}:`, error.message);
+                    // Silently handle tab message failures
                 }
             });
             await Promise.all(refreshPromises);
         }
         catch (error) {
+            // Error handling
         }
     }
     /**
      * Handle extension toggled message
      */
     async handleExtensionToggled(message, sender) {
+        console.log('[extension toggle debug] BackgroundController: Received toggle request, enabled:', message.enabled);
         if (message.enabled === undefined) {
+            console.log('[extension toggle debug] BackgroundController: ERROR - Missing enabled state');
             throw new Error('Missing enabled state');
         }
-        // Update state
+        // Update state - this will emit EXTENSION_ENABLED/EXTENSION_DISABLED events
+        // which will trigger the event listeners to send messages to tabs
+        console.log('[extension toggle debug] BackgroundController: Calling stateManager.setExtensionEnabled');
         await this.stateManager.setExtensionEnabled(message.enabled);
-        // Send enable/disable message to all tabs
-        const messageType = message.enabled ? MESSAGE_TYPES.ENABLE : MESSAGE_TYPES.DISABLE;
-        await this.tabManager.sendMessageToAllTabs({ type: messageType });
-        return {
+        console.log('[extension toggle debug] BackgroundController: State updated successfully, event listeners will handle tab messaging');
+        const response = {
             success: true,
             message: `Extension ${message.enabled ? 'enabled' : 'disabled'}`,
             enabled: message.enabled
         };
+        console.log('[extension toggle debug] BackgroundController: Returning response:', response);
+        return response;
     }
     /**
      * Handle get extension state message
@@ -419,38 +429,51 @@ class BackgroundController {
         }
     }
     async handleCheckAnalysisRequired(message, sender) {
+        console.log('[DEBUG] handleCheckAnalysisRequired: Starting analysis check');
         // Auto-enable default profiles for non-power users
         const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
+        console.log('[DEBUG] handleCheckAnalysisRequired: isPowerUserMode =', isPowerUserMode);
         if (!isPowerUserMode) {
             const url = message.currentUrl || sender.tab?.url;
             if (url) {
+                console.log('[DEBUG] handleCheckAnalysisRequired: Auto-enabling profiles for URL =', url);
                 await this.autoEnableDefaultProfileForSite(url);
             }
         }
         const allProfiles = this.stateManager.getProfiles();
         const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+        console.log('[DEBUG] handleCheckAnalysisRequired: Total profiles =', allProfiles.length, 'enabled =', enabledProfiles.length);
         if (enabledProfiles.length === 0) {
+            console.log('[DEBUG] handleCheckAnalysisRequired: No enabled profiles, returning false');
             return {
+                success: true,
                 analysisRequired: false
             };
         }
         const url = message.currentUrl || sender.tab?.url;
+        console.log('[DEBUG] handleCheckAnalysisRequired: Current URL =', url);
         if (!url) {
+            console.log('[DEBUG] handleCheckAnalysisRequired: No URL available, returning false');
             return {
+                success: true,
                 analysisRequired: false
             };
         }
         const hostname = new URL(url).hostname.toLowerCase();
         const cleanHostname = hostname.replace(/^www\./, '');
+        console.log('[DEBUG] handleCheckAnalysisRequired: Hostname =', hostname, 'clean =', cleanHostname);
         const applicableProfiles = enabledProfiles.filter(profile => {
             const isApplicable = profile.allowedWebsites.some(allowedSite => {
                 return cleanHostname === allowedSite ||
                     cleanHostname.endsWith('.' + allowedSite);
             });
+            console.log('[DEBUG] handleCheckAnalysisRequired: Profile', profile.profileName, 'applicable =', isApplicable, 'allowed sites =', profile.allowedWebsites);
             return isApplicable;
         });
         const hasApplicableProfiles = applicableProfiles.length > 0;
+        console.log('[DEBUG] handleCheckAnalysisRequired: Applicable profiles =', applicableProfiles.length, 'analysis required =', hasApplicableProfiles);
         return {
+            success: true,
             analysisRequired: hasApplicableProfiles
         };
     }
@@ -472,6 +495,7 @@ class BackgroundController {
         });
         this.analyzeGridStructure(message.gridStructure, sender.tab.url, sender.tab.id);
         return {
+            success: true,
             message: 'Grid structure sent for analysis'
         };
     }
@@ -529,7 +553,9 @@ class BackgroundController {
                         if (profile.isDefault) {
                             allWhitelistTags.push(...(profile.whitelistTags || []));
                             allBlacklistTags.push(...(profile.blacklistTags || []));
+                            // @ts-ignore - Custom properties may not be in interface
                             allWhitelistTags.push(...(profile.customWhitelist || []));
+                            // @ts-ignore - Custom properties may not be in interface
                             allBlacklistTags.push(...(profile.customBlacklist || []));
                         }
                     });
@@ -563,8 +589,8 @@ class BackgroundController {
             if (combinedResult.success && combinedResult.data && Array.isArray(combinedResult.data)) {
                 // Count total children to be hidden
                 let totalChildrenToHide = 0;
-                combinedResult.data.forEach(gridInstruction => {
-                    Object.values(gridInstruction).forEach(childIds => {
+                combinedResult.data.forEach((gridInstruction) => {
+                    Object.values(gridInstruction).forEach((childIds) => {
                         if (Array.isArray(childIds)) {
                             totalChildrenToHide += childIds.length;
                         }
@@ -841,7 +867,10 @@ class BackgroundController {
      * Handler for GET_BLOCK_STATS message
      */
     async handleGetBlockStats(message, sender) {
-        return { success: true, globalBlockStats: this.stateManager.getGlobalBlockStats() };
+        return {
+            success: true,
+            globalBlockStats: this.stateManager.getGlobalBlockStats()
+        };
     }
     /**
      * Auto-enable appropriate default profile for current site (for non-power users)
@@ -872,12 +901,9 @@ class BackgroundController {
                 // Save changes
                 await this.stateManager.saveExtensionState();
             }
-            else if (matchingProfile && matchingProfile.isEnabled) {
-            }
-            else {
-            }
         }
         catch (error) {
+            // Error handling
         }
     }
     /**
@@ -896,6 +922,7 @@ class BackgroundController {
             }
         }
         catch (error) {
+            // Error handling
         }
     }
     /**

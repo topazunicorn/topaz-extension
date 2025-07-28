@@ -55,6 +55,8 @@ npm run dev
 
 ### Extension Architecture Overview
 
+IMPORTANT INFORMATION: NEVER MODIFY DIST, ONLY EVER MODIFY THE src/ folder
+
 This Chrome extension uses **Manifest V3** with a modular architecture spanning three main contexts:
 
 #### **Context Structure**
@@ -65,21 +67,21 @@ This Chrome extension uses **Manifest V3** with a modular architecture spanning 
 #### **Core Systems**
 
 **Event-Driven Architecture**
-- **EventBus** (`src/background/core/EventBus.js`, `src/content/core/EventBus.js`): Decoupled communication within each context
-- **MessageRouter** (`src/background/managers/MessageRouter.js`): Cross-context message routing with registered handlers
-- **MessageHandler** (`src/content/messaging/MessageHandler.js`): Content script message handling
+- **EventBus** (`src/background/core/EventBus.ts`, `src/content/core/EventBus.ts`): Decoupled communication within each context
+- **MessageRouter** (`src/background/managers/MessageRouter.ts`): Cross-context message routing with registered handlers
+- **MessageHandler** (`src/content/messaging/MessageHandler.ts`): Content script message handling
 
 **State Management**
-- **StateManager** (`src/background/managers/StateManager.js`): Centralized state with Chrome storage persistence
+- **StateManager** (`src/background/managers/StateManager.ts`): Centralized state with Chrome storage persistence
 - **AppState** (popup): Local state management for UI interactions
 - **Chrome Storage**: Extension state, user profiles, and settings persistence
 
 **Content Analysis Pipeline**
-1. **GridDetector** (`src/content/grid/GridDetector.js`): Identifies content containers on social media pages
-2. **GridManager** (`src/content/grid/GridManager.js`): Manages detected grids and their children
-3. **ContentFingerprint** (`src/content/grid/ContentFingerprint.js`): Tracks analyzed content to prevent re-analysis
+1. **GridDetector** (`src/content/grid/GridDetector.ts`): Identifies content containers on social media pages
+2. **GridManager** (`src/content/grid/GridManager.ts`): Manages detected grids and their children
+3. **ContentFingerprint** (`src/content/grid/ContentFingerprint.ts`): Tracks analyzed content to prevent re-analysis
 4. **Background Analysis**: Grid structures sent to backend for AI-powered filtering decisions
-5. **ElementEffects** (`src/content/ui/ElementEffects.js`): Applies hiding/blurring effects based on analysis results
+5. **ElementEffects** (`src/content/ui/ElementEffects.ts`): Applies hiding/blurring effects based on analysis results
 
 #### **Supported Platforms**
 
@@ -90,7 +92,7 @@ The extension targets specific social media platforms with site-specific configu
 - **LinkedIn** (`linkedin.com`): Feed posts and professional content
 - **Reddit** (`reddit.com`): Homepage posts, subreddit content, search results
 
-Site-specific behavior is controlled through **ConfigManager** (`src/content/core/ConfigManager.js`) using configuration files.
+Site-specific behavior is controlled through **ConfigManager** (`src/content/core/ConfigManager.ts`) using configuration files.
 
 #### **Profile System**
 
@@ -116,7 +118,7 @@ Grid Detection → Analysis → Filtering Instructions
 DOM Updates ← Message Router ← Response Processing
 ```
 
-**Message Types** (defined in `src/shared/constants.js`):
+**Message Types** (defined in `src/shared/constants.ts`):
 - `ANALYZE_GRID_STRUCTURE`: Send detected content grids for AI analysis
 - `HIDE_GRID_CHILDREN`: Apply filtering results to hide specific content
 - `CHECK_ANALYSIS_REQUIRED`: Verify if current site needs content analysis
@@ -134,31 +136,33 @@ DOM Updates ← Message Router ← Response Processing
 ### File Organization
 
 #### **Background Context** (`src/background/`)
-- `background.js`: Entry point and service worker initialization
-- `core/BackgroundController.js`: Main controller orchestrating all background functionality
-- `managers/StateManager.js`: Extension state and Chrome storage management
-- `managers/TabManager.js`: Chrome tabs API interactions and tab state tracking
-- `managers/MessageRouter.js`: Message routing between contexts with handler registration
-- `managers/HeartbeatManager.js`: Popup connection monitoring and change detection
-- `api.js`: HTTP client for backend API communication
+- `background.ts`: Entry point and service worker initialization
+- `core/BackgroundController.ts`: Main controller orchestrating all background functionality
+- `managers/StateManager.ts`: Extension state and Chrome storage management
+- `managers/TabManager.ts`: Chrome tabs API interactions and tab state tracking
+- `managers/MessageRouter.ts`: Message routing between contexts with handler registration
+- `managers/HeartbeatManager.ts`: Popup connection monitoring and change detection
+- `api.ts`: HTTP client for backend API communication
 
 #### **Content Scripts** (`src/content/`)
-- `index.js`: Content script entry point and initialization
-- `core/ExtensionController.js`: Main content script controller
-- `grid/GridDetector.js`: Social media content grid detection algorithms
-- `grid/GridManager.js`: Grid state management and element tracking
-- `grid/ContentFingerprint.js`: Content deduplication and re-analysis prevention
-- `ui/ElementEffects.js`: DOM manipulation for hiding/showing content
-- `ui/NotificationManager.js`: Toast notifications for user feedback
-- `observers/DOMObserver.js`: Mutation observer for dynamic content detection
+- `index.ts`: Content script entry point and initialization
+- `core/ExtensionController.ts`: Main content script controller
+- `core/ConfigManager.ts`: Site-specific configuration management
+- `grid/GridDetector.ts`: Social media content grid detection algorithms
+- `grid/GridManager.ts`: Grid state management and element tracking
+- `grid/ContentFingerprint.ts`: Content deduplication and re-analysis prevention
+- `ui/ElementEffects.ts`: DOM manipulation for hiding/showing content
+- `ui/NotificationManager.ts`: Toast notifications for user feedback
+- `observers/DOMObserver.ts`: Mutation observer for dynamic content detection
+- `messaging/MessageHandler.ts`: Content script message handling
 - `config.json`: Site-specific configuration for different platforms
 
 #### **Popup Interface** (`src/popup/`)
 - `popup.html`: Extension popup HTML structure
-- `popup.js`: Main popup initialization and event handling
-- `ui.js`: UI rendering and component management
-- `state.js`: Local popup state management
-- `background-api.js`: Background script communication wrapper
+- `popup.ts`: Main popup initialization and event handling
+- `ui.ts`: UI rendering and component management
+- `state.ts`: Local popup state management
+- `background-api.ts`: Background script communication wrapper
 
 #### **Shared Code** (`src/shared/`)
 - `constants.ts`: Message types, events, configuration constants, and default profiles
@@ -213,16 +217,17 @@ The project uses TypeScript with ES2020 target and ESNext modules:
 **✅ Completed Conversions:**
 - Core infrastructure: EventBus, StateManager, MessageRouter
 - Shared types system with organized folder structure
-- Background API client
+- Background API client and BackgroundController
+- Background managers (TabManager, HeartbeatManager)
+- Content script core (ExtensionController, ConfigManager)
+- Content grid system (GridDetector, GridManager, ContentFingerprint) 
+- Content UI components (ElementEffects, NotificationManager)
+- Content messaging and observers
 - Build system with automated asset copying
 
-**🚧 In Progress:**
-- Background script managers (TabManager, HeartbeatManager)
-- BackgroundController main entry point
-
 **📋 Remaining:**
-- Content scripts (ExtensionController, Grid system, UI components)
-- Popup interface scripts
+- Popup interface scripts (popup.ts, ui.ts, state.ts, background-api.ts)
+- Final content script entry point (index.ts)
 
 ### Type System Architecture
 
@@ -314,3 +319,36 @@ The extension requires:
 - **Content Analysis**: Only sends text content for AI analysis, no personal data
 - **Rate Limiting**: API requests are throttled to prevent abuse
 - **Visitor ID**: Uses anonymized visitor ID for feedback and analytics
+
+## Testing and Troubleshooting
+
+### Common Development Issues
+
+**Extension Not Loading:**
+1. Ensure you're loading the `dist/` folder, not `src/`
+2. Run `npm run build` after any changes
+3. Check Chrome Developer Tools console for errors
+4. Verify manifest.json syntax is valid
+
+**TypeScript Compilation Errors:**
+- The project uses relaxed TypeScript settings (`"strict": false`)
+- Use `// @ts-ignore` for complex legacy code during migration
+- Check import paths use `.js` extensions (required for Chrome ES modules)
+
+**Content Script Not Working:**
+1. Check if the website URL matches patterns in `src/content/config.json`
+2. Verify host permissions in `manifest.json`
+3. Use F12 Developer Tools on the target website to see console errors
+4. Check if the extension is enabled for the current tab
+
+**Background Script Issues:**
+1. Go to `chrome://extensions/` → Topaz → "Inspect views: service worker"
+2. Check for registration errors in the console
+3. Verify message handlers are properly registered in BackgroundController
+
+### Architecture Notes for Development
+
+**Message Flow:** Always use the established message routing system rather than direct chrome.runtime calls
+**State Changes:** All state modifications should go through StateManager to ensure persistence
+**Error Handling:** Use the EventBus error events for consistent error reporting
+**Performance:** Content fingerprinting prevents re-analysis - clear fingerprints when needed for testing

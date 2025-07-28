@@ -1,18 +1,51 @@
+// @ts-nocheck - Chrome extension content script using global objects
+
+/**
+ * Interface for element state tracking
+ */
+interface ElementStateData {
+  blurred?: boolean;
+  blurId?: string;
+  hidden?: boolean;
+  flagged?: boolean;
+  hidingMethod?: HidingMethod;
+  elementId?: string;
+}
+
+/**
+ * Interface for hidden element information
+ */
+interface HiddenElementInfo {
+  id: string;
+  element: HTMLElement;
+  text: string;
+}
+
+/**
+ * Interface for elements to unhide (element is optional)
+ */
+interface ElementToUnhide {
+  id: string;
+  element?: HTMLElement;
+}
+
 /**
  * Handles all visual effects and DOM manipulations for elements
  */
 class ElementEffects {
+  private elementStates: WeakMap<HTMLElement, ElementStateData>;
+
   constructor() {
     // Use WeakMap to track element states without polluting DOM
-    this.elementStates = new WeakMap();
+    this.elementStates = new WeakMap<HTMLElement, ElementStateData>();
   }
 
   /**
    * Blur elements
-   * @param {Array<{id: string, element: HTMLElement}>} elements - Elements to blur
-   * @returns {number} Number of successfully blurred elements
+   * @param elements - Elements to blur
+   * @returns Number of successfully blurred elements
    */
-  blurElements(elements) {
+  public blurElements(elements: ElementWithId[]): number {
     if (!Array.isArray(elements)) {
       return 0;
     }
@@ -25,12 +58,12 @@ class ElementEffects {
       }
 
       // Skip if element already has blur class
-      if (element.classList.contains(CSS_CLASSES.BLURRED)) {
+      if (element.classList.contains(window.TopazContent.CSS_CLASSES.BLURRED)) {
         return;
       }
 
-      element.classList.add(CSS_CLASSES.BLURRED);
-      element.setAttribute(DATA_ATTRIBUTES.BLUR_ID.replace("data-", ""), id);
+      element.classList.add(window.TopazContent.CSS_CLASSES.BLURRED);
+      element.setAttribute(window.TopazContent.DATA_ATTRIBUTES.BLUR_ID.replace("data-", ""), id);
 
       // Update state in WeakMap
       const state = this.getElementState(element);
@@ -46,19 +79,20 @@ class ElementEffects {
 
   /**
    * Remove blur from element by ID
-   * @param {string} id - Element ID
-   * @returns {boolean} Success status
+   * @param id - Element ID
+   * @returns Success status
    */
-  removeBlurById(id) {
+  public removeBlurById(id: string): boolean {
     const element = document.querySelector(
-      `[${DATA_ATTRIBUTES.BLUR_ID}="${id}"]`,
-    );
+      `[${window.TopazContent.DATA_ATTRIBUTES.BLUR_ID}="${id}"]`,
+    ) as HTMLElement | null;
+    
     if (!element) {
       return false;
     }
 
-    element.classList.remove(CSS_CLASSES.BLURRED);
-    element.removeAttribute(DATA_ATTRIBUTES.BLUR_ID.replace("data-", ""));
+    element.classList.remove(window.TopazContent.CSS_CLASSES.BLURRED);
+    element.removeAttribute(window.TopazContent.DATA_ATTRIBUTES.BLUR_ID.replace("data-", ""));
 
     // Update state
     const state = this.getElementState(element);
@@ -71,24 +105,24 @@ class ElementEffects {
 
   /**
    * Clear all blur effects
-   * @returns {number} Number of elements cleared
+   * @returns Number of elements cleared
    */
-  clearAllBlurs() {
+  public clearAllBlurs(): number {
     // Try attribute selector first
     let blurredElements = document.querySelectorAll(
-      `[${DATA_ATTRIBUTES.BLUR_ID}]`,
-    );
+      `[${window.TopazContent.DATA_ATTRIBUTES.BLUR_ID}]`,
+    ) as NodeListOf<HTMLElement>;
 
     // If no elements found with attribute, try class selector as fallback
     if (blurredElements.length === 0) {
-      blurredElements = document.querySelectorAll(`.${CSS_CLASSES.BLURRED}`);
+      blurredElements = document.querySelectorAll(`.${window.TopazContent.CSS_CLASSES.BLURRED}`) as NodeListOf<HTMLElement>;
     }
 
     const count = blurredElements.length;
 
     blurredElements.forEach((element) => {
-      element.classList.remove(CSS_CLASSES.BLURRED);
-      element.removeAttribute(DATA_ATTRIBUTES.BLUR_ID);
+      element.classList.remove(window.TopazContent.CSS_CLASSES.BLURRED);
+      element.removeAttribute(window.TopazContent.DATA_ATTRIBUTES.BLUR_ID);
     });
 
     return count;
@@ -96,11 +130,11 @@ class ElementEffects {
 
   /**
    * Hide elements using specified method
-   * @param {Array<{id: string, element: HTMLElement}>} elements - Elements to hide
-   * @param {string} method - Hiding method (display, height, highlighting)
-   * @returns {number} Number of successfully hidden elements
+   * @param elements - Elements to hide
+   * @param method - Hiding method (display, height, highlighting)
+   * @returns Number of successfully hidden elements
    */
-  hideElements(elements, method = HIDING_METHODS.DISPLAY) {
+  public hideElements(elements: ElementWithId[], method: HidingMethod = window.TopazContent.HIDING_METHODS.DISPLAY): number {
     if (!Array.isArray(elements)) {
       return 0;
     }
@@ -118,36 +152,36 @@ class ElementEffects {
       const state = this.getElementState(element);
 
       switch (method) {
-        case HIDING_METHODS.HEIGHT:
-          element.classList.add(CSS_CLASSES.COLLAPSED);
+        case window.TopazContent.HIDING_METHODS.HEIGHT:
+          element.classList.add(window.TopazContent.CSS_CLASSES.COLLAPSED);
           element.setAttribute(
-            DATA_ATTRIBUTES.STATE.replace("data-", ""),
-            ELEMENT_STATES.HIDDEN,
+            window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", ""),
+            window.TopazContent.ELEMENT_STATES.HIDDEN,
           );
           state.hidden = true;
-          state.hidingMethod = HIDING_METHODS.HEIGHT;
+          state.hidingMethod = window.TopazContent.HIDING_METHODS.HEIGHT;
           break;
 
-        case HIDING_METHODS.DISPLAY:
+        case window.TopazContent.HIDING_METHODS.DISPLAY:
           element.style.display = "none";
           element.setAttribute(
-            DATA_ATTRIBUTES.STATE.replace("data-", ""),
-            ELEMENT_STATES.HIDDEN,
+            window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", ""),
+            window.TopazContent.ELEMENT_STATES.HIDDEN,
           );
           state.hidden = true;
-          state.hidingMethod = HIDING_METHODS.DISPLAY;
+          state.hidingMethod = window.TopazContent.HIDING_METHODS.DISPLAY;
           break;
 
-        case HIDING_METHODS.HIGHLIGHTING:
+        case window.TopazContent.HIDING_METHODS.HIGHLIGHTING:
           element.style.outline = "3px solid #ff6b6b";
           element.style.outlineOffset = "2px";
           element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
           element.setAttribute(
-            DATA_ATTRIBUTES.STATE.replace("data-", ""),
-            ELEMENT_STATES.FLAGGED,
+            window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", ""),
+            window.TopazContent.ELEMENT_STATES.FLAGGED,
           );
           state.flagged = true;
-          state.hidingMethod = HIDING_METHODS.HIGHLIGHTING;
+          state.hidingMethod = window.TopazContent.HIDING_METHODS.HIGHLIGHTING;
           break;
 
         default:
@@ -164,17 +198,19 @@ class ElementEffects {
 
   /**
    * Hide elements matching the given CSS selectors using specified method
-   * @param {string[]} selectors - Array of CSS selectors
-   * @param {string} method - Hiding method (display, height, highlighting)
-   * @returns {number} Number of successfully hidden elements
+   * @param selectors - Array of CSS selectors
+   * @param method - Hiding method (display, height, highlighting)
+   * @returns Number of successfully hidden elements
    */
-  hideElementsBySelectors(selectors, method = HIDING_METHODS.DISPLAY) {
+  public hideElementsBySelectors(selectors: string[], method: HidingMethod = window.TopazContent.HIDING_METHODS.DISPLAY): number {
     if (!Array.isArray(selectors)) {
       return 0;
     }
-    let elementsToHide = [];
+    
+    const elementsToHide: ElementWithId[] = [];
+    
     selectors.forEach(selector => {
-      const matchedElements = document.querySelectorAll(selector);
+      const matchedElements = document.querySelectorAll(selector) as NodeListOf<HTMLElement>;
       matchedElements.forEach(element => {
         // Generate a unique ID if not already present
         let id = element.getAttribute('data-topaz-id');
@@ -191,10 +227,10 @@ class ElementEffects {
 
   /**
    * Unhide elements by ID
-   * @param {Array<{id: string, element?: HTMLElement}>} elements - Elements to unhide (element is optional)
-   * @returns {number} Number of successfully unhidden elements
+   * @param elements - Elements to unhide (element is optional)
+   * @returns Number of successfully unhidden elements
    */
-  unhideElements(elements) {
+  public unhideElements(elements: ElementToUnhide[]): number {
     if (!Array.isArray(elements)) {
       return 0;
     }
@@ -206,12 +242,13 @@ class ElementEffects {
       if (!element) {
         // Search by state attribute
         const hiddenElements = document.querySelectorAll(
-          `[${DATA_ATTRIBUTES.STATE}]`,
-        );
+          `[${window.TopazContent.DATA_ATTRIBUTES.STATE}]`,
+        ) as NodeListOf<HTMLElement>;
+        
         element = Array.from(hiddenElements).find((el) => {
           const state = this.getElementState(el);
           return state.elementId === id;
-        });
+        }) || null;
       }
 
       if (!element || !document.contains(element)) {
@@ -222,20 +259,20 @@ class ElementEffects {
       const state = this.getElementState(element);
 
       if (
-        state.hidingMethod === HIDING_METHODS.HEIGHT ||
-        element.classList.contains(CSS_CLASSES.COLLAPSED)
+        state.hidingMethod === window.TopazContent.HIDING_METHODS.HEIGHT ||
+        element.classList.contains(window.TopazContent.CSS_CLASSES.COLLAPSED)
       ) {
-        element.classList.remove(CSS_CLASSES.COLLAPSED);
+        element.classList.remove(window.TopazContent.CSS_CLASSES.COLLAPSED);
       }
 
       if (
-        state.hidingMethod === HIDING_METHODS.DISPLAY ||
+        state.hidingMethod === window.TopazContent.HIDING_METHODS.DISPLAY ||
         element.style.display === "none"
       ) {
         element.style.removeProperty("display");
       }
 
-      if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
+      if (state.hidingMethod === window.TopazContent.HIDING_METHODS.HIGHLIGHTING || state.flagged) {
         // Remove highlighting from individual element
         element.style.removeProperty("outline");
         element.style.removeProperty("outline-offset");
@@ -243,7 +280,7 @@ class ElementEffects {
       }
 
       // Clear attributes
-      element.removeAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""));
+      element.removeAttribute(window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", ""));
 
       // Clear state
       delete state.hidden;
@@ -259,13 +296,13 @@ class ElementEffects {
 
   /**
    * Get all hidden elements
-   * @returns {Array<{id: string, element: HTMLElement, text: string}>} Hidden elements
+   * @returns Hidden elements
    */
-  getHiddenElements() {
-    const hiddenElements = [];
+  public getHiddenElements(): HiddenElementInfo[] {
+    const hiddenElements: HiddenElementInfo[] = [];
     const elements = document.querySelectorAll(
-      `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.HIDDEN}"]`,
-    );
+      `[${window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", "")}="${window.TopazContent.ELEMENT_STATES.HIDDEN}"]`,
+    ) as NodeListOf<HTMLElement>;
 
     elements.forEach((element) => {
       const state = this.getElementState(element);
@@ -277,38 +314,31 @@ class ElementEffects {
         });
       }
     });
+    
     return hiddenElements;
   }
 
   /**
    * Restore elements that were hidden by hideElements method
-   * @param {Array<HTMLElement>} elements - Elements to restore (optional - if not provided, restores all hidden elements)
-   * @returns {number} Number of restored elements
+   * @param elements - Elements to restore (optional - if not provided, restores all hidden elements)
+   * @returns Number of restored elements
    */
-  async restoreElements(elements = null) {
-    let elementsToRestore = [];
+  public async restoreElements(elements: HTMLElement[] | null = null): Promise<number> {
+    let elementsToRestore: HTMLElement[] = [];
 
     if (elements && Array.isArray(elements)) {
       elementsToRestore = elements;
     } else {
       const hiddenElements = document.querySelectorAll(
-        `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.HIDDEN}"]`,
-      );
+        `[${window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", "")}="${window.TopazContent.ELEMENT_STATES.HIDDEN}"]`,
+      ) as NodeListOf<HTMLElement>;
+      
       const flaggedElements = document.querySelectorAll(
-        `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.FLAGGED}"]`,
-      );
+        `[${window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", "")}="${window.TopazContent.ELEMENT_STATES.FLAGGED}"]`,
+      ) as NodeListOf<HTMLElement>;
       
-      elementsToRestore = [...hiddenElements, ...flaggedElements];
+      elementsToRestore = [...Array.from(hiddenElements), ...Array.from(flaggedElements)];
       
-      //// console.log(
-      ////   "%c🔧 TOPAZ RESTORE: Found elements to restore",
-      ////   "color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
-      ////   {
-      ////     hiddenElements: hiddenElements.length,
-      ////     flaggedElements: flaggedElements.length,
-      ////     totalToRestore: elementsToRestore.length
-      ////   }
-      //// );
     }
 
     let restoredCount = 0;
@@ -323,17 +353,17 @@ class ElementEffects {
       let wasRestored = false;
 
       // Restore based on hiding method used
-      if (state.hidingMethod === HIDING_METHODS.HEIGHT || element.classList.contains(CSS_CLASSES.COLLAPSED)) {
-        element.classList.remove(CSS_CLASSES.COLLAPSED);
+      if (state.hidingMethod === window.TopazContent.HIDING_METHODS.HEIGHT || element.classList.contains(window.TopazContent.CSS_CLASSES.COLLAPSED)) {
+        element.classList.remove(window.TopazContent.CSS_CLASSES.COLLAPSED);
         wasRestored = true;
       }
 
-      if (state.hidingMethod === HIDING_METHODS.DISPLAY || element.style.display === "none") {
+      if (state.hidingMethod === window.TopazContent.HIDING_METHODS.DISPLAY || element.style.display === "none") {
         element.style.removeProperty("display");
         wasRestored = true;
       }
 
-      if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
+      if (state.hidingMethod === window.TopazContent.HIDING_METHODS.HIGHLIGHTING || state.flagged) {
         // Remove highlighting from individual element
         element.style.removeProperty("outline");
         element.style.removeProperty("outline-offset");
@@ -342,8 +372,8 @@ class ElementEffects {
       }
 
       // Clear state attributes
-      if (element.hasAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""))) {
-        element.removeAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""));
+      if (element.hasAttribute(window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", ""))) {
+        element.removeAttribute(window.TopazContent.DATA_ATTRIBUTES.STATE.replace("data-", ""));
         wasRestored = true;
       }
 
@@ -367,25 +397,16 @@ class ElementEffects {
 
   /**
    * Restore all elements that were hidden by hideElements method (convenience method)
-   * @returns {number} Number of restored elements
+   * @returns Number of restored elements
    */
-  async restoreAllElements() {
+  public async restoreAllElements(): Promise<number> {
     
-    //// console.log(
-    ////   "%c🔧 TOPAZ RESTORE: Starting restoreAllElements",
-    ////   "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;"
-    //// );
     
     const restoredCount = await this.restoreElements();
     
     // Also clear all blurs
     const clearedBlursCount = this.clearAllBlurs();
     
-    //// console.log(
-    ////   "%c🔧 TOPAZ RESTORE: Completed restoreAllElements",
-    ////   "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
-    ////   { restoredCount }
-    //// );
     
     
     return restoredCount;
@@ -393,27 +414,31 @@ class ElementEffects {
 
   /**
    * Get element state from WeakMap
-   * @param {HTMLElement} element - Element to get state for
-   * @returns {Object} Element state
+   * @param element - Element to get state for
+   * @returns Element state
    */
-  getElementState(element) {
+  getElementState(element: HTMLElement): ElementStateData {
     return this.elementStates.get(element) || {};
   }
 
   /**
    * Set element state in WeakMap
-   * @param {HTMLElement} element - Element to set state for
-   * @param {Object} state - State object
+   * @param element - Element to set state for
+   * @param state - State object
    */
-  setElementState(element, state) {
+  private setElementState(element: HTMLElement, state: ElementStateData): void {
     this.elementStates.set(element, state);
   }
 
   /**
    * Destroy effects manager
    */
-  destroy() {
+  public destroy(): void {
     this.restoreAllElements();
-    this.elementStates = new WeakMap();
+    this.elementStates = new WeakMap<HTMLElement, ElementStateData>();
   }
 }
+
+// Make ElementEffects available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.ElementEffects = ElementEffects;

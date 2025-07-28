@@ -1,33 +1,76 @@
-// Simple Background Communication
-// Replaces the complex MessageManager + EventBus architecture
-// Message types (simplified from shared constants)
-const MESSAGE_TYPES = {
-    GET_USER_SETTINGS: 'GET_USER_SETTINGS',
-    UPDATE_USER_SETTINGS: 'UPDATE_USER_SETTINGS',
-    EXTENSION_TOGGLED: 'EXTENSION_TOGGLED',
-    GET_EXTENSION_STATE: 'GET_EXTENSION_STATE',
-    ACCUMULATE_PROFILE_DATA: 'ACCUMULATE_PROFILE_DATA',
-    HEARTBEAT_PING: 'HEARTBEAT_PING',
-    HEARTBEAT_PONG: 'HEARTBEAT_PONG',
+/**
+ * Background Communication API
+ * Handles message passing between popup and background script
+ * Provides typed interfaces for all background operations
+ */
+// Message types - will be loaded from shared constants
+const POPUP_MESSAGE_TYPES = {
+    // Grid analysis
+    ANALYZE_GRID_STRUCTURE: 'ANALYZE_GRID_STRUCTURE',
+    CHECK_ANALYSIS_REQUIRED: 'CHECK_ANALYSIS_REQUIRED',
+    HIDE_GRID_CHILDREN: 'HIDE_GRID_CHILDREN',
+    GRID_CHILDREN_BLOCKED: 'GRID_CHILDREN_BLOCKED',
+    // Content blocking
+    CONTENT_BLOCKED: 'CONTENT_BLOCKED',
+    UNDO_BLOCK: 'UNDO_BLOCK',
     UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
     RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
-    GET_BLOCK_STATS: 'GET_BLOCK_STATS'
+    // Extension state
+    EXTENSION_TOGGLED: 'EXTENSION_TOGGLED',
+    GET_EXTENSION_STATE: 'GET_EXTENSION_STATE',
+    ENABLE: 'ENABLE',
+    DISABLE: 'DISABLE',
+    URL_CHANGED: 'URL_CHANGED',
+    // Error handling
+    ERROR: 'ERROR',
+    // Profile management
+    GET_PROFILES: 'GET_PROFILES',
+    SAVE_PROFILES: 'SAVE_PROFILES',
+    IMPORT_PROFILES: 'IMPORT_PROFILES',
+    EXPORT_PROFILES: 'EXPORT_PROFILES',
+    ACCUMULATE_PROFILE_DATA: 'ACCUMULATE_PROFILE_DATA',
+    // Stats
+    GET_GLOBAL_STATS: 'GET_GLOBAL_STATS',
+    UPDATE_GLOBAL_STATS: 'UPDATE_GLOBAL_STATS',
+    GET_BLOCK_STATS: 'GET_BLOCK_STATS',
+    // Heartbeat
+    HEARTBEAT_PING: 'HEARTBEAT_PING',
+    HEARTBEAT_PONG: 'HEARTBEAT_PONG',
+    // Settings
+    GET_USER_SETTINGS: 'GET_USER_SETTINGS',
+    UPDATE_USER_SETTINGS: 'UPDATE_USER_SETTINGS',
+    // Auth
+    LOGIN: 'LOGIN',
+    LOGOUT: 'LOGOUT',
+    GET_USER_INFO: 'GET_USER_INFO',
+    // Feedback
+    SEND_FEEDBACK: 'SEND_FEEDBACK'
 };
 // Simple message sending with timeout and retry
 async function sendMessage(messageData, timeout = 5000, maxRetries = 3) {
+    console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Starting message send, attempt 1/' + (maxRetries + 1));
+    console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Message data:', messageData);
+    console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Timeout:', timeout, 'ms, Max retries:', maxRetries);
     let lastError;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Attempt', attempt + 1, 'of', maxRetries + 1);
         try {
             return await new Promise((resolve, reject) => {
+                console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Creating timeout timer');
                 const timer = setTimeout(() => {
+                    console.error('[extension toggle debug] 📤 [POPUP-API] sendMessage: Message timeout after', timeout, 'ms');
                     reject(new Error('Message timeout'));
                 }, timeout);
+                console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Calling chrome.runtime.sendMessage');
                 chrome.runtime.sendMessage(messageData, (response) => {
+                    console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Received response from background:', response);
                     clearTimeout(timer);
                     if (chrome.runtime.lastError) {
+                        console.error('[extension toggle debug] 📤 [POPUP-API] sendMessage: Chrome runtime error:', chrome.runtime.lastError.message);
                         reject(new Error(chrome.runtime.lastError.message));
                     }
                     else {
+                        console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Success, resolving with response');
                         resolve(response);
                     }
                 });
@@ -35,12 +78,16 @@ async function sendMessage(messageData, timeout = 5000, maxRetries = 3) {
         }
         catch (error) {
             lastError = error;
+            console.error('[extension toggle debug] 📤 [POPUP-API] sendMessage: Attempt', attempt + 1, 'failed:', error);
             if (attempt < maxRetries) {
+                const waitTime = Math.pow(2, attempt) * 500;
+                console.log('[extension toggle debug] 📤 [POPUP-API] sendMessage: Waiting', waitTime, 'ms before retry');
                 // Wait before retry with exponential backoff
-                await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 500));
+                await new Promise(resolve => setTimeout(resolve, waitTime));
             }
         }
     }
+    console.error('[extension toggle debug] 📤 [POPUP-API] sendMessage: All attempts failed, throwing last error:', lastError);
     throw lastError;
 }
 // API functions for specific operations
@@ -49,7 +96,7 @@ const backgroundAPI = {
     async loadUserSettings() {
         try {
             const response = await sendMessage({
-                type: MESSAGE_TYPES.GET_USER_SETTINGS
+                type: POPUP_MESSAGE_TYPES.GET_USER_SETTINGS
             });
             if (response?.success && response.settings) {
                 return {
@@ -67,7 +114,7 @@ const backgroundAPI = {
     async saveUserSettings(settings) {
         try {
             const response = await sendMessage({
-                type: MESSAGE_TYPES.UPDATE_USER_SETTINGS,
+                type: POPUP_MESSAGE_TYPES.UPDATE_USER_SETTINGS,
                 settings
             });
             return {
@@ -81,26 +128,34 @@ const backgroundAPI = {
     },
     // Toggle extension enabled/disabled
     async toggleExtension(enabled) {
+        console.log('[extension toggle debug] 🔄 [POPUP-API] toggleExtension: Starting, enabled =', enabled);
         try {
+            console.log('[extension toggle debug] 🔄 [POPUP-API] toggleExtension: Calling sendMessage');
             const response = await sendMessage({
-                type: MESSAGE_TYPES.EXTENSION_TOGGLED,
+                type: POPUP_MESSAGE_TYPES.EXTENSION_TOGGLED,
                 enabled
             });
-            return {
+            console.log('[extension toggle debug] 🔄 [POPUP-API] toggleExtension: sendMessage completed, response:', response);
+            const result = {
                 success: response?.success || false,
                 enabled: response?.enabled || false,
                 error: response?.error
             };
+            console.log('[extension toggle debug] 🔄 [POPUP-API] toggleExtension: Processed result:', result);
+            return result;
         }
         catch (error) {
-            return { success: false, error: error.message };
+            console.error('[extension toggle debug] 🔄 [POPUP-API] toggleExtension: Exception caught:', error);
+            const errorResult = { success: false, error: error.message };
+            console.log('[extension toggle debug] 🔄 [POPUP-API] toggleExtension: Returning error result:', errorResult);
+            return errorResult;
         }
     },
     // Get current extension state
     async getExtensionState() {
         try {
             const response = await sendMessage({
-                type: MESSAGE_TYPES.GET_EXTENSION_STATE
+                type: POPUP_MESSAGE_TYPES.GET_EXTENSION_STATE
             });
             return {
                 success: response?.success || false,
@@ -116,7 +171,7 @@ const backgroundAPI = {
     async saveProfiles(profiles) {
         try {
             const message = {
-                type: MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
+                type: POPUP_MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
                 profiles: profiles // Send profiles directly, not in data.profileConfigs
             };
             const response = await sendMessage(message);
@@ -133,10 +188,10 @@ const backgroundAPI = {
     async sendHeartbeat() {
         try {
             const response = await sendMessage({
-                type: MESSAGE_TYPES.HEARTBEAT_PING
+                type: POPUP_MESSAGE_TYPES.HEARTBEAT_PING
             });
             return {
-                success: response?.type === MESSAGE_TYPES.HEARTBEAT_PONG,
+                success: response?.type === POPUP_MESSAGE_TYPES.HEARTBEAT_PONG,
                 timestamp: response?.timestamp
             };
         }
@@ -167,7 +222,7 @@ const backgroundAPI = {
     async unhideElement(elementData) {
         try {
             const response = await sendMessage({
-                type: MESSAGE_TYPES.UNHIDE_ELEMENT,
+                type: POPUP_MESSAGE_TYPES.UNHIDE_ELEMENT,
                 ...elementData
             });
             return {
@@ -183,7 +238,7 @@ const backgroundAPI = {
     async restoreAllElements() {
         try {
             const response = await sendMessage({
-                type: MESSAGE_TYPES.RESTORE_ALL_ELEMENTS
+                type: POPUP_MESSAGE_TYPES.RESTORE_ALL_ELEMENTS
             });
             return {
                 success: response?.success || false,
@@ -198,10 +253,13 @@ const backgroundAPI = {
     async getBlockStats() {
         try {
             const response = await sendMessage({
-                type: MESSAGE_TYPES.GET_BLOCK_STATS
+                type: POPUP_MESSAGE_TYPES.GET_BLOCK_STATS
             });
             if (response?.success && response.globalBlockStats) {
-                return { success: true, globalBlockStats: response.globalBlockStats };
+                return {
+                    success: true,
+                    globalBlockStats: response.globalBlockStats
+                };
             }
             return { success: false, error: 'Failed to fetch global block stats' };
         }
@@ -211,4 +269,6 @@ const backgroundAPI = {
     }
 };
 // Export for use in other files
+// Add to window for global access in popup
+// @ts-ignore - Global window assignment for Chrome extension popup
 window.backgroundAPI = backgroundAPI;

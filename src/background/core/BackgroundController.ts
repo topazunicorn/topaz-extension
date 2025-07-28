@@ -69,16 +69,13 @@ class BackgroundController {
    */
   private setupEventListeners(): void {
     this.eventBus.on(EVENTS.EXTENSION_ENABLED, async () => {
-      const tabs = await this.tabManager.getAllTabs();
-      for (const tab of tabs) {
-        if (tab.url && this.stateManager.isAllowedWebsite(tab.url)) {
-          await this.tabManager.enableTab(tab.id!, tab.url);
-        }
-      }
+      console.log('[extension toggle debug] BackgroundController: EXTENSION_ENABLED event - sending ENABLE to all tabs');
+      await this.tabManager.sendMessageToAllTabs({ type: MESSAGE_TYPES.ENABLE });
     });
 
     this.eventBus.on(EVENTS.EXTENSION_DISABLED, async () => {
-      await this.tabManager.sendMessageToAllTabs({ type: 'DISABLE' });
+      console.log('[extension toggle debug] BackgroundController: EXTENSION_DISABLED event - sending DISABLE to all tabs');
+      await this.tabManager.sendMessageToAllTabs({ type: MESSAGE_TYPES.DISABLE });
     });
 
     // COMMENTED OUT: Auth functionality disabled
@@ -350,6 +347,7 @@ class BackgroundController {
     this.heartbeatManager.recordHeartbeat();
    
     return {
+      success: true,
       type: MESSAGE_TYPES.HEARTBEAT_PONG,
       timestamp: Date.now()
     };
@@ -416,7 +414,7 @@ class BackgroundController {
       // Get all tabs
       const allTabs = await this.tabManager.getAllTabs();
 
-      const matchingTabs = allTabs.filter(tab => {
+      const matchingTabs = (allTabs as chrome.tabs.Tab[]).filter(tab => {
         if (!tab.url) return false;
 
         try {
@@ -436,6 +434,7 @@ class BackgroundController {
       
       // Check if there are any enabled profiles
       const allProfiles = this.stateManager.getProfiles();
+      // @ts-ignore - Profile filtering
       const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
       const hasEnabledProfiles = enabledProfiles.length > 0;
       
@@ -459,8 +458,7 @@ class BackgroundController {
             });
           }
         } catch (error: any) {
-          const cycleType = hasEnabledProfiles ? 'disable/enable cycle' : 'disable with revive';
-          console.warn(`Failed to send ${cycleType} to tab ${tab.id}:`, error.message);
+          // Silently handle tab message failures
         }
       });
 
@@ -475,22 +473,26 @@ class BackgroundController {
    * Handle extension toggled message
    */
   async handleExtensionToggled(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
+    console.log('[extension toggle debug] BackgroundController: Received toggle request, enabled:', message.enabled);
+    
     if (message.enabled === undefined) {
+      console.log('[extension toggle debug] BackgroundController: ERROR - Missing enabled state');
       throw new Error('Missing enabled state');
     }
-
-    // Update state
+    
+    // Update state - this will emit EXTENSION_ENABLED/EXTENSION_DISABLED events
+    // which will trigger the event listeners to send messages to tabs
+    console.log('[extension toggle debug] BackgroundController: Calling stateManager.setExtensionEnabled');
     await this.stateManager.setExtensionEnabled(message.enabled);
+    console.log('[extension toggle debug] BackgroundController: State updated successfully, event listeners will handle tab messaging');
 
-    // Send enable/disable message to all tabs
-    const messageType = message.enabled ? MESSAGE_TYPES.ENABLE : MESSAGE_TYPES.DISABLE;
-    await this.tabManager.sendMessageToAllTabs({ type: messageType });
-
-    return {
+    const response = {
       success: true,
       message: `Extension ${message.enabled ? 'enabled' : 'disabled'}`,
       enabled: message.enabled
     };
+    console.log('[extension toggle debug] BackgroundController: Returning response:', response);
+    return response;
   }
 
   /**
@@ -514,46 +516,59 @@ class BackgroundController {
   }
 
   async handleCheckAnalysisRequired(message: any, sender: chrome.runtime.MessageSender): Promise<MessageResponse> {
+    console.log('[DEBUG] handleCheckAnalysisRequired: Starting analysis check');
     // Auto-enable default profiles for non-power users
     const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
+    console.log('[DEBUG] handleCheckAnalysisRequired: isPowerUserMode =', isPowerUserMode);
     
     if (!isPowerUserMode) {
       const url = message.currentUrl || sender.tab?.url;
       if (url) {
+        console.log('[DEBUG] handleCheckAnalysisRequired: Auto-enabling profiles for URL =', url);
         await this.autoEnableDefaultProfileForSite(url);
       }
     }
     
     const allProfiles = this.stateManager.getProfiles();
     const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+    console.log('[DEBUG] handleCheckAnalysisRequired: Total profiles =', allProfiles.length, 'enabled =', enabledProfiles.length);
     
     if (enabledProfiles.length === 0) {
+      console.log('[DEBUG] handleCheckAnalysisRequired: No enabled profiles, returning false');
       return {
+        success: true,
         analysisRequired: false
       };
     }
     
     const url = message.currentUrl || sender.tab?.url;
+    console.log('[DEBUG] handleCheckAnalysisRequired: Current URL =', url);
     if (!url) {
+      console.log('[DEBUG] handleCheckAnalysisRequired: No URL available, returning false');
       return {
+        success: true,
         analysisRequired: false
       };
     }
 
     const hostname = new URL(url).hostname.toLowerCase();
     const cleanHostname = hostname.replace(/^www\./, '');
+    console.log('[DEBUG] handleCheckAnalysisRequired: Hostname =', hostname, 'clean =', cleanHostname);
     
     const applicableProfiles = enabledProfiles.filter(profile => {
       const isApplicable = profile.allowedWebsites.some(allowedSite => {
         return cleanHostname === allowedSite || 
                cleanHostname.endsWith('.' + allowedSite);
       });
+      console.log('[DEBUG] handleCheckAnalysisRequired: Profile', profile.profileName, 'applicable =', isApplicable, 'allowed sites =', profile.allowedWebsites);
       return isApplicable;
     });
 
     const hasApplicableProfiles = applicableProfiles.length > 0;
+    console.log('[DEBUG] handleCheckAnalysisRequired: Applicable profiles =', applicableProfiles.length, 'analysis required =', hasApplicableProfiles);
 
     return {
+      success: true,
       analysisRequired: hasApplicableProfiles
     };
   }
@@ -584,6 +599,7 @@ class BackgroundController {
     );
 
     return {
+      success: true,
       message: 'Grid structure sent for analysis'
     };
   }

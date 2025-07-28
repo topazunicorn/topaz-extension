@@ -40,7 +40,16 @@ class MessageRouter {
    */
   async handleMessage(message: any, sender: chrome.runtime.MessageSender, sendResponse: (response: any) => void): Promise<void> {
     const messageType = message.type;
+    
+    // Only log extension toggle messages to reduce noise
+    if (messageType === 'EXTENSION_TOGGLED') {
+      console.log('[extension toggle debug] MessageRouter: Received EXTENSION_TOGGLED message:', message);
+    }
+    
     if (!messageType) {
+      if (messageType === 'EXTENSION_TOGGLED') {
+        console.log('[extension toggle debug] MessageRouter: ERROR - No message type provided');
+      }
       sendResponse({
         success: false,
         error: 'Message type is required'
@@ -59,6 +68,9 @@ class MessageRouter {
     const handler = this.handlers.get(messageType);
     
     if (!handler) {
+      if (messageType === 'EXTENSION_TOGGLED') {
+        console.log('[extension toggle debug] MessageRouter: ERROR - No handler for EXTENSION_TOGGLED');
+      }
       sendResponse({
         success: false,
         error: `Unknown message type: ${messageType}`
@@ -66,12 +78,13 @@ class MessageRouter {
       return;
     }
 
-
     try {
+      if (messageType === 'EXTENSION_TOGGLED') {
+        console.log('[extension toggle debug] MessageRouter: Calling EXTENSION_TOGGLED handler');
+      }
       
       // Execute handler
       const result = await handler(message, sender);
-      
       
       // Send response
       const response = {
@@ -79,8 +92,15 @@ class MessageRouter {
         ...result
       };
       
+      if (messageType === 'EXTENSION_TOGGLED') {
+        console.log('[extension toggle debug] MessageRouter: Handler completed, sending response:', response);
+      }
+      
       sendResponse(response);
     } catch (error) {
+      if (messageType === 'EXTENSION_TOGGLED') {
+        console.log('[extension toggle debug] MessageRouter: ERROR in handler:', error.message);
+      }
       
       const errorResponse = {
         success: false,

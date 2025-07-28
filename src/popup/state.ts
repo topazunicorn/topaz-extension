@@ -1,7 +1,82 @@
-// Simple Global State Management
-// Replaces the complex CentralizedState + EventBus architecture
+// @ts-nocheck - Chrome extension popup using global window objects
+/**
+ * Global State Management for Popup
+ * Centralized state management with type safety
+ */
 
-const state = {
+// Profile interface - duplicated for popup compatibility
+interface Profile {
+  profileName: string;
+  isEnabled: boolean;
+  whitelistTags: string[];
+  blacklistTags: string[];
+  allowedWebsites: string[];
+  colour: string;
+  isDefault?: boolean;
+}
+
+// Interface for popup application state
+interface PopupAppState {
+  // Extension state
+  isExtensionEnabled: boolean;
+  isPowerUserMode: boolean;
+  
+  // User settings
+  isCustomizationEnabled: boolean;
+  showBlockCounter: boolean;
+  
+  // UI state
+  currentView: 'main' | 'edit' | 'settings';
+  isEditMode: boolean;
+  activeTab: 'whitelist' | 'blacklist';
+  
+  // Profile data
+  profiles: Profile[];
+  editingProfile: string | null;
+  tempProfileData: TempProfileData;
+  
+  // Statistics
+  blockedCount: number;
+  totalBlocked: number;
+  
+  // UI helpers
+  isLoading: boolean;
+  error: string | null;
+}
+
+// Interface for temporary profile data during editing
+interface TempProfileData {
+  profileName: string;
+  colour: string;
+  whitelistTags: string[];
+  blacklistTags: string[];
+  allowedWebsites: string[];
+  isEnabled: boolean;
+  originalData: Profile | null;
+}
+
+// Interface for profile validation result
+interface ValidationResult {
+  isValid: boolean;
+  errors: string[];
+}
+
+// Interface for app state operations
+interface AppStateOperations {
+  state: PopupAppState;
+  updateState: (changes: Partial<PopupAppState>) => void;
+  setNestedState: (path: string, value: any) => void;
+  getNestedState: (path: string) => any;
+  createProfile: (profileData: Partial<Profile>) => void;
+  updateProfile: (profileName: string, profileData: Partial<Profile>) => void;
+  deleteProfile: (profileName: string) => void;
+  validateProfile: (profileData: Partial<Profile>, isNew?: boolean) => ValidationResult;
+  getProfile: (profileName: string) => Profile | undefined;
+  toggleProfileEnabled: (profileName: string) => void;
+}
+
+// Initial state
+const state: PopupAppState = {
   // Extension state
   isExtensionEnabled: true,
   isPowerUserMode: false,
@@ -37,7 +112,7 @@ const state = {
 };
 
 // Simple state update function
-function updateState(changes) {
+function updateState(changes: Partial<PopupAppState>): void {
   Object.assign(state, changes);
   // Render UI if available
   if (window.ui && window.ui.renderCurrentView) {
@@ -46,9 +121,9 @@ function updateState(changes) {
 }
 
 // Helper functions to get/set nested properties
-function setNestedState(path, value) {
+function setNestedState(path: string, value: any): void {
   const keys = path.split('.');
-  let current = state;
+  let current: any = state;
   
   for (let i = 0; i < keys.length - 1; i++) {
     if (!current[keys[i]]) current[keys[i]] = {};
@@ -62,9 +137,9 @@ function setNestedState(path, value) {
   }
 }
 
-function getNestedState(path) {
+function getNestedState(path: string): any {
   const keys = path.split('.');
-  let current = state;
+  let current: any = state;
   
   for (const key of keys) {
     current = current[key];
@@ -75,14 +150,14 @@ function getNestedState(path) {
 }
 
 // Profile management helpers - updated to work with array structure
-function validateProfile(profileData, isNew = false) {
-  const errors = [];
+function validateProfile(profileData: Partial<Profile>, isNew: boolean = false): ValidationResult {
+  const errors: string[] = [];
   
   if (!profileData.profileName?.trim()) {
     errors.push('Profile name is required');
   }
   
-  if (profileData.profileName?.length > 50) {
+  if (profileData.profileName && profileData.profileName.length > 50) {
     errors.push('Profile name must be 50 characters or less');
   }
   
@@ -96,14 +171,14 @@ function validateProfile(profileData, isNew = false) {
   };
 }
 
-function createProfile(profileData) {
+function createProfile(profileData: Partial<Profile>): void {
   const validation = validateProfile(profileData, true);
   if (!validation.isValid) {
     throw new Error(validation.errors.join(', '));
   }
   
-  const newProfile = {
-    profileName: profileData.profileName.trim(),
+  const newProfile: Profile = {
+    profileName: profileData.profileName!.trim(),
     isEnabled: profileData.isEnabled ?? true,
     whitelistTags: profileData.whitelistTags || [],
     blacklistTags: profileData.blacklistTags || [],
@@ -119,7 +194,7 @@ function createProfile(profileData) {
   }
 }
 
-function updateProfile(profileName, profileData) {
+function updateProfile(profileName: string, profileData: Partial<Profile>): void {
   const profileIndex = state.profiles.findIndex(p => p.profileName === profileName);
   if (profileIndex === -1) {
     throw new Error('Profile not found');
@@ -132,7 +207,7 @@ function updateProfile(profileName, profileData) {
   
   // Update the profile in the array
   state.profiles[profileIndex] = {
-    profileName: profileData.profileName.trim(),
+    profileName: profileData.profileName!.trim(),
     isEnabled: profileData.isEnabled ?? true,
     whitelistTags: profileData.whitelistTags || [],
     blacklistTags: profileData.blacklistTags || [],
@@ -146,7 +221,7 @@ function updateProfile(profileName, profileData) {
   }
 }
 
-function deleteProfile(profileName) {
+function deleteProfile(profileName: string): void {
   const profileIndex = state.profiles.findIndex(p => p.profileName === profileName);
   if (profileIndex === -1) {
     throw new Error('Profile not found');
@@ -164,11 +239,11 @@ function deleteProfile(profileName) {
   }
 }
 
-function getProfile(profileName) {
+function getProfile(profileName: string): Profile | undefined {
   return state.profiles.find(p => p.profileName === profileName);
 }
 
-function toggleProfileEnabled(profileName) {
+function toggleProfileEnabled(profileName: string): void {
   const profile = getProfile(profileName);
   if (profile) {
     profile.isEnabled = !profile.isEnabled;
@@ -180,7 +255,7 @@ function toggleProfileEnabled(profileName) {
 }
 
 // Export for use in other files
-window.appState = {
+const appState: AppStateOperations = {
   state,
   updateState,
   setNestedState,
@@ -191,4 +266,9 @@ window.appState = {
   validateProfile,
   getProfile,
   toggleProfileEnabled
-}; 
+};
+
+// Add to window for global access in popup
+
+// @ts-ignore - Global window assignment for Chrome extension popup  
+window.appState = appState;

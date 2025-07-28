@@ -1,3 +1,4 @@
+// @ts-nocheck - Chrome extension content script using global objects
 class ContentFingerprint {
     constructor(options = {}) {
         // Configuration
@@ -9,8 +10,8 @@ class ContentFingerprint {
     }
     /**
      * Store fingerprints for multiple elements
-     * @param {Array<HTMLElement>} elements - DOM elements to process
-     * @returns {Object} Statistics about the operation
+     * @param elements - DOM elements to process
+     * @returns Statistics about the operation
      */
     storeFingerprints(elements) {
         const results = {
@@ -42,8 +43,8 @@ class ContentFingerprint {
     }
     /**
      * Check if an element's fingerprint (or similar) already exists
-     * @param {HTMLElement} element - DOM element to check
-     * @returns {boolean} True if similar content exists
+     * @param element - DOM element to check
+     * @returns True if similar content exists
      */
     checkFingerprintExists(element) {
         const text = this.extractText(element);
@@ -57,8 +58,8 @@ class ContentFingerprint {
     }
     /**
      * Generate Simhash fingerprint from text
-     * @param {string} text - Text to hash
-     * @returns {string} 64-bit fingerprint as string
+     * @param text - Text to hash
+     * @returns 64-bit fingerprint as string
      */
     generateSimhash(text) {
         const normalizedText = this.normalizeText(text);
@@ -87,8 +88,8 @@ class ContentFingerprint {
     }
     /**
      * Normalize text for consistent processing
-     * @param {string} text - Raw text to normalize
-     * @returns {string} Normalized text
+     * @param text - Raw text to normalize
+     * @returns Normalized text
      */
     normalizeText(text) {
         return text
@@ -100,9 +101,9 @@ class ContentFingerprint {
     }
     /**
      * Create shingles (n-grams) from text
-     * @param {string} text - Normalized text
-     * @param {number} size - Shingle size (words)
-     * @returns {Array<string>} Array of shingles
+     * @param text - Normalized text
+     * @param size - Shingle size (words)
+     * @returns Array of shingles
      */
     createShingles(text, size) {
         const words = text.split(' ').filter(word => word.length > 0);
@@ -117,9 +118,9 @@ class ContentFingerprint {
     }
     /**
      * Calculate Hamming distance between two fingerprints
-     * @param {string} fp1 - First fingerprint (hex string)
-     * @param {string} fp2 - Second fingerprint (hex string)
-     * @returns {number} Number of differing bits
+     * @param fp1 - First fingerprint (hex string)
+     * @param fp2 - Second fingerprint (hex string)
+     * @returns Number of differing bits
      */
     hammingDistance(fp1, fp2) {
         // Convert hex strings to BigInt
@@ -137,8 +138,8 @@ class ContentFingerprint {
     }
     /**
      * Find if a similar fingerprint exists in storage
-     * @param {string} fingerprint - Fingerprint to check
-     * @returns {string|null} Similar fingerprint if found, null otherwise
+     * @param fingerprint - Fingerprint to check
+     * @returns Similar fingerprint if found, null otherwise
      */
     findSimilarFingerprint(fingerprint) {
         for (const stored of this.fingerprints) {
@@ -151,8 +152,8 @@ class ContentFingerprint {
     }
     /**
      * Generate 64-bit hash from string
-     * @param {string} str - String to hash
-     * @returns {BigInt} 64-bit hash
+     * @param str - String to hash
+     * @returns 64-bit hash
      */
     hash64(str) {
         // Use two different 32-bit hashes to create 64-bit hash
@@ -163,9 +164,9 @@ class ContentFingerprint {
     }
     /**
      * Simple 32-bit hash function (murmur-inspired)
-     * @param {string} str - String to hash
-     * @param {number} seed - Hash seed
-     * @returns {number} 32-bit hash
+     * @param str - String to hash
+     * @param seed - Hash seed
+     * @returns 32-bit hash
      */
     hash32(str, seed = 0) {
         let hash = seed;
@@ -184,8 +185,8 @@ class ContentFingerprint {
     }
     /**
      * Extract text from element
-     * @param {HTMLElement} element - DOM element
-     * @returns {string} Extracted text
+     * @param element - DOM element
+     * @returns Extracted text
      */
     extractText(element) {
         return (element.innerText || element.textContent || '').trim();
@@ -199,7 +200,7 @@ class ContentFingerprint {
     }
     /**
      * Get statistics about stored fingerprints
-     * @returns {Object} Statistics
+     * @returns Statistics
      */
     getStats() {
         return {
@@ -212,15 +213,15 @@ class ContentFingerprint {
     }
     /**
      * Set Hamming distance threshold
-     * @param {number} threshold - New threshold value
+     * @param threshold - New threshold value
      */
     setHammingThreshold(threshold) {
         this.hammingThreshold = threshold;
     }
     /**
      * Check if content should be automatically deleted based on previous AI decisions
-     * @param {HTMLElement} element - DOM element to check
-     * @returns {Object} Result object with shouldDelete flag and match info
+     * @param element - DOM element to check
+     * @returns Result object with shouldDelete flag and match info
      */
     checkForAutoDelete(element) {
         const text = this.extractText(element);
@@ -246,8 +247,8 @@ class ContentFingerprint {
     }
     /**
      * Mark fingerprints as deleted based on elements that were hidden by AI
-     * @param {Array<HTMLElement>} elements - DOM elements that were marked for deletion
-     * @returns {Object} Statistics about the marking operation
+     * @param elements - DOM elements that were marked for deletion
+     * @returns Statistics about the marking operation
      */
     markFingerprintsAsDeleted(elements) {
         const results = {
@@ -279,8 +280,8 @@ class ContentFingerprint {
     }
     /**
      * Find if a similar deleted fingerprint exists
-     * @param {string} fingerprint - Fingerprint to check
-     * @returns {string|null} Similar deleted fingerprint or null
+     * @param fingerprint - Fingerprint to check
+     * @returns Similar deleted fingerprint or null
      */
     findSimilarDeletedFingerprint(fingerprint) {
         for (const deletedFingerprint of this.deletedFingerprints) {
@@ -292,3 +293,6 @@ class ContentFingerprint {
         return null;
     }
 }
+// Make ContentFingerprint available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.ContentFingerprint = ContentFingerprint;

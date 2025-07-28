@@ -73,11 +73,28 @@ class TabManager {
         });
     }
     async sendMessageToAllTabs(message) {
+        // Only log for ENABLE/DISABLE messages to reduce noise
+        if (message.type === 'ENABLE' || message.type === 'DISABLE') {
+            console.log('[extension toggle debug] TabManager: sendMessageToAllTabs called with message:', message);
+        }
         const tabs = await this.getAllTabs();
-        const promises = tabs.map(tab => this.sendMessageToTab(tab.id, message).catch(error => {
-            return null;
-        }));
+        const tabsArray = tabs;
+        if (message.type === 'ENABLE' || message.type === 'DISABLE') {
+            console.log('[extension toggle debug] TabManager: Found', tabsArray.length, 'tabs to message');
+        }
+        const promises = tabsArray.map(tab => {
+            return this.sendMessageToTab(tab.id, message).catch(error => {
+                if (message.type === 'ENABLE' || message.type === 'DISABLE') {
+                    console.log('[extension toggle debug] TabManager: Failed to send to tab', tab.id, ':', error.message);
+                }
+                return null;
+            });
+        });
         const results = await Promise.allSettled(promises);
+        if (message.type === 'ENABLE' || message.type === 'DISABLE') {
+            const successCount = results.filter(r => r.status === 'fulfilled').length;
+            console.log('[extension toggle debug] TabManager: Message sent to', successCount, 'of', tabsArray.length, 'tabs');
+        }
         return results;
     }
     /**

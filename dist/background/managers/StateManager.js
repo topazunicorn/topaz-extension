@@ -187,7 +187,7 @@ class StateManager {
             };
             await chrome.storage.local.set(dataToSave);
             // Emit state changed event
-            this.eventBus.emit(EVENTS.STATE_CHANGED, {
+            const eventData = {
                 extensionEnabled: this.state.extensionEnabled,
                 profiles: this.state.profiles,
                 isPowerUserMode: this.state.isPowerUserMode,
@@ -195,20 +195,32 @@ class StateManager {
                 showBlockCounter: this.state.showBlockCounter
                 // COMMENTED OUT: Auth functionality disabled
                 // isAuthenticated: this.state.isAuthenticated
-            });
+            };
+            this.eventBus.emit(EVENTS.STATE_CHANGED, eventData);
         }
         catch (error) {
+            throw error; // Re-throw the error so calling code can handle it
         }
     }
     /**
      * Set extension enabled state
      */
     async setExtensionEnabled(enabled) {
+        console.log('[extension toggle debug] StateManager: setExtensionEnabled called, enabled:', enabled);
+        console.log('[extension toggle debug] StateManager: Previous state:', this.state.extensionEnabled);
         const previousState = this.state.extensionEnabled;
         this.state.extensionEnabled = enabled;
+        console.log('[extension toggle debug] StateManager: State updated, calling saveExtensionState');
         await this.saveExtensionState();
+        console.log('[extension toggle debug] StateManager: saveExtensionState completed');
         if (previousState !== enabled) {
-            this.eventBus.emit(enabled ? EVENTS.EXTENSION_ENABLED : EVENTS.EXTENSION_DISABLED, { enabled });
+            const eventType = enabled ? EVENTS.EXTENSION_ENABLED : EVENTS.EXTENSION_DISABLED;
+            console.log('[extension toggle debug] StateManager: State changed, emitting event:', eventType);
+            this.eventBus.emit(eventType, { enabled });
+            console.log('[extension toggle debug] StateManager: Event emitted successfully');
+        }
+        else {
+            console.log('[extension toggle debug] StateManager: State unchanged, no event emitted');
         }
     }
     /**

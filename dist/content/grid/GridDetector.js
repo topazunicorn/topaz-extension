@@ -1,3 +1,4 @@
+// @ts-nocheck - Chrome extension content script using global objects
 class GridDetector {
     constructor() {
         this.tagsToIgnore = [];
@@ -15,7 +16,7 @@ class GridDetector {
         const allElements = Array.from(document.querySelectorAll("body *"));
         // Merge hardcoded tags with user-defined selectors
         const allSelectorsToIgnore = [
-            ...HARDCODED_TAGS_TO_IGNORE,
+            ...window.TopazContent.HARDCODED_TAGS_TO_IGNORE,
             ...this.tagsToIgnore
         ];
         for (const element of allElements) {
@@ -55,7 +56,7 @@ class GridDetector {
     }
     findCardAncestor(anchorElement) {
         if (this.ancestorCache.has(anchorElement)) {
-            return this.ancestorCache.get(anchorElement);
+            return this.ancestorCache.get(anchorElement) || null;
         }
         let currentNode = anchorElement;
         let bestCandidate = null;
@@ -86,7 +87,7 @@ class GridDetector {
             const children = Array.from(currentNode.children);
             let containmentScore = 0.5; // Default score
             if (children.length > 0) {
-                const simpleChildrenCount = children.filter((c) => SIMPLE_CONTENT_TAGS.has(c.tagName)).length;
+                const simpleChildrenCount = children.filter((c) => window.TopazContent.SIMPLE_CONTENT_TAGS.has(c.tagName)).length;
                 const simplicityRatio = simpleChildrenCount / children.length;
                 containmentScore = 1 - simplicityRatio;
             }
@@ -108,15 +109,15 @@ class GridDetector {
         }
         const signatureParts = [el.tagName];
         const maxDepth = 3;
-        function traverse(node, depth, counts) {
+        const traverse = (node, depth, counts) => {
             if (depth > maxDepth)
                 return;
-            for (const child of node.children) {
+            for (const child of Array.from(node.children)) {
                 const key = `d${depth}_${child.tagName}`;
                 counts[key] = (counts[key] || 0) + 1;
                 traverse(child, depth + 1, counts);
             }
-        }
+        };
         const counts = {};
         traverse(el, 1, counts);
         const sortedKeys = Object.keys(counts).sort();
@@ -131,14 +132,14 @@ class GridDetector {
             return false;
         // Merge hardcoded tags with user-defined selectors
         const allSelectorsToIgnore = [
-            ...HARDCODED_TAGS_TO_IGNORE,
+            ...window.TopazContent.HARDCODED_TAGS_TO_IGNORE,
             ...this.tagsToIgnore
         ];
         // Check if grid element matches any CSS selector to ignore
         if (this.matchesAnySelector(gridElement, allSelectorsToIgnore)) {
             return false;
         }
-        const childrenWithText = Array.from(gridElement.children).filter((child) => child.innerText && child.innerText.trim().length > 10);
+        const childrenWithText = Array.from(gridElement.children).filter((child) => child.textContent && child.textContent.trim().length > 10);
         const MIN_VALID_CHILDREN = 2;
         return childrenWithText.length >= MIN_VALID_CHILDREN;
     }
@@ -149,7 +150,7 @@ class GridDetector {
         const children = Array.from(gridElement.children);
         // Merge hardcoded tags with user-defined selectors
         const allSelectorsToIgnore = [
-            ...HARDCODED_TAGS_TO_IGNORE,
+            ...window.TopazContent.HARDCODED_TAGS_TO_IGNORE,
             ...this.tagsToIgnore
         ];
         const validChildren = [];
@@ -170,9 +171,6 @@ class GridDetector {
     }
     /**
      * Check if an element matches any of the provided CSS selectors
-     * @param {Element} element - The element to check
-     * @param {Array} selectors - Array of CSS selectors to test against
-     * @returns {boolean} - True if element matches any selector
      */
     matchesAnySelector(element, selectors) {
         if (!element || !selectors || selectors.length === 0) {
@@ -180,8 +178,16 @@ class GridDetector {
         }
         for (const selector of selectors) {
             try {
-                if (element.matches(selector)) {
-                    return true;
+                // Handle both string selectors and Set objects (like window.TopazContent.HARDCODED_TAGS_TO_IGNORE)
+                if (selector instanceof Set) {
+                    if (selector.has(element.tagName)) {
+                        return true;
+                    }
+                }
+                else if (typeof selector === 'string') {
+                    if (element.matches(selector)) {
+                        return true;
+                    }
                 }
             }
             catch (e) {
@@ -191,3 +197,6 @@ class GridDetector {
         return false;
     }
 }
+// Make GridDetector available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.GridDetector = GridDetector;

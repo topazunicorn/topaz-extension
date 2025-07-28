@@ -1,7 +1,12 @@
+// @ts-nocheck - Chrome extension content script using global objects
+/**
+ * DOMObserver handles DOM mutation observation for dynamic content detection
+ * Provides throttled mutation monitoring with proper cleanup and error handling
+ */
 class DOMObserver {
     constructor(eventBus, options = {}) {
         this.eventBus = eventBus;
-        this.throttleDelay = 50; // Delay in ms
+        this.throttleDelay = options.throttleDelay ?? 50; // Delay in ms
         this.observer = null;
         this.isObserving = false;
         this.mutationsBuffer = [];
@@ -23,7 +28,6 @@ class DOMObserver {
                 characterData: false
             });
             this.isObserving = true;
-            //// console.log(`[DOMObserver] Observation started with a ${this.throttleDelay}ms throttle.`);
             return true;
         }
         catch (error) {
@@ -51,7 +55,7 @@ class DOMObserver {
         // Schedule processing only if a timer isn't already pending.
         // This is the core of the throttling mechanism.
         if (!this.throttleTimeoutId) {
-            this.throttleTimeoutId = setTimeout(this.processMutations, this.throttleDelay);
+            this.throttleTimeoutId = window.setTimeout(this.processMutations, this.throttleDelay);
         }
     }
     cloneMutationData(mutations) {
@@ -80,7 +84,7 @@ class DOMObserver {
         const clonedMutations = this.cloneMutationData(this.mutationsBuffer);
         this.mutationsBuffer = []; // Clear the buffer for the next cycle.
         // Your event emitting logic remains the same.
-        this.eventBus.emit(EVENTS.DOM_MUTATED, {
+        this.eventBus.emit(window.TopazContent.EVENTS.DOM_MUTATED, {
             mutations: clonedMutations,
             timestamp: Date.now()
         });
@@ -110,3 +114,6 @@ class DOMObserver {
         this.eventBus = null;
     }
 }
+// Make DOMObserver available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.DOMObserver = DOMObserver;

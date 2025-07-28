@@ -1,128 +1,97 @@
-import EventBus from './EventBus.js';
-import ConfigManager from './ConfigManager.js';
-import GridManager from '../grid/GridManager.js';
-import DOMObserver from '../observers/DOMObserver.js';
-import MessageHandler from '../messaging/MessageHandler.js';
-import NotificationManager from '../ui/NotificationManager.js';
-import ElementEffects from '../ui/ElementEffects.js';
-import ContentFingerprint from '../grid/ContentFingerprint.js';
-import { MESSAGE_TYPES } from '../../shared/constants.js';
-import { EVENTS, TIMINGS } from '../utils/constants.js';
-import type { MessageResponse } from '../../shared/types/messaging.js';
-import type { GridStructure, GridData } from '../../shared/types/content.js';
-
-interface ElementToHide {
-  id: string;
-  element: Element;
-}
-
-interface AnalyzedElement {
-  id: string;
-  element: Element;
-  wasHidden: boolean;
-}
-
-interface GridInstruction {
-  [gridId: string]: string[];
-}
-
-interface AnalysisData {
-  timestamp: string;
-  totalGrids: number;
-  grids: GridData[];
-}
+// @ts-nocheck - Chrome extension content script using global objects
 
 class ExtensionController {
-  private isDisabled: boolean;
-  private analysisTimeout: NodeJS.Timeout | null;
-  private eventBus: EventBus;
-  private configManager: ConfigManager;
-  private gridManager: GridManager;
-  private domObserver: DOMObserver;
-  private messageHandler: MessageHandler;
-  private notificationManager: NotificationManager;
-  private elementEffects: ElementEffects;
-  private contentFingerprint: ContentFingerprint;
-  private elementsAnalyzedInCurrentCycle: Map<string, AnalyzedElement>;
+  private isDisabled;
+  private analysisTimeout;
+  private eventBus;
+  private configManager;
+  private gridManager;
+  private domObserver;
+  private messageHandler;
+  private notificationManager;
+  private elementEffects;
+  private contentFingerprint;
+  private elementsAnalyzedInCurrentCycle;
 
   constructor() {
     this.isDisabled = false;
     this.analysisTimeout = null;
-    this.eventBus = new EventBus();
-    this.configManager = new ConfigManager(this.eventBus);
-    this.gridManager = new GridManager();
-    this.domObserver = new DOMObserver(this.eventBus);
-    this.messageHandler = new MessageHandler(this.eventBus);
-    this.notificationManager = new NotificationManager();
-    this.elementEffects = new ElementEffects();
-    this.contentFingerprint = new ContentFingerprint();
+    this.eventBus = new window.TopazContent.EventBus();
+    this.configManager = new window.TopazContent.ConfigManager(this.eventBus);
+    this.gridManager = new window.TopazContent.GridManager();
+    this.domObserver = new window.TopazContent.DOMObserver(this.eventBus);
+    this.messageHandler = new window.TopazContent.MessageHandler(this.eventBus);
+    this.notificationManager = new window.TopazContent.NotificationManager();
+    this.elementEffects = new window.TopazContent.ElementEffects();
+    this.contentFingerprint = new window.TopazContent.ContentFingerprint();
     this.elementsAnalyzedInCurrentCycle = new Map(); // Track elements sent for analysis
     this.setupEventListeners();
     this.messageHandler.setupMessageListener();
   }
 
-  private setupEventListeners(): void {
-    this.eventBus.on(EVENTS.DOM_MUTATED, async (data: any) => {
+  private setupEventListeners() {
+    this.eventBus.on(window.TopazContent.EVENTS.DOM_MUTATED, async (data) => {
       await this.handleDOMMutation(data);
     });
 
-    this.eventBus.on("message:disable", ({ revive, sendResponse }: any) => {
+    this.eventBus.on("message:disable", ({ revive, sendResponse }) => {
+      console.log('[extension toggle debug] Content: message:disable event received, calling handleDisable');
       this.handleDisable(revive, sendResponse);
     });
 
-    this.eventBus.on("message:enable", ({ config, sendResponse }: any) => {
-      this.handleEnable(config, sendResponse);
+    this.eventBus.on("message:enable", ({ sendResponse }) => {
+      console.log('[extension toggle debug] Content: message:enable event received, calling handleEnable');
+      this.handleEnable(sendResponse);
     });
     
     this.eventBus.on(
       "message:hide-grid-children",
-      ({ gridInstructions, totalFlaggedCount, sendResponse }: any) => {
+      ({ gridInstructions, totalFlaggedCount, sendResponse }) => {
         this.handleHideGridChildren(gridInstructions, totalFlaggedCount, sendResponse);
       },
     );
     
-    this.eventBus.on("message:stop-observing", ({ sendResponse }: any) => {
+    this.eventBus.on("message:stop-observing", ({ sendResponse }) => {
       this.handleStopObserving(sendResponse);
     });
     
     this.eventBus.on(
       "message:unhide-element",
-      ({ elementId, sendResponse }: any) => {
+      ({ elementId, sendResponse }) => {
         this.handleUnhideElement(elementId, sendResponse);
       },
     );
 
     this.eventBus.on(
       "message:restore-all-elements",
-      ({ sendResponse }: any) => {
+      ({ sendResponse }) => {
         this.handleRestoreAllElements(sendResponse);
       },
     );
 
-    this.eventBus.on("message:get-hidden-elements", ({ sendResponse }: any) => {
+    this.eventBus.on("message:get-hidden-elements", ({ sendResponse }) => {
       this.handleGetHiddenElements(sendResponse);
     });
 
-    this.eventBus.on("message:url-changed", ({ url }: any) => {
+    this.eventBus.on("message:url-changed", ({ url }) => {
       this.handleUrlChanged(url);
     });
 
-    this.eventBus.on("message:error", ({ errorMessage, errorType, sendResponse }: any) => {
+    this.eventBus.on("message:error", ({ errorMessage, errorType, sendResponse }) => {
       this.handleError(errorMessage, errorType, sendResponse);
     });
 
-    this.eventBus.on(EVENTS.CONFIG_UPDATED, (config: any) => {
+    this.eventBus.on(window.TopazContent.EVENTS.CONFIG_UPDATED, (config) => {
       this.handleConfigUpdate(config);
     });
   }
 
-  private handleConfigUpdate(config: any): void {
+  private handleConfigUpdate(config) {
     if (!config) {
       return;
     }
     if (config.tagsToIgnore) {
       this.gridManager.setTagsToIgnore(config.tagsToIgnore);
-      this.domObserver.setTagsToIgnore(config.tagsToIgnore);
     }
     if (config.showBlockCounter !== undefined) {
       this.notificationManager.setEnabled(config.showBlockCounter);
@@ -132,10 +101,10 @@ class ExtensionController {
   /**
    * Check if toast notifications are enabled by querying background
    */
-  async isToastEnabled(): Promise<boolean> {
+  async isToastEnabled() {
     try {
       const response = await this.messageHandler.sendMessageToBackground({
-        type: MESSAGE_TYPES.GET_TOAST_ENABLED
+        type: window.TopazContent.MESSAGE_TYPES.GET_TOAST_ENABLED
       });
 
       if (response.success) {
@@ -148,7 +117,7 @@ class ExtensionController {
     }
   }
 
-  async enable(): Promise<void> {
+  async enable() {
     // Don't enable if page is not ready (prefetched or hidden)
     if (!this.isPageReady()) {
       return;
@@ -163,7 +132,7 @@ class ExtensionController {
         return;
       }
     } catch (error) {
-      // Error handling
+      // Error checking extension state
     }
     
     this.isDisabled = false;
@@ -176,41 +145,53 @@ class ExtensionController {
       await this.performInitialExtraction();
     }
     
-    this.eventBus.emit(EVENTS.EXTENSION_ENABLED);
+    this.eventBus.emit(window.TopazContent.EVENTS.EXTENSION_ENABLED);
   }
 
-  async disable(revive: boolean = true): Promise<void> {
+  async disable(revive = true) {
+    console.log('[extension toggle debug] Content: disable() method started, revive:', revive);
+    
+    console.log('[extension toggle debug] Content: Setting isDisabled = true');
     this.isDisabled = true;
     
+    console.log('[extension toggle debug] Content: Stopping DOM observer');
     this.domObserver.stopObserving();
-    
     this.clearAnalysisTimeout();
     
     if (revive) {
+      console.log('[extension toggle debug] Content: Restoring all elements');
       await this.elementEffects.restoreAllElements();
     }
     
+    console.log('[extension toggle debug] Content: Cleaning up state');
     this.gridManager.reset();
     this.contentFingerprint.clear();
     this.notificationManager.hide();
-    this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
+    
+    console.log('[extension toggle debug] Content: Emitting EXTENSION_DISABLED event');
+    this.eventBus.emit(window.TopazContent.EVENTS.EXTENSION_DISABLED);
+    console.log('[extension toggle debug] Content: disable() method completed');
   }
 
-  async performInitialExtraction(): Promise<void> {
+  async performInitialExtraction() {
+    console.log('[DEBUG] performInitialExtraction: Starting');
     // Clear tracking of analyzed elements for new cycle
     this.elementsAnalyzedInCurrentCycle.clear();
     
     const analysisRequired = await this.checkAnalysisRequired();
+    console.log('[DEBUG] performInitialExtraction: Analysis required =', analysisRequired);
     if (!analysisRequired) {
       return;
     }
 
     this.gridManager.findAllGridContainers();
+    
+    const allGrids = this.gridManager.getAllGrids();
+    console.log('[DEBUG] performInitialExtraction: Found grids =', allGrids.length);
 
     const elementsToBlur = this.gridManager.getElementsToBlur();
     const blurredCount = this.elementEffects.blurElements(elementsToBlur);
 
-    const allGrids = this.gridManager.getAllGrids();
     const gridStructure: GridStructure = {
       timestamp: new Date().toISOString(),
       totalGrids: 0,
@@ -220,12 +201,12 @@ class ExtensionController {
     for (const grid of allGrids) {
       const childrenToAnalyze = [];
       for (const child of grid.children) {
-        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
+        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element as HTMLElement);
         if (autoDeleteResult.shouldDelete) {
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
-            element: child.element
+            element: child.element as HTMLElement
           }], hidingMethod);
           if (hiddenCount > 0) {
             // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
@@ -234,10 +215,10 @@ class ExtensionController {
           // Include ALL grid children regardless of fingerprint status for re-analysis
           childrenToAnalyze.push(child);
           // Track that this element was sent for analysis
-          const elementState = this.elementEffects.getElementState(child.element);
+          const elementState = this.elementEffects.getElementState(child.element as HTMLElement);
           this.elementsAnalyzedInCurrentCycle.set(child.id, {
             id: child.id,
-            element: child.element,
+            element: child.element as HTMLElement,
             wasHidden: elementState.hidden === true
           });
         }
@@ -247,7 +228,7 @@ class ExtensionController {
         gridStructure.grids.push({
           id: grid.id,
           totalChildren: childrenToAnalyze.length,
-          gridText: grid.element.innerText,
+          gridText: grid.element.textContent || '',
           children: childrenToAnalyze.map(child => ({
             id: child.id,
             text: child.text
@@ -257,8 +238,10 @@ class ExtensionController {
     }
 
     gridStructure.totalGrids = gridStructure.grids.length;
+    console.log('[DEBUG] performInitialExtraction: Total grids to analyze =', gridStructure.totalGrids);
 
     if (gridStructure.totalGrids > 0) {
+      console.log('[DEBUG] performInitialExtraction: Sending grid structure for analysis');
       this.sendGridStructureForAnalysis(gridStructure);
 
       for (const gridData of gridStructure.grids) {
@@ -268,7 +251,7 @@ class ExtensionController {
           for (const childData of gridData.children) {
             const child = grid.children.find(c => c.id === childData.id);
             if (child && child.element) {
-              elementsToStore.push(child.element);
+              elementsToStore.push(child.element as HTMLElement);
             }
           }
       
@@ -277,19 +260,23 @@ class ExtensionController {
           }
         }
       }
+    } else {
+      console.log('[DEBUG] performInitialExtraction: No grids found to analyze');
     }
 
+    console.log('[DEBUG] performInitialExtraction: Starting DOM observer');
     this.domObserver.startObserving();
+    console.log('[DEBUG] performInitialExtraction: Complete');
   }
 
-  async handleUrlChanged(url: string): Promise<void> {
+  async handleUrlChanged(url) {
     this.clearAnalysisTimeout();
     this.gridManager.reset();
     //this.contentFingerprint.clear();
     await this.configManager.setConfigFromUrl(url);
   }
 
-  async handleDOMMutation(data: any): Promise<void> {
+  async handleDOMMutation(data) {
     if (this.isDisabled) {
       return;
     }
@@ -319,19 +306,19 @@ class ExtensionController {
       const childrenToAnalyze = [];
 
       for (const child of grid.children) {
-        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
+        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element as HTMLElement);
 
         if (autoDeleteResult.shouldDelete) {
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
-            element: child.element
+            element: child.element as HTMLElement
           }], hidingMethod);
 
           if (hiddenCount > 0) {
             // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
           }
-        } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
+        } else if (!this.contentFingerprint.checkFingerprintExists(child.element as HTMLElement)) {
           childrenToAnalyze.push(child);
         }
       }
@@ -341,7 +328,7 @@ class ExtensionController {
 
         gridStructure.push({
           id: grid.id,
-          gridText: grid.element.innerText,
+          gridText: grid.element.textContent || '',
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,
@@ -368,37 +355,37 @@ class ExtensionController {
       const childrenToAnalyze = [];
 
       for (const child of newChildren) {
-        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
+        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element as HTMLElement);
 
         if (autoDeleteResult.shouldDelete) {
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
-            element: child.element
+            element: child.element as HTMLElement
           }], hidingMethod);
 
           if (hiddenCount > 0) {
             // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
           }
-        } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
+        } else if (!this.contentFingerprint.checkFingerprintExists(child.element as HTMLElement)) {
           childrenToAnalyze.push(child);
         }
       }
       
       for (const child of changedChildren) {
-        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element);
+        const autoDeleteResult = this.contentFingerprint.checkForAutoDelete(child.element as HTMLElement);
 
         if (autoDeleteResult.shouldDelete) {
           const hidingMethod = this.configManager.getHidingMethod();
           const hiddenCount = this.elementEffects.hideElements([{
             id: child.id,
-            element: child.element
+            element: child.element as HTMLElement
           }], hidingMethod);
 
           if (hiddenCount > 0) {
             // Auto-delete notifications handled centrally in HIDE_GRID_CHILDREN
           }
-        } else if (!this.contentFingerprint.checkFingerprintExists(child.element)) {
+        } else if (!this.contentFingerprint.checkFingerprintExists(child.element as HTMLElement)) {
           childrenToAnalyze.push(child);
         }
       }
@@ -407,7 +394,7 @@ class ExtensionController {
         this.elementEffects.blurElements(childrenToAnalyze);
         gridStructure.push({
           id: currentGrid.id,
-          gridText: currentGrid.element.innerText,
+          gridText: (currentGrid.element as HTMLElement).innerText,
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,
@@ -431,7 +418,7 @@ class ExtensionController {
           for (const childData of grid.children) {
             const child = gridObj.children.find(c => c.id === childData.id);
             if (child && child.element) {
-              elementsToStore.push(child.element);
+              elementsToStore.push(child.element as HTMLElement);
             }
           }
 
@@ -446,34 +433,39 @@ class ExtensionController {
   /**
    * Check if page is ready for analysis (not prefetched)
    */
-  private isPageReady(): boolean {
+  private isPageReady() {
     return document.visibilityState === 'visible' && 
            !document.hidden && 
            window.location.href !== 'chrome://newtab/' &&
            window.location.href !== 'about:blank';
   }
 
-  async checkAnalysisRequired(): Promise<boolean> {
+  async checkAnalysisRequired() {
+    console.log('[DEBUG] checkAnalysisRequired: Starting check');
     // Don't analyze if we're on a prefetched/hidden page
     if (!this.isPageReady()) {
+      console.log('[DEBUG] checkAnalysisRequired: Page not ready, returning false');
       return false;
     }
-    
+    console.log('[DEBUG] checkAnalysisRequired: Page ready, sending message to background');
     try {
       const response = await this.messageHandler
         .sendMessageToBackground({
-          type: MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED,
+          type: window.TopazContent.MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED,
           gridStructure: null, // Not needed for the check
         });
 
+      console.log('[DEBUG] checkAnalysisRequired: Background response =', response);
+      console.log('[DEBUG] checkAnalysisRequired: analysisRequired =', response.analysisRequired);
       return response.analysisRequired;
     } catch (error) {
+      console.log('[DEBUG] checkAnalysisRequired: Error occurred, defaulting to true. Error =', error);
       // If check fails, assume analysis is required and continue
       return true;
     }
   }
 
-  async sendGridStructureForAnalysis(gridStructure: GridStructure | AnalysisData): Promise<void> {
+  async sendGridStructureForAnalysis(gridStructure) {
     if (this.isDisabled || !gridStructure || gridStructure.totalGrids === 0) {
       return;
     }
@@ -484,19 +476,19 @@ class ExtensionController {
         this.elementEffects.clearAllBlurs();
       }
       this.analysisTimeout = null;
-    }, TIMINGS.ANALYSIS_TIMEOUT);
+    }, window.TopazContent.TIMINGS.ANALYSIS_TIMEOUT);
 
     this.messageHandler
       .sendMessageToBackground({
-        type: MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE,
+        type: window.TopazContent.MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE,
         gridStructure: gridStructure,
       })
       .catch(() => {});
 
-    this.eventBus.emit(EVENTS.ANALYSIS_REQUESTED, gridStructure);
+    this.eventBus.emit(window.TopazContent.EVENTS.ANALYSIS_REQUESTED, gridStructure);
   }
 
-  async autoCollapseElements(): Promise<void> {
+  async autoCollapseElements() {
     const tagsToCollapse = this.configManager.getTagsToCollapse();
     
     if (!tagsToCollapse || tagsToCollapse.length === 0) {
@@ -512,15 +504,18 @@ class ExtensionController {
     }
   }
 
-  private clearAnalysisTimeout(): void {
+  private clearAnalysisTimeout() {
     if (this.analysisTimeout) {
       clearTimeout(this.analysisTimeout);
       this.analysisTimeout = null;
     }
   }
 
-  handleDisable(revive: boolean = true, sendResponse: (response: any) => void): void {
+  handleDisable(revive = true, sendResponse) {
+    console.log('[extension toggle debug] Content: handleDisable called, revive:', revive);
+    console.log('[extension toggle debug] Content: Calling disable() method');
     this.disable(revive);
+    console.log('[extension toggle debug] Content: disable() completed, sending response');
     
     sendResponse(
       this.messageHandler.createResponse(
@@ -530,8 +525,10 @@ class ExtensionController {
     );
   }
 
-  handleEnable(config: any, sendResponse: (response: any) => void): void {
+  handleEnable(sendResponse) {
+    console.log('[extension toggle debug] Content: Calling enable() method');
     this.enable();
+    console.log('[extension toggle debug] Content: enable() completed, sending response');
     
     sendResponse(
       this.messageHandler.createResponse(
@@ -541,7 +538,7 @@ class ExtensionController {
     );
   }
 
-  async handleHideGridChildren(gridInstructions: GridInstruction[], totalFlaggedCount: number, sendResponse: (response: any) => void): Promise<void> {
+  async handleHideGridChildren(gridInstructions, totalFlaggedCount, sendResponse) {
     if (this.isDisabled) {
       sendResponse(
         this.messageHandler.createResponse(false, "Extension is disabled", {
@@ -605,12 +602,12 @@ class ExtensionController {
         this.notificationManager.incrementBlockedCount(displayCount);
       }
       this.messageHandler.sendMessageToBackground({
-        type: MESSAGE_TYPES.GRID_CHILDREN_BLOCKED,
+        type: window.TopazContent.MESSAGE_TYPES.GRID_CHILDREN_BLOCKED,
         count: displayCount,
         url: window.location.href
       });
       this.messageHandler.sendMessageToBackground({
-        type: MESSAGE_TYPES.CONTENT_BLOCKED,
+        type: window.TopazContent.MESSAGE_TYPES.CONTENT_BLOCKED,
         blockedCount: displayCount,
         currentUrl: window.location.href,
       });
@@ -621,15 +618,15 @@ class ExtensionController {
         markedCount,
       }),
     );
-    this.eventBus.emit(EVENTS.GRID_CHILDREN_HIDDEN, { markedCount });
+    this.eventBus.emit(window.TopazContent.EVENTS.GRID_CHILDREN_HIDDEN, { markedCount });
   }
 
-  handleStopObserving(sendResponse: (response: any) => void): void {
+  handleStopObserving(sendResponse) {
     this.domObserver.stopObserving();
     sendResponse(this.messageHandler.createResponse(true, "Observer stopped"));
   }
 
-  handleUnhideElement(elementId: string, sendResponse: (response: any) => void): void {
+  handleUnhideElement(elementId, sendResponse) {
     if (this.isDisabled) {
       sendResponse(
         this.messageHandler.createResponse(false, "Extension is disabled"),
@@ -651,7 +648,7 @@ class ExtensionController {
       const unhiddenCount = this.elementEffects.unhideElements([
         {
           id: elementId,
-          element: result.child.element,
+          element: result.child.element as HTMLElement,
         },
       ]);
       success = unhiddenCount > 0;
@@ -674,7 +671,7 @@ class ExtensionController {
     );
   }
 
-  handleGetHiddenElements(sendResponse: (response: any) => void): void {
+  handleGetHiddenElements(sendResponse) {
     const hiddenElements = this.gridManager.getHiddenElements();
 
     if (!Array.isArray(hiddenElements)) {
@@ -695,7 +692,7 @@ class ExtensionController {
     );
   }
 
-  async handleRestoreAllElements(sendResponse: (response: any) => void): Promise<void> {
+  async handleRestoreAllElements(sendResponse) {
     try {
       const restoredCount = await this.elementEffects.restoreAllElements();
 
@@ -711,7 +708,7 @@ class ExtensionController {
     }
   }
 
-  handleError(errorMessage: string, errorType: string, sendResponse?: (response: any) => void): void {
+  handleError(errorMessage, errorType, sendResponse: (response: any) => void) {
     // Show error notification using the notification manager
     this.notificationManager.showError(errorMessage, errorType);
     
@@ -720,7 +717,7 @@ class ExtensionController {
     }
   }
 
-  destroy(): void {
+  destroy() {
     this.disable();
     this.configManager.destroy();
     this.gridManager.destroy();
@@ -733,11 +730,7 @@ class ExtensionController {
   }
 }
 
-// Global declaration for content script
-declare global {
-  interface Window {
-    __topazController?: ExtensionController;
-  }
-}
+// Make ExtensionController available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.ExtensionController = ExtensionController;
 
-export default ExtensionController;

@@ -92,6 +92,11 @@ class API {
         };
         return headers;
     }
+    // Placeholder for auth functionality
+    async clearAuthState() {
+        // COMMENTED OUT: Auth functionality disabled
+        // Implementation would clear auth state from storage
+    }
     // COMMENTED OUT: Auth functionality disabled
     // Check authentication status and fetch profile data from server
     // async checkAuthStatus() {
@@ -190,14 +195,12 @@ class API {
     // =============================================================================
     /**
      * Generate a random visitor ID
-     * @returns {string} Random visitor ID
      */
     generateVisitorId() {
         return 'visitor_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now().toString(36);
     }
     /**
      * Get or create visitor ID from storage
-     * @returns {Promise<string>} Visitor ID
      */
     async getVisitorId() {
         try {

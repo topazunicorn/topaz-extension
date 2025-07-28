@@ -1,3 +1,11 @@
+// @ts-nocheck - Chrome extension popup using global window objects
+/**
+ * Main popup initialization and event handling
+ * Manages popup lifecycle, user interactions, and background communication
+ */
+// Note: backgroundAPI and ui are available globally via window
+// Note: Global functions will be attached to window directly
+// @ts-ignore - Chrome extension popup global context
 async function initializePopup() {
     try {
         // Check if all required modules are available
@@ -44,8 +52,6 @@ async function loadInitialData() {
                 totalBlocked: stats.totalBlocked
             });
         }
-        else {
-        }
     }
     catch (error) {
         showError('Failed to load settings: ' + error.message);
@@ -63,6 +69,7 @@ async function loadBlockStats() {
         }
     }
     catch (error) {
+        // Error handling is silent as per original
     }
     return { blockedCount, totalBlocked };
 }
@@ -72,15 +79,9 @@ function setupEventListeners() {
     if (enableToggle) {
         enableToggle.addEventListener('click', handleExtensionToggle);
     }
-    else {
-    }
     const settingsButton = document.getElementById('settingsButton');
     if (settingsButton) {
-        settingsButton.addEventListener('click', (e) => {
-            handleSettingsOpen();
-        });
-    }
-    else {
+        settingsButton.addEventListener('click', handleSettingsOpen);
     }
     // Settings page event listeners
     const settingsBackButton = document.getElementById('settingsBackButton');
@@ -100,7 +101,6 @@ function setupEventListeners() {
     const feedbackTextbox = document.getElementById('feedbackTextbox');
     if (feedbackTextbox) {
         feedbackTextbox.addEventListener('input', handleFeedbackTextChange);
-        // Initialize button state
         initializeFeedbackButton();
     }
     // Feedback send button event listener
@@ -108,6 +108,7 @@ function setupEventListeners() {
     if (feedbackSendButton) {
         feedbackSendButton.addEventListener('click', handleFeedbackSend);
     }
+    // Profile management buttons
     const editProfilesButton = document.getElementById('editProfilesButton');
     if (editProfilesButton) {
         editProfilesButton.addEventListener('click', handleEditProfilesClick);
@@ -170,35 +171,49 @@ function setupEventListeners() {
     // Website pills
     const websitePills = document.querySelectorAll('.website-pill');
     websitePills.forEach(pill => {
-        pill.addEventListener('click', () => toggleWebsite(pill.dataset.website));
+        pill.addEventListener('click', () => {
+            const website = pill.dataset.website;
+            if (website) {
+                toggleWebsite(website);
+            }
+        });
     });
 }
-// Event handlers
 // Handle extension toggle
 async function handleExtensionToggle() {
+    console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Starting extension toggle');
     const { state } = window.appState;
+    console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Current extension state:', state.isExtensionEnabled);
     const newEnabled = !state.isExtensionEnabled;
+    console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Target state:', newEnabled);
     try {
+        console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Calling backgroundAPI.toggleExtension');
         const result = await window.backgroundAPI.toggleExtension(newEnabled);
+        console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Received result from backgroundAPI:', result);
         if (result.success) {
+            console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Success! Updating app state');
             window.appState.updateState({ isExtensionEnabled: result.enabled });
+            console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: App state updated, showing notification');
             window.ui.showNotification({
                 type: 'success',
                 message: `Extension ${result.enabled ? 'enabled' : 'disabled'}`,
                 duration: 2000
             });
+            console.log('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Notification shown successfully');
         }
         else {
+            console.error('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Background API returned failure:', result.error);
             throw new Error(result.error || 'Failed to toggle extension');
         }
     }
     catch (error) {
+        console.error('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Exception caught:', error);
+        console.error('[extension toggle debug] 🔘 [POPUP] handleExtensionToggle: Error stack:', error.stack);
         showError('Failed to toggle extension: ' + error.message);
     }
 }
 function handleSettingsOpen() {
     window.appState.updateState({ currentView: 'settings' });
-    // Reset feedback form when opening settings
     resetFeedbackForm();
 }
 // Handle settings back button - save settings and return to main
@@ -212,7 +227,7 @@ async function handleSettingsBack() {
             isPowerUserMode: newPowerUserMode,
             showBlockCounter: newShowBlockCounter,
             extensionEnabled: window.appState.state.isExtensionEnabled,
-            profiles: window.appState.state.profiles // Already an array
+            profiles: window.appState.state.profiles
         };
         const result = await window.backgroundAPI.saveUserSettings(newSettings);
         if (result.success) {
@@ -233,24 +248,26 @@ async function handleSettingsBack() {
     catch (error) {
         showError('Failed to save settings: ' + error.message);
     }
-    // Reset feedback form and navigate back to main view
     resetFeedbackForm();
     window.appState.updateState({ currentView: 'main' });
 }
 // Handle power user mode toggle change
 function handlePowerUserModeToggle(e) {
-    const isEnabled = e.target.checked;
+    const target = e.target;
+    const isEnabled = target.checked;
     window.appState.updateState({ isPowerUserMode: isEnabled });
 }
 // Handle block counter toggle change
 function handleBlockCounterToggle(e) {
-    const isEnabled = e.target.checked;
+    const target = e.target;
+    const isEnabled = target.checked;
     window.appState.updateState({ showBlockCounter: isEnabled });
 }
 // Handle feedback textbox input change
 function handleFeedbackTextChange(e) {
+    const target = e.target;
     const feedbackSendButton = document.getElementById('feedbackSendButton');
-    const hasText = e.target.value.trim().length > 0;
+    const hasText = target.value.trim().length > 0;
     if (feedbackSendButton) {
         feedbackSendButton.disabled = !hasText;
     }
@@ -260,7 +277,6 @@ function initializeFeedbackButton() {
     const feedbackSendButton = document.getElementById('feedbackSendButton');
     const feedbackTextbox = document.getElementById('feedbackTextbox');
     if (feedbackSendButton && feedbackTextbox) {
-        // Ensure button starts disabled if textbox is empty
         const hasText = feedbackTextbox.value.trim().length > 0;
         feedbackSendButton.disabled = !hasText;
     }
@@ -274,19 +290,15 @@ async function handleFeedbackSend() {
     const feedbackText = feedbackTextbox.value.trim();
     if (!feedbackText)
         return;
-    // Disable both button and textbox
     feedbackSendButton.disabled = true;
     feedbackTextbox.disabled = true;
     try {
-        // Get visitor ID from Chrome local storage
         const storageResult = await chrome.storage.local.get(['topaz_visitor_id']);
         const visitorId = storageResult.topaz_visitor_id || 'unknown';
-        // Send feedback to Discord webhook
         const webhookUrl = 'https://discord.com/api/webhooks/1397948611500707921/LKipw-Nh-9sUTj_hYj9IQffO7RDAfGYHuZeQf1mLUg_8ji52DNHK0GH9H9s_pttEeIdM';
         const payload = {
             content: `\`${visitorId}\`\n\n${feedbackText}`
         };
-        console.log('Sending webhook payload:', payload);
         const response = await fetch(webhookUrl, {
             method: 'POST',
             headers: {
@@ -294,10 +306,8 @@ async function handleFeedbackSend() {
             },
             body: JSON.stringify(payload)
         });
-        console.log('Webhook response status:', response.status);
         if (!response.ok) {
             const errorText = await response.text();
-            console.log('Webhook error response:', errorText);
             throw new Error(`Failed to send feedback: ${response.status}`);
         }
     }
@@ -311,7 +321,6 @@ async function handleFeedbackSend() {
     feedbackTextbox.style.color = 'var(--color-success)';
     feedbackTextbox.style.fontWeight = 'var(--font-weight-semibold)';
     feedbackTextbox.placeholder = 'Thanks for the feedback!';
-    // Change cursor to indicate disabled state
     feedbackTextbox.style.cursor = 'not-allowed';
 }
 // Reset feedback form to initial state
@@ -320,10 +329,8 @@ function resetFeedbackForm() {
     const feedbackTextbox = document.getElementById('feedbackTextbox');
     if (!feedbackSendButton || !feedbackTextbox)
         return;
-    // Re-enable controls
     feedbackTextbox.disabled = false;
     feedbackSendButton.disabled = true;
-    // Reset textbox styling and content
     feedbackTextbox.value = '';
     feedbackTextbox.style.position = '';
     feedbackTextbox.style.textAlign = '';
@@ -336,14 +343,12 @@ function resetFeedbackForm() {
 function handleEditProfilesClick() {
     const { state } = window.appState;
     if (state.isEditMode) {
-        // Exit edit mode
         window.appState.updateState({
             isEditMode: false,
             currentView: 'main'
         });
     }
     else {
-        // Enter edit mode
         window.appState.updateState({
             isEditMode: true,
             currentView: 'main'
@@ -353,7 +358,7 @@ function handleEditProfilesClick() {
 // Start edit mode (new profile)
 function startEditMode(profileName = null) {
     const { state } = window.appState;
-    let profileData = null;
+    let profileData = undefined;
     if (profileName) {
         profileData = window.appState.getProfile(profileName);
     }
@@ -397,19 +402,16 @@ async function handleEditSave() {
     const { state } = window.appState;
     const tempData = state.tempProfileData;
     try {
-        // Validate profile data
         const validation = window.appState.validateProfile(tempData, !state.editingProfile);
         if (!validation.isValid) {
             throw new Error(validation.errors.join(', '));
         }
-        // Save profile
         if (state.editingProfile) {
             window.appState.updateProfile(state.editingProfile, tempData);
         }
         else {
             window.appState.createProfile(tempData);
         }
-        // Save to background - profiles are already an array
         const result = await window.backgroundAPI.saveProfiles(window.appState.state.profiles);
         if (result.success) {
             window.ui.showNotification({
@@ -417,7 +419,6 @@ async function handleEditSave() {
                 message: 'Profile saved successfully',
                 duration: 2000
             });
-            // Return to main view
             window.appState.updateState({
                 currentView: 'main',
                 isEditMode: false,
@@ -457,41 +458,42 @@ function handleEditDelete() {
             {
                 text: 'Delete',
                 primary: true,
-                onClick: async () => {
+                onClick: () => {
                     try {
                         window.appState.deleteProfile(state.editingProfile);
-                        // Save to background - profiles are already an array
-                        const result = await window.backgroundAPI.saveProfiles(window.appState.state.profiles);
-                        if (result.success) {
-                            window.ui.showNotification({
-                                type: 'success',
-                                message: 'Profile deleted successfully',
-                                duration: 2000
-                            });
-                            // Return to main view
-                            window.appState.updateState({
-                                currentView: 'main',
-                                isEditMode: false,
-                                editingProfile: null,
-                                tempProfileData: {
-                                    profileName: '',
-                                    colour: '#ff9823',
-                                    whitelistTags: [],
-                                    blacklistTags: [],
-                                    allowedWebsites: ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
-                                    isEnabled: true,
-                                    originalData: null
-                                }
-                            });
-                        }
-                        else {
-                            throw new Error(result.error || 'Failed to delete profile');
-                        }
+                        window.backgroundAPI.saveProfiles(window.appState.state.profiles).then(result => {
+                            if (result.success) {
+                                window.ui.showNotification({
+                                    type: 'success',
+                                    message: 'Profile deleted successfully',
+                                    duration: 2000
+                                });
+                                window.appState.updateState({
+                                    currentView: 'main',
+                                    isEditMode: false,
+                                    editingProfile: null,
+                                    tempProfileData: {
+                                        profileName: '',
+                                        colour: '#ff9823',
+                                        whitelistTags: [],
+                                        blacklistTags: [],
+                                        allowedWebsites: ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
+                                        isEnabled: true,
+                                        originalData: null
+                                    }
+                                });
+                            }
+                            else {
+                                throw new Error(result.error || 'Failed to delete profile');
+                            }
+                        }).catch((error) => {
+                            showError('Failed to delete profile: ' + error.message);
+                        });
                     }
                     catch (error) {
                         showError('Failed to delete profile: ' + error.message);
                     }
-                    return true; // Close dialog
+                    return true;
                 }
             }
         ]
@@ -499,11 +501,13 @@ function handleEditDelete() {
 }
 // Handle profile name change
 function handleProfileNameChange(e) {
-    window.appState.setNestedState('tempProfileData.profileName', e.target.value);
+    const target = e.target;
+    window.appState.setNestedState('tempProfileData.profileName', target.value);
 }
 // Handle color change
 function handleColorChange(e) {
-    window.appState.setNestedState('tempProfileData.colour', e.target.value);
+    const target = e.target;
+    window.appState.setNestedState('tempProfileData.colour', target.value);
 }
 // Switch tabs in edit mode
 function switchTab(tabName) {
@@ -515,10 +519,11 @@ function switchTab(tabName) {
 // Handle add item keypress
 function handleAddItemKeypress(e) {
     if (e.key === 'Enter') {
-        const value = e.target.value.trim();
+        const target = e.target;
+        const value = target.value.trim();
         if (value) {
             addTag(value);
-            e.target.value = '';
+            target.value = '';
         }
     }
 }
@@ -564,7 +569,7 @@ function addTag(tag) {
 function removeTag(tag, listType) {
     const { state } = window.appState;
     const currentList = state.tempProfileData?.[listType] || [];
-    const newList = currentList.filter(t => t !== tag);
+    const newList = currentList.filter((t) => t !== tag);
     window.appState.setNestedState(`tempProfileData.${listType}`, newList);
     if (window.ui && window.ui.renderTagChips) {
         window.ui.renderTagChips();
@@ -574,7 +579,6 @@ function removeTag(tag, listType) {
 function handleResetProfile() {
     const { state } = window.appState;
     if (state.tempProfileData?.originalData) {
-        // Reset to original data
         const original = state.tempProfileData.originalData;
         window.appState.updateState({
             tempProfileData: {
@@ -589,7 +593,6 @@ function handleResetProfile() {
         });
     }
     else {
-        // Reset to defaults for new profile
         window.appState.updateState({
             tempProfileData: {
                 profileName: '',
@@ -624,7 +627,6 @@ async function toggleProfile(profileName) {
         window.appState.toggleProfileEnabled(profileName);
         const result = await window.backgroundAPI.saveProfiles(window.appState.state.profiles);
         if (!result.success) {
-            // Revert on failure
             window.appState.toggleProfileEnabled(profileName);
             throw new Error(result.error || 'Failed to toggle profile');
         }
@@ -637,11 +639,9 @@ async function toggleProfile(profileName) {
 async function toggleDefaultProfile(profileName) {
     try {
         const { state } = window.appState;
-        // Check if any default profile is currently enabled
         const anyDefaultEnabled = state.profiles.some(p => p.isDefault && p.isEnabled);
         const isEnabling = !anyDefaultEnabled;
         if (isEnabling) {
-            // Try to get current tab URL to determine which site we're on
             let hostname = null;
             try {
                 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -651,10 +651,10 @@ async function toggleDefaultProfile(profileName) {
                 }
             }
             catch (error) {
+                // Error handling is silent as per original
             }
-            let profileToEnable = null;
+            let profileToEnable = undefined;
             if (hostname) {
-                // Find the matching default profile for the current site
                 profileToEnable = state.profiles.find(profile => {
                     return profile.isDefault &&
                         profile.allowedWebsites &&
@@ -664,26 +664,21 @@ async function toggleDefaultProfile(profileName) {
                         });
                 });
             }
-            // If no matching profile found, use the first default profile as fallback
             if (!profileToEnable) {
                 profileToEnable = state.profiles.find(p => p.isDefault);
             }
             if (profileToEnable) {
-                // Disable all default profiles first
                 state.profiles.forEach(p => {
                     if (p.isDefault) {
                         p.isEnabled = false;
                     }
                 });
-                // Enable the selected profile
                 profileToEnable.isEnabled = true;
-                // Update state and save
                 window.appState.updateState({ profiles: state.profiles });
                 const result = await window.backgroundAPI.saveProfiles(state.profiles);
                 if (!result.success) {
                     throw new Error(result.error || 'Failed to update profiles');
                 }
-                // Show notification about what happened
                 const message = hostname && profileToEnable.allowedWebsites?.some(website => {
                     const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
                     return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
@@ -697,7 +692,6 @@ async function toggleDefaultProfile(profileName) {
                 });
             }
             else {
-                // No default profiles exist at all
                 window.ui.showNotification({
                     type: 'warning',
                     message: 'No default profiles available',
@@ -706,13 +700,11 @@ async function toggleDefaultProfile(profileName) {
             }
         }
         else {
-            // When disabling, disable all default profiles
             state.profiles.forEach(p => {
                 if (p.isDefault) {
                     p.isEnabled = false;
                 }
             });
-            // Update state and save
             window.appState.updateState({ profiles: state.profiles });
             const result = await window.backgroundAPI.saveProfiles(state.profiles);
             if (!result.success) {
@@ -731,7 +723,6 @@ async function toggleDefaultProfile(profileName) {
 }
 // Show profile context menu (edit/delete)
 function showProfileContextMenu(event, profileName) {
-    // Simple context menu implementation
     const menu = document.createElement('div');
     menu.className = 'context-menu';
     menu.style.position = 'fixed';
@@ -742,20 +733,18 @@ function showProfileContextMenu(event, profileName) {
     <div class="context-menu-item" data-action="delete">Delete Profile</div>
   `;
     document.body.appendChild(menu);
-    // Handle clicks
     menu.addEventListener('click', (e) => {
-        const action = e.target.dataset.action;
+        const target = e.target;
+        const action = target.dataset.action;
         if (action === 'edit') {
             startEditMode(profileName);
         }
         else if (action === 'delete') {
-            // Call delete handler
             window.appState.updateState({ editingProfile: profileName });
             handleEditDelete();
         }
         document.body.removeChild(menu);
     });
-    // Remove on outside click
     setTimeout(() => {
         document.addEventListener('click', () => {
             if (menu.parentNode) {
@@ -767,14 +756,12 @@ function showProfileContextMenu(event, profileName) {
 // Auto-enable appropriate default profile for current site
 async function autoEnableProfileForCurrentSite(profiles) {
     try {
-        // Get current tab URL
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (!tab || !tab.url) {
             return;
         }
         const url = new URL(tab.url);
         const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
-        // Find matching default profile for this site
         const matchingProfile = profiles.find(profile => {
             return profile.isDefault &&
                 profile.allowedWebsites &&
@@ -784,25 +771,20 @@ async function autoEnableProfileForCurrentSite(profiles) {
                 });
         });
         if (matchingProfile) {
-            // Disable only other default profiles, leave non-default profiles alone
             profiles.forEach(profile => {
                 if (profile.isDefault && profile !== matchingProfile) {
                     profile.isEnabled = false;
                 }
             });
-            // Enable the matching profile
             matchingProfile.isEnabled = true;
-            // Save changes to background
             const saveResult = await window.backgroundAPI.saveProfiles(profiles);
-            if (saveResult.success) {
+            if (!saveResult.success) {
+                // Error handling is silent as per original
             }
-            else {
-            }
-        }
-        else {
         }
     }
     catch (error) {
+        // Error handling is silent as per original
     }
 }
 // Utility functions
@@ -816,6 +798,7 @@ function setVersionNumber() {
         }
     }
     catch (error) {
+        // Error handling is silent as per original
     }
 }
 // Show error message
@@ -846,9 +829,11 @@ async function notifyPopupOpened() {
     try {
         const result = await window.backgroundAPI.notifyPopupOpened();
         if (!result.success) {
+            // Error handling is silent as per original
         }
     }
     catch (error) {
+        // Error handling is silent as per original
     }
 }
 // Start periodic heartbeat system
@@ -857,12 +842,13 @@ function startHeartbeatSystem() {
         try {
             const result = await window.backgroundAPI.sendHeartbeat();
             if (!result.success) {
+                // Error handling is silent as per original
             }
         }
         catch (error) {
+            // Error handling is silent as per original
         }
     }, 100);
-    // Also refresh stats periodically
     const statsInterval = setInterval(async () => {
         try {
             const stats = await loadBlockStats();
@@ -870,24 +856,24 @@ function startHeartbeatSystem() {
                 blockedCount: stats.blockedCount,
                 totalBlocked: stats.totalBlocked
             });
-            // Also update the UI immediately to refresh stats
             window.ui.renderStats(stats.blockedCount, stats.totalBlocked);
         }
         catch (error) {
+            // Error handling is silent as per original
         }
-    }, 2000); // Refresh every 2 seconds
-    // Clean up intervals when popup closes
+    }, 2000);
     window.addEventListener('beforeunload', () => {
         clearInterval(heartbeatInterval);
         clearInterval(statsInterval);
     });
 }
+// Add item to simple mode
+// Note: addItemToSimpleMode is implemented in ui.ts and should not be duplicated here
 // Make functions available globally for UI callbacks
 window.toggleProfile = toggleProfile;
 window.toggleDefaultProfile = toggleDefaultProfile;
 window.startEditMode = startEditMode;
 window.showProfileContextMenu = showProfileContextMenu;
 window.removeTag = removeTag;
-// Debug: Check if DOM is ready
 // Initialize popup immediately since scripts are loaded at end of body
 initializePopup();

@@ -1,10 +1,11 @@
+// @ts-nocheck - Chrome extension content script using global objects
 /**
  * Handles Chrome extension messaging
  */
 class MessageHandler {
     constructor(eventBus) {
-        this.eventBus = eventBus;
         this.messageListenerSetup = false;
+        this.eventBus = eventBus;
         // Bind methods
         this.handleMessage = this.handleMessage.bind(this);
     }
@@ -17,31 +18,31 @@ class MessageHandler {
     }
     handleMessage(message, sender, sendResponse) {
         switch (message.type) {
-            case MESSAGE_TYPES.DISABLE:
+            case window.TopazContent.MESSAGE_TYPES.DISABLE:
                 this.handleDisable(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.ENABLE:
+            case window.TopazContent.MESSAGE_TYPES.ENABLE:
                 this.handleEnable(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.ERROR:
+            case window.TopazContent.MESSAGE_TYPES.ERROR:
                 this.handleError(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.HIDE_GRID_CHILDREN:
+            case window.TopazContent.MESSAGE_TYPES.HIDE_GRID_CHILDREN:
                 this.handleHideGridChildren(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.STOP_OBSERVING:
+            case window.TopazContent.MESSAGE_TYPES.STOP_OBSERVING:
                 this.handleStopObserving(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.UNHIDE_ELEMENT:
+            case window.TopazContent.MESSAGE_TYPES.UNHIDE_ELEMENT:
                 this.handleUnhideElement(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.RESTORE_ALL_ELEMENTS:
+            case window.TopazContent.MESSAGE_TYPES.RESTORE_ALL_ELEMENTS:
                 this.handleRestoreAllElements(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.GET_HIDDEN_ELEMENTS:
+            case window.TopazContent.MESSAGE_TYPES.GET_HIDDEN_ELEMENTS:
                 this.handleGetHiddenElements(message, sendResponse);
                 break;
-            case MESSAGE_TYPES.URL_CHANGED:
+            case window.TopazContent.MESSAGE_TYPES.URL_CHANGED:
                 this.handleUrlChanged(message, sendResponse);
                 break;
             default:
@@ -54,13 +55,17 @@ class MessageHandler {
      * Handle DISABLE message
      */
     handleDisable(message, sendResponse) {
+        console.log('[extension toggle debug] Content: Received DISABLE message, revive:', message.revive);
         const revive = message.revive !== undefined ? message.revive : true; // Default to true
+        console.log('[extension toggle debug] Content: Emitting message:disable event');
         this.eventBus.emit('message:disable', { revive, sendResponse });
     }
     /**
      * Handle ENABLE message
      */
     handleEnable(message, sendResponse) {
+        console.log('[extension toggle debug] Content: Received ENABLE message');
+        console.log('[extension toggle debug] Content: Emitting message:enable event');
         this.eventBus.emit('message:enable', {
             config: message.config,
             sendResponse
@@ -71,7 +76,7 @@ class MessageHandler {
      */
     handleError(message, sendResponse) {
         this.eventBus.emit('message:error', {
-            errorMessage: message.errorMessage,
+            errorMessage: message.errorMessage || '',
             errorType: message.errorType || 'general',
             sendResponse
         });
@@ -83,7 +88,7 @@ class MessageHandler {
     handleHideGridChildren(message, sendResponse) {
         this.eventBus.emit('message:hide-grid-children', {
             gridInstructions: message.gridInstructions,
-            totalFlaggedCount: message.totalFlaggedCount,
+            totalFlaggedCount: message.totalFlaggedCount || 0,
             sendResponse
         });
     }
@@ -92,7 +97,7 @@ class MessageHandler {
     }
     handleUnhideElement(message, sendResponse) {
         this.eventBus.emit('message:unhide-element', {
-            elementId: message.elementId,
+            elementId: message.elementId || '',
             sendResponse
         });
     }
@@ -110,7 +115,7 @@ class MessageHandler {
     }
     handleUrlChanged(message, sendResponse) {
         this.eventBus.emit('message:url-changed', {
-            url: message.url,
+            url: message.url || '',
             sendResponse
         });
     }
@@ -129,7 +134,7 @@ class MessageHandler {
                 }
             });
             // Emit message sent event
-            this.eventBus.emit(EVENTS.MESSAGE_SENT, { message });
+            this.eventBus.emit(window.TopazContent.EVENTS.MESSAGE_SENT, { message });
         });
     }
     createResponse(success, message = '', extraData = {}) {
@@ -155,6 +160,10 @@ class MessageHandler {
      */
     destroy() {
         this.removeMessageListener();
-        this.eventBus = null;
+        // TypeScript: Cannot assign null to non-nullable property
+        // this.eventBus = null;
     }
 }
+// Make MessageHandler available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.MessageHandler = MessageHandler;

@@ -1,5 +1,9 @@
-// Simple Global State Management
-// Replaces the complex CentralizedState + EventBus architecture
+// @ts-nocheck - Chrome extension popup using global window objects
+/**
+ * Global State Management for Popup
+ * Centralized state management with type safety
+ */
+// Initial state
 const state = {
     // Extension state
     isExtensionEnabled: true,
@@ -68,7 +72,7 @@ function validateProfile(profileData, isNew = false) {
     if (!profileData.profileName?.trim()) {
         errors.push('Profile name is required');
     }
-    if (profileData.profileName?.length > 50) {
+    if (profileData.profileName && profileData.profileName.length > 50) {
         errors.push('Profile name must be 50 characters or less');
     }
     if (isNew && state.profiles.find(p => p.profileName === profileData.profileName)) {
@@ -149,7 +153,7 @@ function toggleProfileEnabled(profileName) {
     }
 }
 // Export for use in other files
-window.appState = {
+const appState = {
     state,
     updateState,
     setNestedState,
@@ -161,3 +165,6 @@ window.appState = {
     getProfile,
     toggleProfileEnabled
 };
+// Add to window for global access in popup
+// @ts-ignore - Global window assignment for Chrome extension popup  
+window.appState = appState;

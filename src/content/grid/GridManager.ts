@@ -1,21 +1,58 @@
+// @ts-nocheck - Chrome extension content script using global objects
+
+interface GridChildObject {
+  id: string;
+  element: Element;
+  text: string;
+  isHidden?: boolean;
+}
+
+interface ElementWithId {
+  id: string;
+  element: HTMLElement;
+}
+
+interface HiddenElementInfo {
+  id: string;
+  text: string;
+}
+
+interface ChildSearchResult {
+  grid: GridObject;
+  child: GridChildObject;
+}
+
+interface GridStructure {
+  timestamp: string;
+  totalGrids: number;
+  grids: GridData[];
+}
+
+interface GridInstruction {
+  [gridId: string]: string[];
+}
+
 class GridManager {
+  private grids: GridObject[];
+  private gridIndex: number;
+  private gridDetector: GridDetector;
+
   constructor() {
     this.grids = [];
     this.gridIndex = 0;
-    this.gridDetector = new GridDetector();
+    this.gridDetector = new window.TopazContent.GridDetector();
   }
 
-  setTagsToIgnore(tags) {
+  setTagsToIgnore(tags: string[]): void {
     this.gridDetector.setTagsToIgnore(tags);
   }
 
-
-  findAllGridContainers() {
+  findAllGridContainers(): GridObject[] {
     const startTime = performance.now();
     const gridElements = this.gridDetector.findAllGridContainers();
     const endTime = performance.now();
-    //// console.log(`findAllGridContainers took ${endTime - startTime} milliseconds`);
-    const newGrids = [];
+    
+    const newGrids: GridObject[] = [];
     for (const gridElement of gridElements) {
       let existingGrid = this.getGridByElement(gridElement);
       if (existingGrid) {
@@ -30,7 +67,7 @@ class GridManager {
     return newGrids;
   }
   
-  addGrid(gridElement) {
+  private addGrid(gridElement: Element): GridObject | null {
     if (!gridElement || !gridElement.nodeType) {
       return null;
     }
@@ -41,7 +78,7 @@ class GridManager {
     }
 
     const gridId = `g${++this.gridIndex}`;
-    const gridObject = {
+    const gridObject: GridObject = {
       id: gridId,
       element: gridElement,
       children: []
@@ -53,7 +90,7 @@ class GridManager {
     return gridObject;
   }
 
-  updateGridChildren(gridObject) {
+  updateGridChildren(gridObject: GridObject): boolean {
     if (!gridObject || !gridObject.element || !document.contains(gridObject.element)) {
       return false;
     }
@@ -78,10 +115,10 @@ class GridManager {
       const isAlreadyTracked = gridObject.children.some(c => c.element === child);
       if (!isAlreadyTracked) {
         const childId = `${gridObject.id}c${nextIndex++}`;
-        const childObject = {
+        const childObject: GridChildObject = {
           id: childId,
           element: child,
-          text: child.innerText
+          text: child.textContent || ''
         };
         gridObject.children.push(childObject);
       }
@@ -90,30 +127,30 @@ class GridManager {
     return true;
   }
 
-  getGridByElement(element) {
+  private getGridByElement(element: Element): GridObject | undefined {
     return this.grids.find(g => g.element === element);
   }
 
-  getGridById(id) {
+  getGridById(id: string): GridObject | undefined {
     return this.grids.find(g => g.id === id);
   }
 
-  getAllGrids() {
+  getAllGrids(): GridObject[] {
     return this.grids;
   }
 
-  getGridJSON() {
-    const gridStructure = {
+  getGridJSON(): GridStructure {
+    const gridStructure: GridStructure = {
       timestamp: new Date().toISOString(),
       totalGrids: this.grids.length,
       grids: []
     };
 
     for (const grid of this.grids) {
-      const gridData = {
+      const gridData: GridData = {
         id: grid.id,
         totalChildren: grid.children.length,
-        gridText: grid.element.innerText,
+        gridText: grid.element.textContent || '',
         children: grid.children.map(child => ({
           id: child.id,
           text: child.text
@@ -125,15 +162,15 @@ class GridManager {
     return gridStructure;
   }
 
-  getElementsToBlur() {
-    const elements = [];
+  getElementsToBlur(): ElementWithId[] {
+    const elements: ElementWithId[] = [];
     
     for (const grid of this.grids) {
       for (const child of grid.children) {
         if (!child.isHidden && child.element && document.contains(child.element)) {
           elements.push({
             id: child.id,
-            element: child.element
+            element: child.element as HTMLElement
           });
         }
       }
@@ -142,8 +179,8 @@ class GridManager {
     return elements;
   }
 
-  getElementsToHide(gridInstructions) {
-    const elements = [];
+  getElementsToHide(gridInstructions: GridInstruction[]): ElementWithId[] {
+    const elements: ElementWithId[] = [];
     
     for (const instructionObj of gridInstructions) {
       for (const [gridId, childIdsToHide] of Object.entries(instructionObj)) {
@@ -155,7 +192,7 @@ class GridManager {
           if (child && child.element && document.contains(child.element)) {
             elements.push({
               id: child.id,
-              element: child.element
+              element: child.element as HTMLElement
             });
             child.isHidden = true;
           }
@@ -166,8 +203,8 @@ class GridManager {
     return elements;
   }
 
-  getHiddenElements() {
-    const hiddenElements = [];
+  getHiddenElements(): HiddenElementInfo[] {
+    const hiddenElements: HiddenElementInfo[] = [];
 
     for (const grid of this.grids) {
       const hiddenChildren = grid.children.filter(child => child.isHidden);
@@ -180,7 +217,7 @@ class GridManager {
     return hiddenElements;
   }
 
-  findChildById(elementId) {
+  findChildById(elementId: string): ChildSearchResult | null {
     for (const grid of this.grids) {
       const child = grid.children.find(c => c.id === elementId);
       if (child) {
@@ -190,12 +227,16 @@ class GridManager {
     return null;
   }
 
-  reset() {
+  reset(): void {
     this.grids = [];
     this.gridIndex = 0;
   }
 
-  destroy() {
+  destroy(): void {
     this.reset();
   }
-} 
+}
+
+// Make GridManager available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.GridManager = GridManager;

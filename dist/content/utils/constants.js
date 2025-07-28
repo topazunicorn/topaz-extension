@@ -1,3 +1,4 @@
+// @ts-nocheck - Chrome extension content script using global objects
 // Message types for Chrome extension communication
 const MESSAGE_TYPES = {
     ANALYZE_GRID_STRUCTURE: "ANALYZE_GRID_STRUCTURE",
@@ -14,13 +15,23 @@ const MESSAGE_TYPES = {
     UNHIDE_ELEMENT: "UNHIDE_ELEMENT",
     RESTORE_ALL_ELEMENTS: "RESTORE_ALL_ELEMENTS",
     GET_HIDDEN_ELEMENTS: "GET_HIDDEN_ELEMENTS",
-    URL_CHANGED: "URL_CHANGED"
+    URL_CHANGED: "URL_CHANGED",
+    // Added missing message types that popup uses
+    GET_USER_SETTINGS: "GET_USER_SETTINGS",
+    UPDATE_USER_SETTINGS: "UPDATE_USER_SETTINGS",
+    EXTENSION_TOGGLED: "EXTENSION_TOGGLED",
+    GET_EXTENSION_STATE: "GET_EXTENSION_STATE",
+    ACCUMULATE_PROFILE_DATA: "ACCUMULATE_PROFILE_DATA",
+    HEARTBEAT_PING: "HEARTBEAT_PING",
+    HEARTBEAT_PONG: "HEARTBEAT_PONG",
+    GET_BLOCK_STATS: "GET_BLOCK_STATS"
     // COMMENTED OUT: Auth functionality disabled
     // GET_AUTH_STATE: "GET_AUTH_STATE"
 };
 const HIDING_METHODS = {
     DISPLAY: "display",
     HEIGHT: "height",
+    VISIBILITY: "visibility",
     HIGHLIGHTING: "highlighting"
 };
 const CSS_CLASSES = {
@@ -73,3 +84,31 @@ const GRID_VALIDATION = {
     CLUSTER_SCORE_CAP: 10,
     VIEWPORT_WIDTH_THRESHOLD: 0.9
 };
+// Event constants for content script communication
+const EVENTS = {
+    // DOM Events
+    DOM_MUTATED: "DOM_MUTATED",
+    // Extension State Events
+    EXTENSION_ENABLED: "EXTENSION_ENABLED",
+    EXTENSION_DISABLED: "EXTENSION_DISABLED",
+    // Config Events
+    CONFIG_UPDATED: "CONFIG_UPDATED",
+    CONFIG_RESET: "CONFIG_RESET",
+    // Analysis Events
+    ANALYSIS_REQUESTED: "ANALYSIS_REQUESTED",
+    GRID_CHILDREN_HIDDEN: "GRID_CHILDREN_HIDDEN",
+    // Message Events
+    MESSAGE_SENT: "MESSAGE_SENT"
+};
+// Make constants available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.MESSAGE_TYPES = MESSAGE_TYPES;
+window.TopazContent.HIDING_METHODS = HIDING_METHODS;
+window.TopazContent.CSS_CLASSES = CSS_CLASSES;
+window.TopazContent.DATA_ATTRIBUTES = DATA_ATTRIBUTES;
+window.TopazContent.ELEMENT_STATES = ELEMENT_STATES;
+window.TopazContent.HARDCODED_TAGS_TO_IGNORE = HARDCODED_TAGS_TO_IGNORE;
+window.TopazContent.SIMPLE_CONTENT_TAGS = SIMPLE_CONTENT_TAGS;
+window.TopazContent.TIMINGS = TIMINGS;
+window.TopazContent.GRID_VALIDATION = GRID_VALIDATION;
+window.TopazContent.EVENTS = EVENTS;

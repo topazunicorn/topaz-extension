@@ -1,4 +1,4 @@
-import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS } from '../../shared/constants.js';
 /**
  * HeartbeatManager - Manages popup lifecycle detection
  */

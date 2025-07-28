@@ -2,7 +2,7 @@ import { API_ENDPOINTS, CONFIG } from '../shared/constants.js';
 import type { ApiRequest, ApiResponse } from '../shared/types/api.js';
 import type { GridStructure } from '../shared/types/content.js';
 
-interface AuthHeaders {
+interface AuthHeaders extends Record<string, string> {
   'Content-Type': string;
   'X-Visitor-ID'?: string;
 }
@@ -190,9 +190,9 @@ class API {
     // }
 
     const url = `${website}${endpoint}`;
-    const defaultOptions = {
+    const defaultOptions: RequestInit = {
       headers: this.getAuthHeaders(),
-      credentials: "include",
+      credentials: "include" as RequestCredentials,
     };
 
     const finalOptions = {

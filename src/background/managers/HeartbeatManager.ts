@@ -19,8 +19,8 @@ class HeartbeatManager {
   
   // Heartbeat state
   private isMonitoring: boolean;
-  private heartbeatInterval: NodeJS.Timeout | null;
-  private heartbeatTimeout: NodeJS.Timeout | null;
+  private heartbeatInterval: number | null;
+  private heartbeatTimeout: number | null;
   private popupTabId: number | null;
   
   // Configuration

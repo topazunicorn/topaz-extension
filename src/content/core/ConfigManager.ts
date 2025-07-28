@@ -1,21 +1,11 @@
-import EventBus from './EventBus.js';
-import { HIDING_METHODS, EVENTS } from '../utils/constants.js';
-import type { SiteConfig, ConfigData } from '../../shared/types/config.js';
-
-interface DefaultConfig {
-  tagsToIgnore: string[];
-  skipExtraction: boolean;
-  hidingMethod: string;
-  showBlockCounter: boolean;
-  tagsToCollapse?: string[];
-}
+// @ts-nocheck - Chrome extension content script using global objects
 
 class ConfigManager {
-  private eventBus: EventBus;
-  private config: DefaultConfig;
-  private siteConfigs: Record<string, SiteConfig> = {};
+  private eventBus;
+  private config;
+  private siteConfigs = {};
 
-  constructor(eventBus: EventBus) {
+  constructor(eventBus) {
     this.eventBus = eventBus;
     this.config = this.getDefaultConfig();
   }
@@ -23,21 +13,21 @@ class ConfigManager {
   /**
    * Get default configuration
    */
-  private getDefaultConfig(): DefaultConfig {
+  private getDefaultConfig() {
     return {
       tagsToIgnore: [],
       skipExtraction: true,
-      hidingMethod: HIDING_METHODS.DISPLAY,
+      hidingMethod: window.TopazContent.HIDING_METHODS.DISPLAY,
       showBlockCounter: true
     };
   }
 
-  async setConfigFromUrl(url: string): Promise<void> {
+  async setConfigFromUrl(url) {
     try {
       await this.loadConfig();
       
-      let matchedConfig: SiteConfig | null = null;
-      let matchedSiteName: string | null = null;
+      let matchedConfig = null;
+      let matchedSiteName = null;
       
       for (const [siteName, siteConfig] of Object.entries(this.siteConfigs)) {
         if (siteConfig.urlPattern) {
@@ -71,46 +61,46 @@ class ConfigManager {
   /**
    * Apply configuration
    */
-  private applyConfig(config: Partial<DefaultConfig>): void {
+  private applyConfig(config) {
     if (!config || typeof config !== 'object') {
       return;
     }
     
     this.config = { ...this.config, ...config };
-    this.eventBus.emit(EVENTS.CONFIG_UPDATED, this.config);
+    this.eventBus.emit(window.TopazContent.EVENTS.CONFIG_UPDATED, this.config);
   }
 
-  resetConfig(): void {
+  resetConfig() {
     const oldConfig = { ...this.config };
     this.config = this.getDefaultConfig();
     
     if (JSON.stringify(oldConfig) !== JSON.stringify(this.config)) {
-      this.eventBus.emit(EVENTS.CONFIG_RESET, this.config);
+      this.eventBus.emit(window.TopazContent.EVENTS.CONFIG_RESET, this.config);
     }
   }
 
-  getConfig(): DefaultConfig {
+  getConfig() {
     return { ...this.config };
   }
 
   /**
    * Get tags to ignore
    */
-  getTagsToIgnore(): string[] {
+  getTagsToIgnore() {
     return [...this.config.tagsToIgnore];
   }
 
   /**
    * Get tags to collapse
    */
-  getTagsToCollapse(): string[] {
+  getTagsToCollapse() {
     return Array.isArray(this.config.tagsToCollapse) ? [...this.config.tagsToCollapse] : [];
   }
 
   /**
    * Check if extraction should be skipped
    */
-  shouldSkipExtraction(): boolean {
+  shouldSkipExtraction() {
     const result = this.config.skipExtraction;
     return result;
   }
@@ -118,37 +108,37 @@ class ConfigManager {
   /**
    * Get hiding method
    */
-  getHidingMethod(): string {
+  getHidingMethod() {
     return this.config.hidingMethod;
   }
 
   /**
    * Check if block counter should be shown
    */
-  getShowBlockCounter(): boolean {
+  getShowBlockCounter() {
     return this.config.showBlockCounter !== false;
   }
 
   /**
    * Update specific config property
    */
-  updateConfigProperty(key: keyof DefaultConfig, value: any): void {
+  updateConfigProperty(key, value) {
     if (key in this.config) {
       const oldValue = this.config[key];
       // @ts-ignore - Dynamic property assignment
       this.config[key] = value;
       
       if (oldValue !== value) {
-        this.eventBus.emit(EVENTS.CONFIG_UPDATED, this.config);
+        this.eventBus.emit(window.TopazContent.EVENTS.CONFIG_UPDATED, this.config);
       }
     }
   }
 
-  destroy(): void {
+  destroy() {
     this.resetConfig();
   }
 
-  private async loadConfig(): Promise<Record<string, SiteConfig>> {
+  private async loadConfig() {
     try {
       const configUrl = chrome.runtime.getURL('content/config.json');
       
@@ -158,7 +148,7 @@ class ConfigManager {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       
-      const config: Record<string, SiteConfig> = await response.json();
+      const config = await response.json();
       
       this.siteConfigs = config; // The config.json has site configs at root level
       
@@ -169,9 +159,11 @@ class ConfigManager {
     }
   }
 
-  private resetToDefaults(): void {
+  private resetToDefaults() {
     this.resetConfig();
   }
 }
 
-export default ConfigManager;
+// Make ConfigManager available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.ConfigManager = ConfigManager;

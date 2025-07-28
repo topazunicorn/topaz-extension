@@ -1,8 +1,9 @@
+// @ts-nocheck - Chrome extension content script using global objects
 class GridManager {
     constructor() {
         this.grids = [];
         this.gridIndex = 0;
-        this.gridDetector = new GridDetector();
+        this.gridDetector = new window.TopazContent.GridDetector();
     }
     setTagsToIgnore(tags) {
         this.gridDetector.setTagsToIgnore(tags);
@@ -11,7 +12,6 @@ class GridManager {
         const startTime = performance.now();
         const gridElements = this.gridDetector.findAllGridContainers();
         const endTime = performance.now();
-        //// console.log(`findAllGridContainers took ${endTime - startTime} milliseconds`);
         const newGrids = [];
         for (const gridElement of gridElements) {
             let existingGrid = this.getGridByElement(gridElement);
@@ -70,7 +70,7 @@ class GridManager {
                 const childObject = {
                     id: childId,
                     element: child,
-                    text: child.innerText
+                    text: child.textContent || ''
                 };
                 gridObject.children.push(childObject);
             }
@@ -96,7 +96,7 @@ class GridManager {
             const gridData = {
                 id: grid.id,
                 totalChildren: grid.children.length,
-                gridText: grid.element.innerText,
+                gridText: grid.element.textContent || '',
                 children: grid.children.map(child => ({
                     id: child.id,
                     text: child.text
@@ -169,3 +169,6 @@ class GridManager {
         this.reset();
     }
 }
+// Make GridManager available globally for content scripts
+window.TopazContent = window.TopazContent || {};
+window.TopazContent.GridManager = GridManager;

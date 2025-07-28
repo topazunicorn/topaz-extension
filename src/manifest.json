@@ -9,14 +9,14 @@
     }
   },
   "background": {
-    "scripts": ["background/background.js"],
+    "service_worker": "background/background.js",
     "type": "module"
   },
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
       "js": [
-        "content/utils/constants.js",
+        "content/utils/shared-constants.js",
         "content/core/EventBus.js",
         "content/core/ConfigManager.js",
         "content/grid/GridDetector.js",
