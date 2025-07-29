@@ -1,5 +1,6 @@
 import { EventBus } from "../core/EventBus.js";
 import { Profile } from "../../shared/types/core.js";
+import { DEFAULT_PROFILES } from "../../shared/constants.js";
 
 export class StateManager {
   private eventBus: EventBus;
@@ -16,11 +17,27 @@ export class StateManager {
     };
   }
 
-  public async initialize(): Promise<void> {}
-  private async loadState(): Promise<void> {}
-  private async saveState(): Promise<void> {}
+  public async initialize(): Promise<void> {
+    await this.loadState();
+  }
+  private async loadState(): Promise<void> {
+    // TODO: Load from chrome.storage.local
+    // For now, initialize with default profiles
+    this.state.profiles = [...DEFAULT_PROFILES];
+  }
+  private async saveState(): Promise<void> {
+    // TODO: Save to chrome.storage.local
+  }
 
-  public async setExtensionEnabled(enabled: boolean): Promise<void> {}
+  public getState() {
+    return this.state;
+  }
+
+  public async setExtensionEnabled(enabled: boolean): Promise<void> {
+    this.state.extensionEnabled = enabled;
+    await this.saveState();
+    this.eventBus.emit('EXTENSION_TOGGLED', { enabled });
+  }
 
   public async getRulesForSite(
     hostname: string,

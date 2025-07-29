@@ -1,13 +1,42 @@
 import { Config } from "../shared/config.js"; // IMPORT THIS
 export class API {
-    constructor() { }
+    constructor() {
+        this.VISITOR_ID_KEY = 'topaz_visitor_id';
+    }
+    /**
+     * Generate a unique visitor ID
+     */
+    generateVisitorId() {
+        return ('visitor_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now().toString(36));
+    }
+    /**
+     * Get or create visitor ID from storage
+     */
+    async getVisitorId() {
+        try {
+            const result = await chrome.storage.local.get([this.VISITOR_ID_KEY]);
+            if (result[this.VISITOR_ID_KEY]) {
+                return result[this.VISITOR_ID_KEY];
+            }
+            // Generate new visitor ID if none exists
+            const newVisitorId = this.generateVisitorId();
+            await chrome.storage.local.set({ [this.VISITOR_ID_KEY]: newVisitorId });
+            return newVisitorId;
+        }
+        catch (error) {
+            // Return a temporary ID if storage fails
+            return this.generateVisitorId();
+        }
+    }
     async fetchDistractingChunks(gridStructure, url, whitelist, blacklist) {
         try {
+            const visitorId = await this.getVisitorId();
             const requestBody = {
                 gridStructure,
                 url,
                 whitelist,
                 blacklist,
+                visitorId,
             };
             const response = await fetch(`${Config.API_BASE_URL}/fetch_distracting_chunks`, {
                 method: "POST",
@@ -17,13 +46,25 @@ export class API {
                 body: JSON.stringify(requestBody),
             });
             if (!response.ok) {
-                throw new Error(`API error: ${response.status}`);
+                // Try to get the actual error message from the response body
+                let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+                try {
+                    const errorData = await response.json();
+                    if (errorData?.detail) {
+                        errorMessage = errorData.detail;
+                    }
+                }
+                catch (parseError) {
+                    // Keep the default error message if JSON parsing fails
+                }
+                throw new Error(errorMessage);
             }
             const data = await response.json();
             return { success: true, data };
         }
         catch (error) {
-            return { success: false, error: error?.message || 'Unknown API error' };
+            const errorMessage = error instanceof Error ? error.message : 'Unknown API error';
+            return { success: false, error: errorMessage };
         }
     }
 }

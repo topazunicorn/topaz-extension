@@ -12,7 +12,24 @@ export class EventBus {
     eventName: string,
     callback: EventCallback<T>,
   ): UnsubscribeFunction {
-    return () => {};
+    if (!this.events.has(eventName)) {
+      this.events.set(eventName, new Set());
+    }
+    
+    const callbacks = this.events.get(eventName)!;
+    callbacks.add(callback);
+    
+    return () => {
+      callbacks.delete(callback);
+      if (callbacks.size === 0) {
+        this.events.delete(eventName);
+      }
+    };
   }
-  public emit<T = any>(eventName: string, data?: T): void {}
+  public emit<T = any>(eventName: string, data?: T): void {
+    const callbacks = this.events.get(eventName);
+    if (callbacks) {
+      callbacks.forEach(callback => callback(data));
+    }
+  }
 }
