@@ -1,16 +1,13 @@
-/**
- * Message passing types for cross-context communication
- * Handles background ↔ content ↔ popup messaging
- */
-
-export interface MessageResponse {
-  success: boolean;
-  error?: string;
-  message?: string;
+export interface ChromeMessage {
+  type: string;
   [key: string]: any;
 }
-
+export interface MessageResponse {
+  success: boolean;
+  data?: any;
+  error?: string;
+}
 export type MessageHandler = (
-  message: any, 
-  sender: chrome.runtime.MessageSender
+  message: any,
+  sender: chrome.runtime.MessageSender,
 ) => Promise<MessageResponse> | MessageResponse;

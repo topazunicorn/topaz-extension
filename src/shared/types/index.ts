@@ -3,60 +3,23 @@
  * Re-exports all types from organized category files
  */
 
-// Core data types and state management
-export type {
-  Profile,
-  SharedState,
-  ExtensionState,
-  PopupLocalState,
-  PopupState,
-  TempProfileData,
-  GlobalBlockStats,
-  InternalState
-} from './core.js';
+// Core types: Profile, ExtensionState, GlobalBlockStats
+export type * from './core.js';
 
-// Cross-context messaging
-export type {
-  MessageResponse,
-  MessageHandler
-} from './messaging.js';
+// Messaging types: MessageResponse, MessageHandler
+export type * from './messaging.js';
 
-// Content analysis and grid detection
-export type {
-  GridChild,
-  GridData,
-  GridStructure
-} from './content.js';
+// Content analysis types: GridData, GridStructure, GridChild
+export type * from './content.js';
 
-// Event system types
-export type {
-  EventCallback,
-  ContentEventCallback,
-  UnsubscribeFunction
-} from './events.js';
+// API types: ApiRequest, ApiResponse
+export type * from './api.js';
 
-// Chrome extension APIs
-export type {
-  TabInfo,
-  ChromeStorageData
-} from './chrome.js';
 
-// Site configuration
-export type {
-  SiteConfig,
-  ConfigData
-} from './config.js';
 
-// Backend API communication
-export type {
-  ApiRequest,
-  ApiResponse
-} from './api.js';
-
-// User interface types - PopupState is now in core.ts
-
-// Utility types
-export type {
-  DeepPartial,
-  RequiredFields
-} from './utility.js';
+// Future type categories (to be added):
+// export type * from './events.js';     // EventCallback, UnsubscribeFunction
+// export type * from './chrome.js';     // TabInfo, ChromeStorageData
+// export type * from './config.js';     // SiteConfig, ConfigData
+// export type * from './ui.js';         // PopupState
+// export type * from './utility.js';    // DeepPartial, RequiredFields
