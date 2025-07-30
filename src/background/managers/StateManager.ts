@@ -1,6 +1,6 @@
-import { EventBus } from "../core/EventBus.js";
-import { Profile } from "../../shared/types/core.js";
-import { DEFAULT_PROFILES } from "../../shared/constants.js";
+import { EventBus } from "../core/EventBus";
+import { Profile } from "../../shared/types/core";
+import { DEFAULT_PROFILES } from "../../shared/constants";
 
 export class StateManager {
   private eventBus: EventBus;
@@ -25,7 +25,7 @@ export class StateManager {
     // For now, initialize with default profiles
     this.state.profiles = [...DEFAULT_PROFILES];
   }
-  private async saveState(): Promise<void> {
+  public async saveState(): Promise<void> {
     // TODO: Save to chrome.storage.local
   }
 

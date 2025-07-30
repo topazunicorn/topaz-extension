@@ -1,15 +1,23 @@
-import { GridStructure } from "./content.js";
+import { GridStructure } from "./content";
+
+// A single instruction object from the API. Maps a grid ID to the child IDs to hide.
+// e.g., { "g3": ["g3c9", "g3c13"] }
+export type GridInstruction = Record<string, string[]>;
+
+// Data sent TO the backend API for analysis.
 export interface ApiRequest {
   gridStructure: GridStructure;
-  url: string;
+  currentUrl: string;
   whitelist: string[];
   blacklist: string[];
   visitorId: string;
 }
 
+// Shape of the response FROM the backend API.
 export interface ApiResponse {
   success: boolean;
-  data?: string[]; // Array of element IDs to hide
+  // THE FIX: The data is an array of GridInstruction objects.
+  data?: GridInstruction[];
   error?: string;
 }
 

@@ -1,5 +1,5 @@
-import { EventBus } from "../core/EventBus.js";
-import { MessageHandler } from "../../shared/types/messaging.js";
+import { EventBus } from "../core/EventBus";
+import { MessageHandler } from "../../shared/types/messaging";
 
 export class MessageRouter {
   private eventBus: EventBus;

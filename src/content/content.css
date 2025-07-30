@@ -1,0 +1,44 @@
+/* src/content/content.css */
+
+/* Define CSS variables (design tokens) for consistent styling. */
+:root {
+    --topaz-element-blur: 8px; /* How blurry the element becomes. */
+    --topaz-blur-opacity: 0.7;
+    --topaz-blur-bg-opacity: 0.1;
+    --topaz-transition-duration: 0.15s;
+}
+
+/* Hiding method: display */
+.topaz-hidden-display {
+  display: none !important;
+}
+
+/* Hiding method: height */
+.topaz-hidden-height {
+  transition: all 0.3s ease-out !important;
+  transform-origin: top !important;
+  transform: scaleY(0) !important;
+  opacity: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  overflow: hidden !important;
+}
+
+/* Hiding method: highlighting */
+.topaz-highlighted-element {
+  outline: 3px solid red !important;
+  outline-offset: 2px;
+}
+
+/* ---- Blurring Styles ---- */
+/* This class is applied to elements that are pending analysis. */
+.topaz-element-blurred {
+    filter: blur(var(--topaz-element-blur)) !important;
+    opacity: var(--topaz-blur-opacity) !important;
+    pointer-events: none !important; /* Prevent interaction while blurred */
+    transition:
+        filter var(--topaz-transition-duration) ease-out,
+        opacity var(--topaz-transition-duration) ease-out !important;
+}

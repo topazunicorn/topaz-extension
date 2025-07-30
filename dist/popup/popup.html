@@ -1,1 +1,31 @@
-<!-- HTML remains simple -->
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Topaz Extension</h2>
+            <button id="toggleButton" class="toggle-btn">ON</button>
+        </div>
+        
+        <div class="content">
+            <div class="input-group">
+                <label for="whitelist">Whitelist (one per line):</label>
+                <textarea id="whitelist" rows="4" placeholder="Enter terms to always allow..."></textarea>
+            </div>
+            
+            <div class="input-group">
+                <label for="blacklist">Blacklist (one per line):</label>
+                <textarea id="blacklist" rows="4" placeholder="Enter terms to block..."></textarea>
+            </div>
+            
+            <button id="submitButton" class="submit-btn">Save Changes</button>
+        </div>
+    </div>
+    
+    <script src="popup.js"></script>
+</body>
+</html>

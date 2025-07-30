@@ -1,4 +1,4 @@
-import { BackgroundController } from "./core/BackgroundController.js";
+import { BackgroundController } from "./core/BackgroundController";
 
 
 const controller = new BackgroundController();

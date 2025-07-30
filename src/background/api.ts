@@ -1,6 +1,6 @@
-import { GridStructure } from "../shared/types/content.js";
-import { ApiResponse, ApiRequest, ApiErrorDetail, VisitorId } from "../shared/types/api.js";
-import { Config } from "../shared/config.js"; // IMPORT THIS
+import { GridStructure } from "../shared/types/content";
+import { ApiResponse, ApiRequest, ApiErrorDetail, VisitorId } from "../shared/types/api";
+import { Config } from "../shared/config"; // IMPORT THIS
 
 
 
@@ -38,7 +38,7 @@ export class API {
   }
   public async fetchDistractingChunks(
     gridStructure: GridStructure,
-    url: string,
+    currentUrl: string,
     whitelist: string[],
     blacklist: string[],
   ): Promise<ApiResponse> {
@@ -47,7 +47,7 @@ export class API {
       
       const requestBody: ApiRequest = {
         gridStructure,
-        url,
+        currentUrl,
         whitelist,
         blacklist,
         visitorId,

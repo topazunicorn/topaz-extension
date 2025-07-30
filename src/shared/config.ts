@@ -4,7 +4,7 @@
 
 // --- Configuration ---
 // Set this boolean to `false` for development builds to use development settings.
-const IS_PRODUCTION = true;
+const isProduction = process.env.NODE_ENV === 'production';
 
 interface AppConfig {
   API_BASE_URL: string;
@@ -15,7 +15,7 @@ const prodConfig: AppConfig = {
 };
 
 const devConfig: AppConfig = {
-  API_BASE_URL: 'http://localhost:8000', // Example for a local backend server
+  API_BASE_URL: 'http://localhost:8000',
 };
 
-export const Config: AppConfig = IS_PRODUCTION ? prodConfig : devConfig;
+export const Config: AppConfig = isProduction ? prodConfig : devConfig;
