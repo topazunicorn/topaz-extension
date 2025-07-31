@@ -50,21 +50,5 @@
     "https://*.x.com/*",
     "https://*.linkedin.com/*",
     "https://*.reddit.com/*"
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "content/content.css",
-        "content/config.json",
-        "topaz.svg" 
-      ],
-      "matches": [
-        "https://*.youtube.com/*",
-        "https://*.twitter.com/*",
-        "https://*.x.com/*",
-        "https://*.linkedin.com/*",
-        "https://*.reddit.com/*"
-      ]
-    }
   ]
 }

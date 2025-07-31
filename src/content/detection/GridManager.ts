@@ -3,7 +3,6 @@
 import { GridChild, GridData, GridStructure } from "../../shared/types/content";
 import { GridDetector } from "./GridDetector";
 
-// Represents a grid container and its tracked children in memory.
 interface GridObject {
   id: string;
   element: HTMLElement;
@@ -15,97 +14,112 @@ export class GridManager {
   private gridIndex: number;
   private gridDetector: GridDetector;
 
-  constructor(gridDetector: GridDetector) {
+  constructor() {
     this.grids = [];
     this.gridIndex = 0;
-    this.gridDetector = gridDetector;
+    this.gridDetector = new GridDetector();
   }
 
-  /**
-   * Scans the DOM for grid containers, updating existing ones with new children
-   * and adding any newly discovered containers to the internal tracking list.
-   */
-  public updateAndDiscoverGrids(): void {
+  public setTagsToIgnore(tags: string[]): void {
+    this.gridDetector.setTagsToIgnore(tags);
+  }
+
+  public findAllGridContainers(): GridObject[] {
     const gridElements = this.gridDetector.findAllGridContainers();
+    const newGrids: GridObject[] = [];
     for (const gridElement of gridElements) {
-      const existingGrid = this.grids.find(g => g.element === gridElement);
+      let existingGrid = this.grids.find(g => g.element === gridElement);
       if (existingGrid) {
         this.updateGridChildren(existingGrid);
       } else {
-        this.addGrid(gridElement);
+        const newGrid = this.addGrid(gridElement);
+        if (newGrid) newGrids.push(newGrid);
+      }
+    }
+    return newGrids;
+  }
+
+  private addGrid(gridElement: HTMLElement): GridObject {
+    const gridId = `g${++this.gridIndex}`;
+    const gridObject: GridObject = { id: gridId, element: gridElement, children: [] };
+    this.updateGridChildren(gridObject);
+    this.grids.push(gridObject);
+    return gridObject;
+  }
+
+  public updateGridChildren(grid: GridObject): void {
+    const validChildren = this.gridDetector.getValidGridChildren(grid.element);
+    let maxIndex = grid.children.reduce((max, child) => {
+      const match = child.id.match(/c(\d+)$/);
+      return match ? Math.max(max, parseInt(match[1], 10)) : max;
+    }, -1);
+    let nextIndex = maxIndex + 1;
+
+    for (const childElement of validChildren) {
+      if (!grid.children.some(c => c.element === childElement)) {
+        const childId = `${grid.id}c${nextIndex++}`;
+        const childObject: GridChild = {
+          id: childId,
+          element: childElement,
+          text: childElement.innerText || '', // Caches text like the original
+        };
+        grid.children.push(childObject);
       }
     }
   }
-
-  /**
-   * Returns the complete list of all grids currently being tracked by the manager.
-   * @returns An array of all tracked GridObjects.
-   */
-  public getAllTrackedGrids(): GridObject[] {
+  
+  public getAllGrids(): GridObject[] {
     return this.grids;
   }
 
-  /**
-   * Packages a given set of grid objects into the standardized GridStructure format.
-   * @returns A GridStructure object ready to be sent for analysis.
-   */
+  public getGridById(id: string): GridObject | undefined {
+    return this.grids.find(g => g.id === id);
+  }
+
+  public getElementsToBlur(): GridChild[] {
+    const elements: GridChild[] = [];
+    for (const grid of this.grids) {
+      for (const child of grid.children) {
+        // Use a type assertion here because isHidden is a runtime property we add.
+        if (!(child as any).isHidden && child.element && document.body.contains(child.element)) {
+          elements.push(child);
+        }
+      }
+    }
+    return elements;
+  }
+
+  public getElementsToHide(gridInstructions: any[]): {id: string, element: HTMLElement}[] {
+    const elements: {id: string, element: HTMLElement}[] = [];
+    for (const instruction of gridInstructions) {
+      for (const [gridId, childIds] of Object.entries(instruction)) {
+        const grid = this.getGridById(gridId as string);
+        if (!grid) continue;
+        for (const childId of childIds as string[]) {
+          const child = grid.children.find(c => c.id === childId);
+          if (child && child.element) {
+            elements.push({ id: child.id, element: child.element });
+            (child as any).isHidden = true; // Add runtime property
+          }
+        }
+      }
+    }
+    return elements;
+  }
+
   public packageGridsForAnalysis(gridsToPackage: GridObject[]): GridStructure {
     const gridDataItems: GridData[] = gridsToPackage.map(grid => ({
       id: grid.id,
       children: grid.children.map(child => ({
         id: child.id,
-        // The text is already cached on the child object.
-        text: child.text || '',
+        text: child.text,
       })),
     }));
     return { grids: gridDataItems };
   }
-  
-  /**
-   * Finds and returns a specific child HTMLElement given its unique ID.
-   * @param elementId The ID of the element to find.
-   * @returns The HTMLElement if found, otherwise null.
-   */
-  public getChildElementById(elementId: string): HTMLElement | null {
-    for (const grid of this.grids) {
-      const foundChild = grid.children.find(child => child.id === elementId);
-      if (foundChild && foundChild.element) {
-        return foundChild.element;
-      }
-    }
-    return null;
-  }
 
-  private addGrid(gridElement: HTMLElement): void {
-    const gridId = `g${++this.gridIndex}`;
-    const gridObject: GridObject = {
-      id: gridId,
-      element: gridElement,
-      children: []
-    };
-    this.updateGridChildren(gridObject);
-    this.grids.push(gridObject);
-  }
-
-  private updateGridChildren(grid: GridObject): void {
-    const validChildrenElements = this.gridDetector.getValidGridChildren(grid.element);
-    let maxChildIndex = grid.children.reduce((max, child) => {
-        const match = child.id.match(/c(\d+)$/);
-        return match ? Math.max(max, parseInt(match[1], 10)) : max;
-    }, -1);
-
-    for (const childElement of validChildrenElements) {
-      const isAlreadyTracked = grid.children.some(c => c.element === childElement);
-      if (!isAlreadyTracked) {
-        maxChildIndex++;
-        // Revert to the original GridChild type, which includes the 'text' property.
-        const childObject: GridChild = {
-          id: `${grid.id}c${maxChildIndex}`,
-          element: childElement,
-          text: childElement.innerText || '' // Cache the text at time of discovery
-        };
-        grid.children.push(childObject);
-      }
-    }
+  public reset(): void {
+    this.grids = [];
+    this.gridIndex = 0;
   }
 }

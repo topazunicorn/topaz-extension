@@ -1,99 +1,127 @@
 // src/content/ui/ElementEffects.ts
 
-import { GridManager } from "../detection/GridManager";
+import { GridChild } from "../../shared/types/content";
 import { HidingMethod } from "../../shared/types/config";
-import { GridChild } from "../../shared/types/content"; // Reverted to import GridChild
 
-type ElementId = string;
+const CSS_CLASSES = {
+  BLURRED: 'topaz-element-blurred',
+  COLLAPSED: 'topaz-collapsed-element'
+};
+const DATA_ATTRIBUTES = {
+  BLUR_ID: "data-topaz-blur-id",
+  STATE: "data-topaz-state"
+};
+const ELEMENT_STATES = {
+  HIDDEN: "hidden",
+  FLAGGED: "flagged"
+};
 
-interface AffectedElementState {
-  element: HTMLElement;
-  method: HidingMethod | 'blur';
+interface ElementState {
+  blurred?: boolean;
+  blurId?: string;
+  hidden?: boolean;
+  hidingMethod?: HidingMethod;
+  elementId?: string;
+  flagged?: boolean; // Added for completeness from original
 }
 
 export class ElementEffects {
-  private affectedElements: Map<ElementId, AffectedElementState>;
-  
-  private readonly BLUR_CSS_CLASS = 'topaz-element-blurred';
-  private readonly METHOD_TO_CLASS: Record<HidingMethod, string> = {
-    display: 'topaz-hidden-display',
-    height: 'topaz-hidden-height',
-    highlighting: 'topaz-highlighted-element',
-  };
+  private elementStates: WeakMap<HTMLElement, ElementState>;
 
   constructor() {
-    this.affectedElements = new Map();
+    this.elementStates = new WeakMap();
   }
 
-  public blurElements(children: GridChild[]): void { // Reverted to expect GridChild[]
-    for (const child of children) {
-      if (child.element && !this.affectedElements.has(child.id)) {
-        child.element.classList.add(this.BLUR_CSS_CLASS);
-        this.affectedElements.set(child.id, { element: child.element, method: 'blur' });
+  public blurElements(elements: GridChild[]): number {
+    let successCount = 0;
+    for (const { id, element } of elements) {
+      if (!element || !document.body.contains(element) || element.classList.contains(CSS_CLASSES.BLURRED)) {
+        continue;
       }
-    }
-  }
+      element.classList.add(CSS_CLASSES.BLURRED);
+      element.setAttribute(DATA_ATTRIBUTES.BLUR_ID, id);
 
-  public unblurElements(elementIds: ElementId[]): void {
-    for (const id of elementIds) {
-      const state = this.affectedElements.get(id);
-      if (state && state.method === 'blur') {
-        state.element.classList.remove(this.BLUR_CSS_CLASS);
-        this.affectedElements.delete(id);
-      }
+      const state = this.getElementState(element);
+      state.blurred = true;
+      state.blurId = id;
+      this.setElementState(element, state);
+      successCount++;
     }
-  }
-
-  public hideElementsByIds(elementIds: ElementId[], gridManager: GridManager, method: HidingMethod): number {
-    let affectedCount = 0;
-    const cssClass = this.METHOD_TO_CLASS[method];
-    for (const id of elementIds) {
-      const element = gridManager.getChildElementById(id);
-      if (element) {
-        element.classList.remove(this.BLUR_CSS_CLASS);
-        element.classList.add(cssClass);
-        this.affectedElements.set(id, { element, method });
-        affectedCount++;
-      }
-    }
-    return affectedCount;
+    return successCount;
   }
   
-  public restoreAll(): void {
-    for (const [id, state] of this.affectedElements.entries()) {
-      if (document.body.contains(state.element)) {
-        const classToRemove = state.method === 'blur'
-            ? this.BLUR_CSS_CLASS
-            : this.METHOD_TO_CLASS[state.method];
-        state.element.classList.remove(classToRemove);
-      }
-    }
-    this.affectedElements.clear();
+  public clearAllBlurs(): void {
+    const blurredElements = document.querySelectorAll(`.${CSS_CLASSES.BLURRED}`);
+    blurredElements.forEach(element => {
+      element.classList.remove(CSS_CLASSES.BLURRED);
+      element.removeAttribute(DATA_ATTRIBUTES.BLUR_ID);
+      // Also update WeakMap state
+      const state = this.getElementState(element as HTMLElement);
+      delete state.blurred;
+      delete state.blurId;
+      this.setElementState(element as HTMLElement, state);
+    });
   }
 
-  public hideElementsBySelector(selectors: string[], method: HidingMethod): number {
-    if (!selectors || selectors.length === 0) return 0;
-    let affectedCount = 0;
-    const cssClass = this.METHOD_TO_CLASS[method];
-    const uniqueElementsToHide = new Set<HTMLElement>();
-    for (const selector of selectors) {
-      try {
-        document.querySelectorAll<HTMLElement>(selector).forEach(el => uniqueElementsToHide.add(el));
-      } catch (e) {
-        console.warn(`ElementEffects: Invalid selector: "${selector}"`);
+  public hideElements(elements: { id: string, element: HTMLElement }[], method: HidingMethod): number {
+    let successCount = 0;
+    for (const { id, element } of elements) {
+      if (!element || !document.body.contains(element)) continue;
+      
+      // Unblur first
+      element.classList.remove(CSS_CLASSES.BLURRED);
+      element.removeAttribute(DATA_ATTRIBUTES.BLUR_ID);
+
+      const state = this.getElementState(element);
+      state.hidden = true;
+      state.hidingMethod = method;
+      state.elementId = id;
+      element.setAttribute(DATA_ATTRIBUTES.STATE, ELEMENT_STATES.HIDDEN);
+
+      switch (method) {
+        case 'height':
+          element.classList.add(CSS_CLASSES.COLLAPSED);
+          break;
+        case 'display':
+          element.style.display = 'none';
+          break;
+        case 'highlighting':
+          element.style.outline = "3px solid red";
+          state.flagged = true; // Highlighting was for flagging
+          element.setAttribute(DATA_ATTRIBUTES.STATE, ELEMENT_STATES.FLAGGED);
+          break;
       }
+      this.setElementState(element, state);
+      successCount++;
     }
-    for (const element of uniqueElementsToHide) {
-      let elementId = element.dataset.topazCollapseId;
-      if (!elementId) {
-        elementId = `topaz-collapse-${Math.random().toString(36).substr(2, 9)}`;
-        element.dataset.topazCollapseId = elementId;
-      }
-      if (this.affectedElements.has(elementId)) continue;
-      element.classList.add(cssClass);
-      this.affectedElements.set(elementId, { element, method });
-      affectedCount++;
+    return successCount;
+  }
+  
+  public restoreAllElements(): void {
+    const affectedElements = document.querySelectorAll(`[${DATA_ATTRIBUTES.STATE}]`);
+    affectedElements.forEach(el => {
+      const element = el as HTMLElement;
+      const state = this.getElementState(element);
+      
+      if (state.hidingMethod === 'height') element.classList.remove(CSS_CLASSES.COLLAPSED);
+      if (state.hidingMethod === 'display') element.style.display = '';
+      if (state.hidingMethod === 'highlighting') element.style.outline = '';
+      
+      element.removeAttribute(DATA_ATTRIBUTES.STATE);
+      this.elementStates.delete(element);
+    });
+    this.clearAllBlurs();
+  }
+
+  public getElementState(element: HTMLElement): ElementState {
+    // Ensure a new object is created if one doesn't exist
+    if (!this.elementStates.has(element)) {
+      this.elementStates.set(element, {});
     }
-    return affectedCount;
+    return this.elementStates.get(element)!;
+  }
+  
+  private setElementState(element: HTMLElement, state: ElementState): void {
+    this.elementStates.set(element, state);
   }
 }
