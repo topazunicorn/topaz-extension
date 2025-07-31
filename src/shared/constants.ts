@@ -144,6 +144,7 @@ export const SIMPLE_CONTENT_TAGS = new Set([
 export const STORAGE_KEYS = {
   EXTENSION_ENABLED: "topaz_extensionEnabled",
   PROFILES: "topaz_profiles",
+  VERSION: "topaz_version",
 } as const;
 
 // --- Default Profiles ---

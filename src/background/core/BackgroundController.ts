@@ -5,7 +5,7 @@ import { MessageRouter } from "../managers/MessageRouter";
 import { API } from "../api";
 import { MessageResponse } from "../../shared/types/messaging";
 import { GridStructure } from "../../shared/types/content";
-import { MESSAGE_TYPES, EVENTS } from "../../shared/constants";
+import { MESSAGE_TYPES, EVENTS, STORAGE_KEYS } from "../../shared/constants";
 import { Profile } from "../../shared/types/core";
 import { GridInstruction } from "../../shared/types/api";
 
@@ -34,6 +34,7 @@ export class BackgroundController {
 
   public async initialize(): Promise<void> {
     await this.stateManager.initialize();
+    await this.checkVersionAndRedirect();
   }
 
   private setupEventListeners(): void {
@@ -430,6 +431,40 @@ export class BackgroundController {
       await chrome.storage.local.set({ blockStats: stats });
     } catch (error) {
       console.error('Failed to update block stats:', error);
+    }
+  }
+
+  private async checkVersionAndRedirect(): Promise<void> {
+    try {
+      console.log('Checking extension version...');
+      
+      // Get current version from manifest
+      const manifest = chrome.runtime.getManifest();
+      const currentVersion = manifest.version;
+      console.log('Current manifest version:', currentVersion);
+      
+      // Get stored version from chrome.storage.local
+      const result = await chrome.storage.local.get([STORAGE_KEYS.VERSION]);
+      const storedVersion = result[STORAGE_KEYS.VERSION];
+      console.log('Stored version:', storedVersion || 'None');
+      
+      // Check if version needs update
+      if (!storedVersion || storedVersion !== currentVersion) {
+        console.log('Version update detected. Redirecting to update page...');
+        
+        // Update stored version
+        await chrome.storage.local.set({ [STORAGE_KEYS.VERSION]: currentVersion });
+        
+        // Open update page in new tab
+        const updateUrl = `https://topazblock.com/update/v${currentVersion}`;
+        await chrome.tabs.create({ url: updateUrl });
+        
+        console.log('Update redirect completed:', updateUrl);
+      } else {
+        console.log('Version is up to date. No redirect needed.');
+      }
+    } catch (error) {
+      console.error('Failed to check version and redirect:', error);
     }
   }
 }
