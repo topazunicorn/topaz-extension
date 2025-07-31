@@ -71,7 +71,7 @@
   "hidingMethod": "height"
 },
 "linkedin-feed-notifications": {
-  "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/feed(/.*)?$",
+  "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
   "tagsToIgnore": [
     "[id^=\"vjs-\"], [class*=\"vjs-\"]",
     "aside:has([aria-label=\"Side Bar\"]) *",
