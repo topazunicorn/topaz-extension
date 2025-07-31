@@ -1,74 +1,404 @@
-import { PopupState } from "./state";
+import { stateManager } from "./state";
+import { SiteSettings } from "../shared/types/core";
 
 export class UI {
-  private toggleButton: HTMLButtonElement;
-  private whitelistTextarea: HTMLTextAreaElement;
-  private blacklistTextarea: HTMLTextAreaElement;
-  private submitButton: HTMLButtonElement;
+  private toggleButton: HTMLButtonElement | null = null;
+  private toggleStatus: HTMLElement | null = null;
+  private settingsButton: HTMLButtonElement | null = null;
+  private simpleModeSection: HTMLElement | null = null;
+  private simpleCustomizationToggle: HTMLInputElement | null = null;
+  private simpleWhitelistTab: HTMLButtonElement | null = null;
+  private simpleBlacklistTab: HTMLButtonElement | null = null;
+  private simpleWhitelistContent: HTMLElement | null = null;
+  private simpleBlacklistContent: HTMLElement | null = null;
+  private simpleWhitelistChips: HTMLElement | null = null;
+  private simpleBlacklistChips: HTMLElement | null = null;
+  private simpleAddItemInput: HTMLInputElement | null = null;
+  private simpleSendButton: HTMLButtonElement | null = null;
+  private simpleSaveButton: HTMLButtonElement | null = null;
+  private simpleResetButton: HTMLButtonElement | null = null;
+  private blockedCount: HTMLElement | null = null;
+  private totalBlocked: HTMLElement | null = null;
+  
+  // Settings page elements
+  private mainPage: HTMLElement | null = null;
+  private settingsPage: HTMLElement | null = null;
+  private settingsBackButton: HTMLButtonElement | null = null;
+  private settingsBlockCounterToggle: HTMLInputElement | null = null;
+  private feedbackTextbox: HTMLTextAreaElement | null = null;
+  private feedbackSendButton: HTMLButtonElement | null = null;
 
+  // Event handlers
   public onToggleExtension?: () => void;
   public onSubmitChanges?: (whitelist: string[], blacklist: string[]) => void;
+  public onAddItem?: (value: string, listType: 'whitelist' | 'blacklist') => void;
+  public onRemoveItem?: (value: string, listType: 'whitelist' | 'blacklist') => void;
+  public onResetLists?: () => void;
+  public onCustomizationToggle?: (enabled: boolean) => void;
+  public onSettingsOpen?: () => void;
+  public onSettingsBack?: () => void;
+  public onBlockCounterToggle?: (enabled: boolean) => void;
+  public onFeedbackSend?: (feedback: string) => void;
 
   constructor() {
-    this.toggleButton = document.getElementById('toggleButton') as HTMLButtonElement;
-    this.whitelistTextarea = document.getElementById('whitelist') as HTMLTextAreaElement;
-    this.blacklistTextarea = document.getElementById('blacklist') as HTMLTextAreaElement;
-    this.submitButton = document.getElementById('submitButton') as HTMLButtonElement;
-
+    this.cacheElements();
     this.setupEventListeners();
+    
+    // Subscribe to state changes
+    stateManager.subscribe(() => this.render());
+  }
+
+  private cacheElements(): void {
+    // Main page elements
+    this.mainPage = document.getElementById('mainPage');
+    this.toggleButton = document.getElementById('enableToggle') as HTMLButtonElement;
+    this.toggleStatus = document.getElementById('toggleStatus');
+    this.settingsButton = document.getElementById('settingsButton') as HTMLButtonElement;
+    
+    // Simple mode elements
+    this.simpleModeSection = document.getElementById('simpleModeSection');
+    this.simpleCustomizationToggle = document.getElementById('simpleCustomizationToggle') as HTMLInputElement;
+    this.simpleWhitelistTab = document.getElementById('simpleWhitelistTab') as HTMLButtonElement;
+    this.simpleBlacklistTab = document.getElementById('simpleBlacklistTab') as HTMLButtonElement;
+    this.simpleWhitelistContent = document.getElementById('simpleWhitelistContent');
+    this.simpleBlacklistContent = document.getElementById('simpleBlacklistContent');
+    this.simpleWhitelistChips = document.getElementById('simpleWhitelistChips');
+    this.simpleBlacklistChips = document.getElementById('simpleBlacklistChips');
+    this.simpleAddItemInput = document.getElementById('simpleAddItemInput') as HTMLInputElement;
+    this.simpleSendButton = document.getElementById('simpleSendButton') as HTMLButtonElement;
+    this.simpleSaveButton = document.getElementById('simpleSaveButton') as HTMLButtonElement;
+    this.simpleResetButton = document.getElementById('simpleResetButton') as HTMLButtonElement;
+    
+    // Stats elements
+    this.blockedCount = document.getElementById('blockedCount');
+    this.totalBlocked = document.getElementById('totalBlocked');
+    
+    // Settings page elements
+    this.settingsPage = document.getElementById('settingsPage');
+    this.settingsBackButton = document.getElementById('settingsBackButton') as HTMLButtonElement;
+    this.settingsBlockCounterToggle = document.getElementById('settingsBlockCounterToggle') as HTMLInputElement;
+    this.feedbackTextbox = document.getElementById('feedbackTextbox') as HTMLTextAreaElement;
+    this.feedbackSendButton = document.getElementById('feedbackSendButton') as HTMLButtonElement;
   }
 
   private setupEventListeners(): void {
-    this.toggleButton.addEventListener('click', () => {
+    // Extension toggle
+    this.toggleButton?.addEventListener('click', () => {
       if (this.onToggleExtension) {
         this.onToggleExtension();
       }
     });
 
-    this.submitButton.addEventListener('click', () => {
+    // Settings button
+    this.settingsButton?.addEventListener('click', () => {
+      if (this.onSettingsOpen) {
+        this.onSettingsOpen();
+      }
+    });
+
+    // Settings back button
+    this.settingsBackButton?.addEventListener('click', () => {
+      if (this.onSettingsBack) {
+        this.onSettingsBack();
+      }
+    });
+
+    // Customization toggle
+    this.simpleCustomizationToggle?.addEventListener('change', (e) => {
+      const enabled = (e.target as HTMLInputElement).checked;
+      if (this.onCustomizationToggle) {
+        this.onCustomizationToggle(enabled);
+      }
+    });
+
+    // Tab switching
+    this.simpleWhitelistTab?.addEventListener('click', () => {
+      stateManager.setActiveTab('whitelist');
+    });
+
+    this.simpleBlacklistTab?.addEventListener('click', () => {
+      stateManager.setActiveTab('blacklist');
+    });
+
+    // Add item
+    this.simpleAddItemInput?.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        this.handleAddItem();
+      }
+    });
+
+    this.simpleSendButton?.addEventListener('click', () => {
+      this.handleAddItem();
+    });
+
+    // Save button
+    this.simpleSaveButton?.addEventListener('click', () => {
       if (this.onSubmitChanges) {
-        const whitelist = this.getTextareaLines(this.whitelistTextarea);
-        const blacklist = this.getTextareaLines(this.blacklistTextarea);
+        const state = stateManager.getState();
+        const whitelist = state.siteSettings?.customWhitelist || [];
+        const blacklist = state.siteSettings?.customBlacklist || [];
         this.onSubmitChanges(whitelist, blacklist);
+      }
+    });
+
+    // Reset button
+    this.simpleResetButton?.addEventListener('click', () => {
+      if (this.onResetLists) {
+        this.onResetLists();
+      }
+    });
+
+    // Settings toggles
+    this.settingsBlockCounterToggle?.addEventListener('change', (e) => {
+      const enabled = (e.target as HTMLInputElement).checked;
+      if (this.onBlockCounterToggle) {
+        this.onBlockCounterToggle(enabled);
+      }
+    });
+
+    // Feedback
+    this.feedbackTextbox?.addEventListener('input', () => {
+      this.updateFeedbackButton();
+    });
+
+    this.feedbackSendButton?.addEventListener('click', () => {
+      const feedback = this.feedbackTextbox?.value.trim();
+      if (feedback && this.onFeedbackSend) {
+        this.onFeedbackSend(feedback);
       }
     });
   }
 
-  private getTextareaLines(textarea: HTMLTextAreaElement): string[] {
-    return textarea.value
-      .split('\n')
-      .map(line => line.trim())
-      .filter(line => line.length > 0);
+  private handleAddItem(): void {
+    const value = this.simpleAddItemInput?.value.trim();
+    if (value && this.onAddItem) {
+      const state = stateManager.getState();
+      this.onAddItem(value, state.activeTab);
+      this.simpleAddItemInput!.value = '';
+    }
   }
 
-  public render(state: PopupState): void {
-    if (state.isLoading) {
-      this.submitButton.disabled = true;
-      this.submitButton.textContent = 'Loading...';
-      return;
+  public render(): void {
+    const state = stateManager.getState();
+    
+    // Update view visibility
+    if (state.currentView === 'main') {
+      this.showMainView();
+    } else if (state.currentView === 'settings') {
+      this.showSettingsView();
     }
 
-    this.submitButton.disabled = false;
-    this.submitButton.textContent = 'Save Changes';
+    // Update extension toggle
+    this.renderExtensionToggle();
+    
+    // Update stats
+    this.renderStats();
+    
+    // Update simple mode
+    this.renderSimpleMode();
+  }
 
+  private showMainView(): void {
+    if (this.mainPage) this.mainPage.classList.remove('hidden');
+    if (this.settingsPage) this.settingsPage.classList.add('hidden');
+    if (this.simpleModeSection) this.simpleModeSection.classList.remove('hidden');
+  }
+
+  private showSettingsView(): void {
+    if (this.mainPage) this.mainPage.classList.add('hidden');
+    if (this.settingsPage) this.settingsPage.classList.remove('hidden');
+    
+    // Update settings toggles
+    const state = stateManager.getState();
+    if (this.settingsBlockCounterToggle) {
+      this.settingsBlockCounterToggle.checked = state.showBlockCounter;
+    }
+  }
+
+  private renderExtensionToggle(): void {
+    const state = stateManager.getState();
+    
+    if (this.toggleButton) {
+      if (state.isExtensionEnabled) {
+        this.toggleButton.classList.add('enabled');
+        this.toggleButton.classList.remove('disabled');
+      } else {
+        this.toggleButton.classList.remove('enabled');
+        this.toggleButton.classList.add('disabled');
+      }
+    }
+    
+    if (this.toggleStatus) {
+      this.toggleStatus.textContent = state.isExtensionEnabled ? 'enabled' : 'disabled';
+    }
+  }
+
+  private renderStats(): void {
+    const state = stateManager.getState();
+    
+    if (this.blockedCount) {
+      this.blockedCount.textContent = state.blockedCount.toString();
+    }
+    
+    if (this.totalBlocked) {
+      this.totalBlocked.textContent = state.totalBlocked.toString();
+    }
+  }
+
+  private renderSimpleMode(): void {
+    const state = stateManager.getState();
+    
+    // Update customization toggle
+    if (this.simpleCustomizationToggle) {
+      this.simpleCustomizationToggle.checked = state.isCustomizationEnabled;
+    }
+    
+    // Update UI based on customization state
+    this.updateCustomizationState(state.isCustomizationEnabled);
+    
+    // Update active tab
+    this.updateActiveTab(state.activeTab);
+    
+    // Render chips
     if (state.siteSettings) {
-      // Combine default and custom lists for display
-      const allWhitelist = [
-        ...state.siteSettings.defaultWhitelist,
-        ...state.siteSettings.customWhitelist
-      ];
-      const allBlacklist = [
-        ...state.siteSettings.defaultBlacklist,
-        ...state.siteSettings.customBlacklist
-      ];
+      this.renderChips(state.siteSettings);
+    }
+  }
 
-      this.whitelistTextarea.value = allWhitelist.join('\n');
-      this.blacklistTextarea.value = allBlacklist.join('\n');
+  private updateCustomizationState(enabled: boolean): void {
+    const elements = [
+      this.simpleWhitelistTab,
+      this.simpleBlacklistTab,
+      this.simpleAddItemInput,
+      this.simpleSendButton,
+      this.simpleSaveButton,
+      this.simpleResetButton
+    ];
+    
+    elements.forEach(element => {
+      if (element) {
+        element.style.opacity = enabled ? '1' : '0.4';
+        element.style.pointerEvents = enabled ? 'auto' : 'none';
+        if (element instanceof HTMLInputElement || element instanceof HTMLButtonElement) {
+          element.disabled = !enabled;
+        }
+      }
+    });
+    
+    // Update chips container state
+    const chipContainers = [this.simpleWhitelistChips, this.simpleBlacklistChips];
+    chipContainers.forEach(container => {
+      if (container) {
+        container.style.opacity = enabled ? '1' : '0.4';
+        container.style.pointerEvents = enabled ? 'auto' : 'none';
+      }
+    });
+    
+    // Update chips state
+    const chips = document.querySelectorAll('.chip');
+    chips.forEach(chip => {
+      const chipElement = chip as HTMLElement;
+      if (enabled) {
+        chipElement.classList.remove('disabled');
+      } else {
+        chipElement.classList.add('disabled');
+      }
+    });
+  }
+
+  private updateActiveTab(tab: 'whitelist' | 'blacklist'): void {
+    // Update tab buttons
+    if (this.simpleWhitelistTab && this.simpleBlacklistTab) {
+      this.simpleWhitelistTab.classList.toggle('active', tab === 'whitelist');
+      this.simpleBlacklistTab.classList.toggle('active', tab === 'blacklist');
+    }
+    
+    // Update tab content
+    if (this.simpleWhitelistContent && this.simpleBlacklistContent) {
+      this.simpleWhitelistContent.classList.toggle('active', tab === 'whitelist');
+      this.simpleBlacklistContent.classList.toggle('active', tab === 'blacklist');
+    }
+    
+    // Update placeholder
+    if (this.simpleAddItemInput) {
+      const hostname = stateManager.getState().hostname;
+      const domainText = hostname ? ` for ${hostname}` : '';
+      this.simpleAddItemInput.placeholder = tab === 'whitelist' 
+        ? `content to unblock${domainText}...`
+        : `content to block${domainText}...`;
+    }
+  }
+
+  private renderChips(siteSettings: SiteSettings): void {
+    if (this.simpleWhitelistChips) {
+      this.renderChipList(this.simpleWhitelistChips, siteSettings.customWhitelist, 'whitelist');
+    }
+    
+    if (this.simpleBlacklistChips) {
+      this.renderChipList(this.simpleBlacklistChips, siteSettings.customBlacklist, 'blacklist');
+    }
+  }
+
+  private renderChipList(container: HTMLElement, items: string[], listType: 'whitelist' | 'blacklist'): void {
+    container.innerHTML = '';
+    
+    const state = stateManager.getState();
+    const enabled = state.isCustomizationEnabled;
+    
+    items.forEach(item => {
+      const chip = document.createElement('div');
+      chip.className = enabled ? 'chip' : 'chip disabled';
+      chip.innerHTML = `<span class="chip-text">${this.escapeHtml(item)}</span>`;
+      
+      chip.addEventListener('click', () => {
+        if (this.onRemoveItem && enabled) {
+          this.onRemoveItem(item, listType);
+        }
+      });
+      
+      container.appendChild(chip);
+    });
+  }
+
+  private updateFeedbackButton(): void {
+    if (this.feedbackSendButton && this.feedbackTextbox) {
+      const hasText = this.feedbackTextbox.value.trim().length > 0;
+      this.feedbackSendButton.disabled = !hasText;
     }
   }
 
   public setExtensionEnabled(enabled: boolean): void {
-    this.toggleButton.textContent = enabled ? 'ON' : 'OFF';
-    this.toggleButton.className = enabled ? 'toggle-btn' : 'toggle-btn off';
+    stateManager.updateState({ isExtensionEnabled: enabled });
+  }
+
+  public showError(message: string): void {
+    stateManager.setError(message);
+    // Notification removed - errors are handled silently
+  }
+
+  public resetFeedbackForm(): void {
+    if (this.feedbackTextbox) {
+      this.feedbackTextbox.value = '';
+      this.feedbackTextbox.disabled = false;
+      this.feedbackTextbox.placeholder = 'Share your thoughts, suggestions, or report issues...';
+    }
+    
+    if (this.feedbackSendButton) {
+      this.feedbackSendButton.disabled = true;
+    }
+  }
+
+  public showFeedbackSuccess(): void {
+    if (this.feedbackTextbox) {
+      this.feedbackTextbox.value = '';
+      this.feedbackTextbox.placeholder = 'Thanks for the feedback!';
+      this.feedbackTextbox.disabled = true;
+    }
+  }
+
+  private escapeHtml(text: string): string {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
   }
 }

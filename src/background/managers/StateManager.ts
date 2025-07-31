@@ -1,6 +1,6 @@
 import { EventBus } from "../core/EventBus";
 import { Profile } from "../../shared/types/core";
-import { DEFAULT_PROFILES } from "../../shared/constants";
+import { DEFAULT_PROFILES, STORAGE_KEYS, EVENTS } from "../../shared/constants";
 
 export class StateManager {
   private eventBus: EventBus;
@@ -21,12 +21,38 @@ export class StateManager {
     await this.loadState();
   }
   private async loadState(): Promise<void> {
-    // TODO: Load from chrome.storage.local
-    // For now, initialize with default profiles
-    this.state.profiles = [...DEFAULT_PROFILES];
+    try {
+      const result = await chrome.storage.local.get([
+        STORAGE_KEYS.EXTENSION_ENABLED,
+        STORAGE_KEYS.PROFILES
+      ]);
+      
+      // Load extension enabled state
+      this.state.extensionEnabled = result[STORAGE_KEYS.EXTENSION_ENABLED] !== undefined 
+        ? result[STORAGE_KEYS.EXTENSION_ENABLED] 
+        : true;
+      
+      // Load profiles or use defaults
+      this.state.profiles = result[STORAGE_KEYS.PROFILES] 
+        ? result[STORAGE_KEYS.PROFILES] 
+        : [...DEFAULT_PROFILES];
+    } catch (error) {
+      console.error('Failed to load state from storage:', error);
+      // Fall back to defaults on error
+      this.state.extensionEnabled = true;
+      this.state.profiles = [...DEFAULT_PROFILES];
+    }
   }
   public async saveState(): Promise<void> {
-    // TODO: Save to chrome.storage.local
+    try {
+      await chrome.storage.local.set({
+        [STORAGE_KEYS.EXTENSION_ENABLED]: this.state.extensionEnabled,
+        [STORAGE_KEYS.PROFILES]: this.state.profiles
+      });
+    } catch (error) {
+      console.error('Failed to save state to storage:', error);
+      throw error;
+    }
   }
 
   public getState() {
@@ -37,6 +63,7 @@ export class StateManager {
     this.state.extensionEnabled = enabled;
     await this.saveState();
     this.eventBus.emit('EXTENSION_TOGGLED', { enabled });
+    this.eventBus.emit(EVENTS.STATE_CHANGED, this.state);
   }
 
   public async getRulesForSite(

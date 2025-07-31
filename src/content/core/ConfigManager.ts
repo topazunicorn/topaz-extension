@@ -1,80 +1,173 @@
-// src/content/core/ConfigManager.ts
+import { EventBus } from './EventBus';
+import { EVENTS, HIDING_METHODS } from '../../shared/constants';
+import { SiteConfig, ContentConfig } from '../../shared/types/content';
+import { HidingMethod } from '../../shared/types/core';
 
-import { SiteConfig, ConfigData, HidingMethod } from '../../shared/types/config';
-
-/**
- * Manages loading and applying site-specific configurations from a JSON file.
- * It determines which set of rules to apply based on the current page URL.
- */
 export class ConfigManager {
-  private configData: ConfigData | null = null;
-  private activeConfig: SiteConfig | null = null;
-  
-  constructor() {}
+  private eventBus: EventBus;
+  private config: ContentConfig;
+  private siteConfigs: Record<string, SiteConfig> = {};
+
+  constructor(eventBus: EventBus) {
+    this.eventBus = eventBus;
+    this.config = this.getDefaultConfig();
+  }
 
   /**
-   * Asynchronously loads the configuration data from the bundled config.json file.
-   * This should be called once during initialization.
+   * Get default configuration
    */
-  public async loadConfig(): Promise<void> {
+  private getDefaultConfig(): ContentConfig {
+    return {
+      tagsToIgnore: [],
+      tagsToCollapse: [],
+      skipExtraction: true,
+      hidingMethod: HIDING_METHODS.DISPLAY as HidingMethod,
+      showBlockCounter: true
+    };
+  }
+
+  async setConfigFromUrl(url: string): Promise<void> {
     try {
-      const configUrl = chrome.runtime.getURL('content/config.json');
-      const response = await fetch(configUrl);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch config.json: ${response.statusText}`);
+      await this.loadConfig();
+      
+      let matchedConfig: SiteConfig | null = null;
+      let matchedSiteName: string | null = null;
+      
+      for (const [siteName, siteConfig] of Object.entries(this.siteConfigs)) {
+        if (siteConfig.urlPattern) {
+          try {
+            const pattern = new RegExp(siteConfig.urlPattern);
+            const matches = pattern.test(url);
+            if (matches) {
+              matchedConfig = siteConfig;
+              matchedSiteName = siteName;
+              break;
+            }
+          } catch (regexError) {
+            // Invalid regex, skip this config
+          }
+        }
       }
-      this.configData = await response.json();
+      
+      if (matchedConfig) {
+        this.applyConfig(matchedConfig);
+        return;
+      }
+      
+      // No specific config found, use defaults
+      this.resetToDefaults();
     } catch (error) {
-      console.error("ConfigManager: Failed to load configuration.", error);
-      this.configData = {}; // Prevent further errors
+      this.resetToDefaults();
+      throw error;
     }
   }
 
   /**
-   * Sets the active configuration based on the provided URL.
-   * It iterates through the loaded config data and finds the first pattern that matches.
-   * @param url The current page URL.
+   * Apply configuration
    */
-  public setActiveConfig(url: string): void {
-    if (!this.configData) {
-      console.warn("ConfigManager: Configuration not loaded, cannot set active config.");
-      this.activeConfig = null;
+  private applyConfig(config: Partial<SiteConfig>): void {
+    if (!config || typeof config !== 'object') {
       return;
     }
     
-    // Find the first configuration whose regex pattern matches the current URL.
-    for (const key in this.configData) {
-      const config = this.configData[key];
-      try {
-        const pattern = new RegExp(config.urlPattern);
-        if (pattern.test(url)) {
-          this.activeConfig = config;
-          console.log(`ConfigManager: Active config set to "${key}" for URL: ${url}`);
-          return; // Stop after finding the first match
-        }
-      } catch (e) {
-        console.error(`ConfigManager: Invalid regex pattern for config "${key}"`, e);
+    // Map SiteConfig to ContentConfig
+    const contentConfig: Partial<ContentConfig> = {
+      tagsToIgnore: config.tagsToIgnore,
+      tagsToCollapse: config.tagsToCollapse,
+      skipExtraction: config.skipExtraction,
+      hidingMethod: config.hidingMethod,
+    };
+    
+    this.config = { ...this.config, ...contentConfig };
+    this.eventBus.emit(EVENTS.CONFIG_UPDATED, this.config);
+  }
+
+  resetConfig(): void {
+    const oldConfig = { ...this.config };
+    this.config = this.getDefaultConfig();
+    
+    if (JSON.stringify(oldConfig) !== JSON.stringify(this.config)) {
+      this.eventBus.emit(EVENTS.CONFIG_RESET, this.config);
+    }
+  }
+
+  getConfig(): ContentConfig {
+    return { ...this.config };
+  }
+
+  /**
+   * Get tags to ignore
+   */
+  getTagsToIgnore(): string[] {
+    return [...this.config.tagsToIgnore];
+  }
+
+  /**
+   * Get tags to collapse
+   */
+  getTagsToCollapse(): string[] {
+    return Array.isArray(this.config.tagsToCollapse) ? [...this.config.tagsToCollapse] : [];
+  }
+
+  /**
+   * Check if extraction should be skipped
+   */
+  shouldSkipExtraction(): boolean {
+    return this.config.skipExtraction;
+  }
+
+  /**
+   * Get hiding method
+   */
+  getHidingMethod(): HidingMethod {
+    return this.config.hidingMethod;
+  }
+
+  /**
+   * Check if block counter should be shown
+   */
+  getShowBlockCounter(): boolean {
+    return this.config.showBlockCounter !== false;
+  }
+
+  /**
+   * Update specific config property
+   */
+  updateConfigProperty<K extends keyof ContentConfig>(key: K, value: ContentConfig[K]): void {
+    if (key in this.config) {
+      const oldValue = this.config[key];
+      this.config[key] = value;
+      
+      if (oldValue !== value) {
+        this.eventBus.emit(EVENTS.CONFIG_UPDATED, this.config);
       }
     }
-    
-    // If no specific configuration matched, reset to null.
-    this.activeConfig = null;
-    console.log(`ConfigManager: No specific config found for URL: ${url}`);
   }
 
-  /**
-   * Gets the list of CSS selectors to ignore for the currently active configuration.
-   * @returns An array of strings, or an empty array if no config is active.
-   */
-  public getTagsToIgnore(): string[] {
-    return this.activeConfig ? this.activeConfig.tagsToIgnore : [];
+  destroy(): void {
+    this.resetConfig();
   }
 
-  /**
-   * Gets the hiding method ('display', 'height', or 'highlighting') for the active config.
-   * @returns The hiding method, or 'display' as a fallback.
-   */
-  public getHidingMethod(): HidingMethod {
-    return this.activeConfig ? this.activeConfig.hidingMethod : 'display';
+  private async loadConfig(): Promise<Record<string, SiteConfig>> {
+    try {
+      const configUrl = chrome.runtime.getURL('content/config.json');
+      const response = await fetch(configUrl);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const config = await response.json();
+      this.siteConfigs = config;
+      
+      return config;
+    } catch (error) {
+      this.siteConfigs = {};
+      throw error;
+    }
+  }
+
+  private resetToDefaults(): void {
+    this.resetConfig();
   }
 }

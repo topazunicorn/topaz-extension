@@ -5,9 +5,9 @@ import { MessageRouter } from "../managers/MessageRouter";
 import { API } from "../api";
 import { MessageResponse } from "../../shared/types/messaging";
 import { GridStructure } from "../../shared/types/content";
-import { MESSAGE_TYPES } from "../../shared/constants";
+import { MESSAGE_TYPES, EVENTS } from "../../shared/constants";
 import { Profile } from "../../shared/types/core";
-import { GridInstruction } from "../../shared/types/api"; // IMPORT THIS
+import { GridInstruction } from "../../shared/types/api";
 
 export class BackgroundController {
   private eventBus: EventBus;
@@ -34,11 +34,21 @@ export class BackgroundController {
   private setupEventListeners(): void {
     this.eventBus.on('EXTENSION_TOGGLED', this.handleExtensionStateChange.bind(this));
   }
+
   private registerMessageHandlers(): void {
     this.messageRouter.registerHandler(MESSAGE_TYPES.ANALYZE_GRID_STRUCTURE, this.handleAnalyzeGridStructure.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.CHECK_ANALYSIS_REQUIRED, this.handleCheckAnalysisRequired.bind(this));
     this.messageRouter.registerHandler(MESSAGE_TYPES.EXTENSION_TOGGLED, this.handleExtensionToggled.bind(this));
     this.messageRouter.registerHandler(MESSAGE_TYPES.GET_SITE_SETTINGS, this.handleGetSiteSettings.bind(this));
     this.messageRouter.registerHandler(MESSAGE_TYPES.UPDATE_CUSTOM_LISTS, this.handleUpdateCustomLists.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.GET_TOAST_ENABLED, this.handleGetToastEnabled.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.CONTENT_BLOCKED, this.handleContentBlocked.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.GRID_CHILDREN_BLOCKED, this.handleGridChildrenBlocked.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.GET_USER_SETTINGS, this.handleGetUserSettings.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.UPDATE_USER_SETTINGS, this.handleUpdateUserSettings.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.GET_EXTENSION_STATE, this.handleGetExtensionState.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.GET_BLOCK_STATS, this.handleGetBlockStats.bind(this));
+    this.messageRouter.registerHandler(MESSAGE_TYPES.POPUP_OPENED, this.handlePopupOpened.bind(this));
   }
 
   // --- Message Handlers ---
@@ -52,6 +62,87 @@ export class BackgroundController {
       return { success: true };
     } catch (error) {
       return { success: false, error: "Failed to toggle extension" };
+    }
+  }
+
+  private async handleGetUserSettings(message: any): Promise<MessageResponse> {
+    try {
+      const state = this.stateManager.getState();
+      // Get showBlockCounter from storage
+      const result = await chrome.storage.local.get(['showBlockCounter']);
+      const showBlockCounter = result.showBlockCounter !== undefined ? result.showBlockCounter : true;
+      
+      return {
+        success: true,
+        data: {
+          extensionEnabled: state.extensionEnabled,
+          customizationToggle: false, // Default to false as per the new simplified design
+          showBlockCounter: showBlockCounter,
+          profiles: state.profiles
+        }
+      };
+    } catch (error) {
+      return { success: false, error: "Failed to get user settings" };
+    }
+  }
+
+  private async handleUpdateUserSettings(message: any): Promise<MessageResponse> {
+    try {
+      const { settings } = message;
+      if (!settings) {
+        return { success: false, error: "No settings provided" };
+      }
+
+      // Store the showBlockCounter setting in chrome.storage.local
+      if (settings.showBlockCounter !== undefined) {
+        await chrome.storage.local.set({ showBlockCounter: settings.showBlockCounter });
+      }
+      
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: "Failed to update user settings" };
+    }
+  }
+
+  private async handleGetExtensionState(message: any): Promise<MessageResponse> {
+    try {
+      const state = this.stateManager.getState();
+      return {
+        success: true,
+        data: {
+          enabled: state.extensionEnabled
+        }
+      };
+    } catch (error) {
+      return { success: false, error: "Failed to get extension state" };
+    }
+  }
+
+  private async handleGetBlockStats(message: any): Promise<MessageResponse> {
+    try {
+      // For now, return dummy stats
+      // In a real implementation, this would fetch from storage or a stats manager
+      return {
+        success: true,
+        data: {
+          globalBlockStats: {
+            blockedToday: 0,
+            totalBlocked: 0
+          }
+        }
+      };
+    } catch (error) {
+      return { success: false, error: "Failed to get block stats" };
+    }
+  }
+
+  private async handlePopupOpened(message: any): Promise<MessageResponse> {
+    try {
+      // Handle popup opened event if needed
+      // For now, this is a no-op
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: "Failed to handle popup opened" };
     }
   }
 
@@ -74,6 +165,28 @@ export class BackgroundController {
       const errorMessage = error instanceof Error ? error.message : "An unknown analysis error occurred.";
       console.error('Grid analysis failed:', errorMessage);
       return { success: false, error: errorMessage };
+    }
+  }
+
+  private async handleCheckAnalysisRequired(
+    message: any,
+    sender: chrome.runtime.MessageSender
+  ): Promise<MessageResponse> {
+    try {
+      const url = sender.tab?.url;
+      if (!url) {
+        return { success: true, data: { analysisRequired: false } };
+      }
+
+      const hostname = new URL(url).hostname.replace('www.', '');
+      const profile = this.getActiveProfileForSite(hostname);
+      
+      // Analysis is required if extension is enabled and there's an active profile for the site
+      const analysisRequired = !!profile;
+      
+      return { success: true, data: { analysisRequired } };
+    } catch (error) {
+      return { success: false, error: "Failed to check analysis requirement" };
     }
   }
 
@@ -123,9 +236,80 @@ export class BackgroundController {
       profile.customWhitelist = customWhitelist;
       profile.customBlacklist = customBlacklist;
       await this.stateManager.saveState();
+      
+      // Trigger re-analysis on all tabs for this site
+      const tabs = await chrome.tabs.query({});
+      const matchingTabs = tabs.filter(tab => {
+        if (!tab.url || !tab.id) return false;
+        try {
+          const tabHostname = new URL(tab.url).hostname.replace('www.', '');
+          return profile.allowedWebsites.some(site => tabHostname.includes(site));
+        } catch {
+          return false;
+        }
+      });
+      
+      // Send re-analyze message to matching tabs
+      for (const tab of matchingTabs) {
+        if (tab.id) {
+          // First send disable to clear current state
+          await this.tabManager.sendMessageToTab(tab.id, {
+            type: MESSAGE_TYPES.DISABLE,
+            revive: false
+          });
+          // Then send enable to re-analyze with new settings
+          await this.tabManager.sendMessageToTab(tab.id, {
+            type: MESSAGE_TYPES.ENABLE
+          });
+        }
+      }
+      
       return { success: true };
     } catch (error) {
       return { success: false, error: "Failed to update custom lists" };
+    }
+  }
+
+  private async handleGetToastEnabled(
+    message: any,
+    sender: chrome.runtime.MessageSender
+  ): Promise<MessageResponse> {
+    try {
+      // Get the showBlockCounter setting from storage
+      const result = await chrome.storage.local.get(['showBlockCounter']);
+      const showBlockCounter = result.showBlockCounter !== undefined ? result.showBlockCounter : true;
+      
+      return { success: true, data: { showBlockCounter } };
+    } catch (error) {
+      return { success: false, error: "Failed to get toast enabled setting" };
+    }
+  }
+
+  private async handleContentBlocked(
+    message: any,
+    sender: chrome.runtime.MessageSender
+  ): Promise<MessageResponse> {
+    try {
+      const { blockedCount, currentUrl } = message;
+      // Log the blocked content event (could be used for analytics in the future)
+      console.log(`Content blocked: ${blockedCount} items on ${currentUrl}`);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: "Failed to process content blocked event" };
+    }
+  }
+
+  private async handleGridChildrenBlocked(
+    message: any,
+    sender: chrome.runtime.MessageSender
+  ): Promise<MessageResponse> {
+    try {
+      const { count, url } = message;
+      // Log the grid children blocked event (could be used for analytics in the future)
+      console.log(`Grid children blocked: ${count} items on ${url}`);
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: "Failed to process grid children blocked event" };
     }
   }
 
@@ -149,22 +333,17 @@ export class BackgroundController {
     );
 
     if (response.success && response.data) {
-      // THE TRANSFORMATION LOGIC:
-      // This converts the complex API response shape into the simple, flat array
-      // of strings that the content script is expecting.
-      const elementIdsToHide = response.data.flatMap((gridInstruction: GridInstruction) => {
-        // Object.values returns an array of the values in the object.
-        // Since each object has only one key (the grid ID), this gives us
-        // an array containing a single element: the array of child IDs.
-        // e.g., Object.values({"g3": ["id1", "id2"]}) -> [["id1", "id2"]]
-        // We take the first element [0] to get the inner array.
-        return Object.values(gridInstruction)[0] || [];
-      });
+      // Calculate total flagged count for the notification
+      const totalFlaggedCount = response.data.reduce((total: number, gridInstruction: GridInstruction) => {
+        const childIds = Object.values(gridInstruction)[0] || [];
+        return total + childIds.length;
+      }, 0);
 
-      // Send the simple, flattened array to the content script.
+      // Send the grid instructions in the format expected by the content script
       await this.tabManager.sendMessageToTab(tabId, {
         type: MESSAGE_TYPES.HIDE_GRID_CHILDREN,
-        elementIds: elementIdsToHide
+        gridInstructions: response.data,
+        totalFlaggedCount: totalFlaggedCount
       });
     } else if (!response.success) {
       throw new Error(response.error || "API analysis failed");
@@ -182,6 +361,12 @@ export class BackgroundController {
 
   private handleExtensionStateChange(data: { enabled: boolean }): void {
     const messageType = data.enabled ? MESSAGE_TYPES.ENABLE : MESSAGE_TYPES.DISABLE;
-    this.tabManager.sendMessageToAllTabs({ type: messageType });
+    if (data.enabled) {
+      // When enabling, send enable message to trigger re-analysis
+      this.tabManager.sendMessageToAllTabs({ type: messageType });
+    } else {
+      // When disabling, include revive flag to restore hidden elements
+      this.tabManager.sendMessageToAllTabs({ type: messageType, revive: true });
+    }
   }
 }

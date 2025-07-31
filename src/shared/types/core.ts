@@ -18,9 +18,13 @@ export interface ExtensionState {
 
 // This is a "view model" type used for communication with the simple popup UI.
 // It represents the combined rules from a single default profile.
+// "Simple Mode" types - what the popup sees
 export interface SiteSettings {
   defaultWhitelist: string[];
   defaultBlacklist: string[];
   customWhitelist: string[];
   customBlacklist: string[];
 }
+
+// UI-related types
+export type HidingMethod = 'display' | 'height' | 'highlighting';

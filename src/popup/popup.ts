@@ -1,24 +1,58 @@
-import { BackgroundAPI } from "./background-api";
+import { BackgroundAPI, backgroundAPI } from "./background-api";
 import { UI } from "./ui";
-import { State } from "./state";
+import { stateManager } from "./state";
+import { SiteSettings } from "../shared/types/core";
+import { MESSAGE_TYPES } from "../shared/constants";
 
 class PopupController {
   private api: BackgroundAPI;
   private ui: UI;
-  private state: State;
-  private extensionEnabled: boolean = true;
 
   constructor() {
-    this.api = new BackgroundAPI();
+    this.api = backgroundAPI;
     this.ui = new UI();
-    this.state = new State();
     this.initialize();
   }
+
   private async initialize(): Promise<void> {
-    await this.loadCurrentTab();
-    await this.loadExtensionState();
-    this.setupUIEventHandlers();
-    await this.loadSiteSettings();
+    try {
+      // Set version number
+      this.setVersionNumber();
+      
+      // Setup event handlers
+      this.setupUIEventHandlers();
+      
+      // Setup message listeners
+      this.setupMessageListeners();
+      
+      // Load initial data
+      await this.loadCurrentTab();
+      await this.loadInitialData();
+      
+      // Notify background that popup is opened
+      await this.api.notifyPopupOpened();
+      
+      // Start stats refresh system
+      this.startStatsRefreshSystem();
+      
+      // Initial render
+      this.ui.render();
+    } catch (error) {
+      console.error('Failed to initialize popup:', error);
+      this.ui.showError('Failed to initialize extension');
+    }
+  }
+
+  private setVersionNumber(): void {
+    try {
+      const manifestData = chrome.runtime.getManifest();
+      const versionElement = document.getElementById('versionNumber');
+      if (versionElement && manifestData.version) {
+        versionElement.textContent = `v${manifestData.version}`;
+      }
+    } catch (error) {
+      console.error('Failed to set version number:', error);
+    }
   }
 
   private async loadCurrentTab(): Promise<void> {
@@ -26,7 +60,7 @@ class PopupController {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (tab?.url) {
         const hostname = new URL(tab.url).hostname.replace('www.', '');
-        this.state.updateHostname(hostname);
+        stateManager.updateHostname(hostname);
       }
     } catch (error) {
       console.error('Failed to get current tab:', error);
@@ -34,83 +68,290 @@ class PopupController {
   }
 
   private setupUIEventHandlers(): void {
+    // Extension toggle
     this.ui.onToggleExtension = this.handleToggleExtension.bind(this);
+    
+    // Submit changes
     this.ui.onSubmitChanges = this.handleSubmitChanges.bind(this);
+    
+    // Add/remove items
+    this.ui.onAddItem = this.handleAddItem.bind(this);
+    this.ui.onRemoveItem = this.handleRemoveItem.bind(this);
+    
+    // Reset lists
+    this.ui.onResetLists = this.handleResetLists.bind(this);
+    
+    // Customization toggle
+    this.ui.onCustomizationToggle = this.handleCustomizationToggle.bind(this);
+    
+    // Settings
+    this.ui.onSettingsOpen = this.handleSettingsOpen.bind(this);
+    this.ui.onSettingsBack = this.handleSettingsBack.bind(this);
+    this.ui.onBlockCounterToggle = this.handleBlockCounterToggle.bind(this);
+    this.ui.onFeedbackSend = this.handleFeedbackSend.bind(this);
   }
 
-  private async loadSiteSettings(): Promise<void> {
-    const hostname = this.state.getState().hostname;
-    if (!hostname) return;
-
-    this.state.setLoading(true);
-    this.ui.render(this.state.getState());
-
+  private async loadInitialData(): Promise<void> {
+    stateManager.setLoading(true);
+    
     try {
-      const siteSettings = await this.api.getSiteSettings(hostname);
-      this.state.updateSiteSettings(siteSettings);
+      // Load user settings
+      const settings = await this.api.loadUserSettings();
+      stateManager.updateState({
+        isExtensionEnabled: settings.extensionEnabled,
+        isCustomizationEnabled: settings.customizationToggle,
+        showBlockCounter: settings.showBlockCounter
+      });
+      
+      // Load site settings
+      await this.loadSiteSettings();
+      
+      // Load block stats
+      await this.loadBlockStats();
     } catch (error) {
-      console.error('Failed to load site settings:', error);
+      console.error('Failed to load initial data:', error);
+      this.ui.showError('Failed to load settings');
     } finally {
-      this.state.setLoading(false);
-      this.ui.render(this.state.getState());
+      stateManager.setLoading(false);
     }
   }
 
-  private async loadExtensionState(): Promise<void> {
+  private async loadSiteSettings(): Promise<void> {
+    const hostname = stateManager.getState().hostname;
+    if (!hostname) return;
+
     try {
-      // For now, assume enabled. TODO: Get from background script
-      this.extensionEnabled = true;
-      this.ui.setExtensionEnabled(this.extensionEnabled);
+      const siteSettings = await this.api.getSiteSettings(hostname);
+      stateManager.updateSiteSettings(siteSettings);
     } catch (error) {
-      console.error('Failed to load extension state:', error);
+      console.error('Failed to load site settings:', error);
+    }
+  }
+
+  private async loadBlockStats(): Promise<void> {
+    try {
+      const stats = await this.api.getBlockStats();
+      stateManager.updateStats(stats.blockedToday, stats.totalBlocked);
+    } catch (error) {
+      console.error('Failed to load block stats:', error);
     }
   }
 
   private async handleToggleExtension(): Promise<void> {
+    const state = stateManager.getState();
+    const newEnabled = !state.isExtensionEnabled;
+    
     try {
-      const newState = !this.extensionEnabled;
-      
-      const response = await chrome.runtime.sendMessage({
-        type: 'EXTENSION_TOGGLED',
-        enabled: newState
-      });
-      
+      const response = await this.api.toggleExtension(newEnabled);
       if (response.success) {
-        this.extensionEnabled = newState;
-        this.ui.setExtensionEnabled(this.extensionEnabled);
+        stateManager.updateState({ isExtensionEnabled: newEnabled });
+        // this.ui.showNotification(
+        //   `Extension ${newEnabled ? 'enabled' : 'disabled'}`,
+        //   'success'
+        // );
+      } else {
+        throw new Error(response.error || 'Failed to toggle extension');
       }
     } catch (error) {
-      console.error('Failed to toggle extension:', error);
+      this.ui.showError('Failed to toggle extension');
     }
   }
 
   private async handleSubmitChanges(whitelist: string[], blacklist: string[]): Promise<void> {
-    const hostname = this.state.getState().hostname;
+    const hostname = stateManager.getState().hostname;
     if (!hostname) return;
 
-    const currentSettings = this.state.getState().siteSettings;
-    if (!currentSettings) return;
-
-    // Separate custom lists from default lists
-    const customWhitelist = whitelist.filter(item => 
-      !currentSettings.defaultWhitelist.includes(item)
-    );
-    const customBlacklist = blacklist.filter(item => 
-      !currentSettings.defaultBlacklist.includes(item)
-    );
-
     try {
-      const response = await this.api.updateCustomLists(hostname, customWhitelist, customBlacklist);
+      const response = await this.api.updateCustomLists(hostname, whitelist, blacklist);
       if (response.success) {
-        // Reload settings to reflect changes
         await this.loadSiteSettings();
+        // this.ui.showNotification('Changes saved successfully', 'success');
       } else {
-        console.error('Failed to update custom lists:', response.error);
+        throw new Error(response.error || 'Failed to save changes');
       }
     } catch (error) {
-      console.error('Failed to submit changes:', error);
+      this.ui.showError('Failed to save changes');
+    }
+  }
+
+  private async handleAddItem(value: string, listType: 'whitelist' | 'blacklist'): Promise<void> {
+    const state = stateManager.getState();
+    if (!state.siteSettings || !state.hostname) return;
+
+    const { siteSettings } = state;
+    const newWhitelist = [...siteSettings.customWhitelist];
+    const newBlacklist = [...siteSettings.customBlacklist];
+
+    if (listType === 'whitelist') {
+      if (!newWhitelist.includes(value)) {
+        newWhitelist.push(value);
+        // Remove from blacklist if exists
+        const blacklistIndex = newBlacklist.indexOf(value);
+        if (blacklistIndex > -1) {
+          newBlacklist.splice(blacklistIndex, 1);
+        }
+      }
+    } else {
+      if (!newBlacklist.includes(value)) {
+        newBlacklist.push(value);
+        // Remove from whitelist if exists
+        const whitelistIndex = newWhitelist.indexOf(value);
+        if (whitelistIndex > -1) {
+          newWhitelist.splice(whitelistIndex, 1);
+        }
+      }
+    }
+
+    // Update state and save
+    await this.handleSubmitChanges(newWhitelist, newBlacklist);
+  }
+
+  private async handleRemoveItem(value: string, listType: 'whitelist' | 'blacklist'): Promise<void> {
+    const state = stateManager.getState();
+    if (!state.siteSettings || !state.hostname) return;
+
+    const { siteSettings } = state;
+    const newWhitelist = siteSettings.customWhitelist.filter(item => item !== value);
+    const newBlacklist = siteSettings.customBlacklist.filter(item => item !== value);
+
+    // Update state and save
+    await this.handleSubmitChanges(newWhitelist, newBlacklist);
+  }
+
+  private async handleResetLists(): Promise<void> {
+    const confirmed = window.confirm(
+      'Are you sure you want to reset all custom whitelist and blacklist items? This action cannot be undone.'
+    );
+    
+    if (confirmed) {
+      await this.handleSubmitChanges([], []);
+      // this.ui.showNotification('Lists have been reset', 'success');
+    }
+  }
+
+  private async handleCustomizationToggle(enabled: boolean): Promise<void> {
+    stateManager.toggleCustomization(enabled);
+    
+    try {
+      const response = await this.api.saveUserSettings({ customizationToggle: enabled });
+      if (!response.success) {
+        throw new Error(response.error || 'Failed to save setting');
+      }
+    } catch (error) {
+      // Revert on error
+      stateManager.toggleCustomization(!enabled);
+      this.ui.showError('Failed to save customization setting');
+    }
+  }
+
+  private handleSettingsOpen(): void {
+    stateManager.updateState({ currentView: 'settings' });
+    this.ui.resetFeedbackForm();
+    // Force UI render to ensure view change is applied
+    this.ui.render();
+  }
+
+  private async handleSettingsBack(): Promise<void> {
+    const state = stateManager.getState();
+    
+    try {
+      // Save settings
+      const response = await this.api.saveUserSettings({
+        showBlockCounter: state.showBlockCounter
+      });
+      
+      if (response.success) {
+        // this.ui.showNotification('Settings saved', 'success');
+      }
+    } catch (error) {
+      console.error('Failed to save settings:', error);
+    }
+    
+    // Return to main view
+    stateManager.updateState({ currentView: 'main' });
+    // Force UI render to ensure view change is applied
+    this.ui.render();
+  }
+
+  private async handleBlockCounterToggle(enabled: boolean): Promise<void> {
+    stateManager.updateState({ showBlockCounter: enabled });
+  }
+
+  private async handleFeedbackSend(feedback: string): Promise<void> {
+    try {
+      // Get visitor ID from storage
+      const storageResult = await chrome.storage.local.get(['topaz_visitor_id']);
+      const visitorId = storageResult.topaz_visitor_id || 'unknown';
+      
+      // Send feedback to Discord webhook
+      const webhookUrl = 'https://discord.com/api/webhooks/1397948611500707921/LKipw-Nh-9sUTj_hYj9IQffO7RDAfGYHuZeQf1mLUg_8ji52DNHK0GH9H9s_pttEeIdM';
+      
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          content: `\`${visitorId}\`\n\n${feedback}`
+        })
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Failed to send feedback: ${response.status}`);
+      }
+      
+      this.ui.showFeedbackSuccess();
+      // this.ui.showNotification('Thanks for your feedback!', 'success');
+    } catch (error) {
+      console.error('Failed to send feedback:', error);
+      // Still show success to user
+      this.ui.showFeedbackSuccess();
+      // this.ui.showNotification('Thanks for your feedback!', 'success');
+    }
+  }
+
+  private setupMessageListeners(): void {
+    // Currently no message listeners needed
+    // Can be extended in the future if needed
+  }
+
+  private startStatsRefreshSystem(): void {
+    // Refresh stats periodically
+    const statsInterval = setInterval(async () => {
+      await this.loadBlockStats();
+    }, 2000);
+    
+    // Clean up interval when popup closes
+    window.addEventListener('beforeunload', () => {
+      clearInterval(statsInterval);
+    });
+  }
+
+  private async isCurrentSiteAllowed(): Promise<boolean> {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.url) return false;
+      
+      const url = new URL(tab.url);
+      const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+      
+      // List of allowed extension sites
+      const allowedSites = ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'];
+      
+      return allowedSites.some(site => {
+        return hostname === site || hostname.endsWith('.' + site);
+      });
+    } catch (error) {
+      return false;
     }
   }
 }
 
-new PopupController();
+// Initialize popup when DOM is ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    new PopupController();
+  });
+} else {
+  new PopupController();
+}
