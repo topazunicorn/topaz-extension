@@ -11,7 +11,7 @@ export interface GridStructure {
 export interface GridData {
   id: string;
   totalChildren: number;
-  gridText: string;
+  gridTag: string;
   children: GridChildData[];
 }
 

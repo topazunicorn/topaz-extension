@@ -10,6 +10,7 @@ export class NotificationManager {
   private blockedCount: number = 0;
   private counterAnimationFrame: number | null = null;
   private enabled: boolean = true;
+  private lastAnimationTarget: number = 0;
 
   show(count: number, startValue: number | null = null): void {
     if (!this.enabled) return;
@@ -32,6 +33,8 @@ export class NotificationManager {
           // Ensure values are valid and non-negative
           const animateFrom = Math.max(0, startValue !== null ? startValue : 0);
           const animateTo = Math.max(0, this.blockedCount);
+          // Initialize lastAnimationTarget for new notification
+          this.lastAnimationTarget = animateFrom;
           this.animateCounter(
             counterElement,
             animateFrom,
@@ -52,9 +55,11 @@ export class NotificationManager {
 
     const counterElement = this.notificationElement.querySelector('.topaz-notification-counter') as HTMLElement | null;
     if (counterElement) {
-      const currentDisplayValue = Math.max(0, parseInt(counterElement.textContent || '0') || 0);
+      // Use the last animation target as the starting point, not the DOM value
+      // This ensures we start from the correct value even if animation is in progress
+      const currentValue = this.lastAnimationTarget;
       const targetValue = Math.max(0, this.blockedCount);
-      this.animateCounter(counterElement, currentDisplayValue, targetValue);
+      this.animateCounter(counterElement, currentValue, targetValue);
     }
 
     this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_VISIBLE);
@@ -68,6 +73,15 @@ export class NotificationManager {
   hide(): void {
     if (!this.notificationElement) return;
 
+    // Cancel any ongoing animation immediately
+    if (this.counterAnimationFrame) {
+      cancelAnimationFrame(this.counterAnimationFrame);
+      this.counterAnimationFrame = null;
+    }
+
+    // Reset animation tracking
+    this.lastAnimationTarget = 0;
+
     this.notificationElement.classList.add(CSS_CLASSES.NOTIFICATION_HIDING);
     this.notificationElement.classList.remove(CSS_CLASSES.NOTIFICATION_VISIBLE);
 
@@ -76,11 +90,6 @@ export class NotificationManager {
         this.notificationElement.parentNode.removeChild(this.notificationElement);
       }
       this.notificationElement = null;
-
-      if (this.counterAnimationFrame) {
-        cancelAnimationFrame(this.counterAnimationFrame);
-        this.counterAnimationFrame = null;
-      }
     }, 500);
 
     this.clearTimeouts();
@@ -132,6 +141,9 @@ export class NotificationManager {
       cancelAnimationFrame(this.counterAnimationFrame);
       this.counterAnimationFrame = null;
     }
+
+    // Track the target value for future animations
+    this.lastAnimationTarget = endValue;
 
     if (startValue === endValue) {
       element.textContent = endValue.toString();
@@ -195,6 +207,7 @@ export class NotificationManager {
       this.hide();
       // Reset the counter after auto-hide so next notification starts fresh
       this.blockedCount = 0;
+      this.lastAnimationTarget = 0;
     }, TIMINGS.NOTIFICATION_DISPLAY);
 
     this.resetFadeTimeout();

@@ -165,6 +165,9 @@ export class ExtensionController {
     
     await this.configManager.setConfigFromUrl(window.location.href);
     
+    // Auto-click Videos filter on YouTube search results
+    await this.autoClickYouTubeVideosFilter();
+    
     const shouldSkip = this.configManager.shouldSkipExtraction();
     
     if (!shouldSkip) {
@@ -189,6 +192,65 @@ export class ExtensionController {
     this.contentFingerprint.clear();
     this.notificationManager.hide();
     this.eventBus.emit(EVENTS.EXTENSION_DISABLED);
+  }
+
+  private async autoClickYouTubeVideosFilter(): Promise<void> {
+    // Only run on YouTube search results pages
+    if (!window.location.href.includes('youtube.com/results')) {
+      return;
+    }
+
+    // Retry logic in case filters haven't loaded
+    const maxRetries = 5;
+    const retryDelay = 500;
+
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        // Wait before each attempt
+        if (attempt > 0) {
+          await new Promise(resolve => setTimeout(resolve, retryDelay));
+        }
+
+        // Find all chip renderers with more specific selectors
+        const chips = document.querySelectorAll('yt-chip-cloud-chip-renderer[chip-style="STYLE_HOME_FILTER"]');
+        
+        if (chips.length === 0) {
+          continue; // Retry if no chips found yet
+        }
+
+        for (const chip of chips) {
+          // Look for the chip shape button text more specifically
+          const buttonText = chip.querySelector('chip-shape button .ytChipShapeChip')?.textContent?.trim();
+          
+          if (buttonText === 'Videos') {
+            // Check if it's not already selected
+            const isSelected = chip.hasAttribute('selected') || 
+                              chip.classList.contains('iron-selected') ||
+                              chip.querySelector('button[aria-selected="true"]') !== null;
+            
+            if (!isSelected) {
+              // Find the button and click it
+              const button = chip.querySelector('chip-shape button') as HTMLElement || chip.querySelector('button') as HTMLElement;
+              if (button) {
+                button.click();
+                console.log('Auto-clicked Videos filter on YouTube search');
+                return; // Success, exit function
+              }
+            } else {
+              // Already selected, nothing to do
+              return;
+            }
+          }
+        }
+        
+        // If we got here, Videos filter wasn't found, continue retrying
+      } catch (error) {
+        // Silently fail on errors and retry
+        if (attempt === maxRetries - 1) {
+          console.debug('Failed to auto-click Videos filter after retries:', error);
+        }
+      }
+    }
   }
 
   private async performInitialExtraction(): Promise<void> {
@@ -239,7 +301,7 @@ export class ExtensionController {
         gridStructure.grids.push({
           id: grid.id,
           totalChildren: childrenToAnalyze.length,
-          gridText: grid.element.innerText,
+          gridTag: this.gridManager.getBestAccessibilitySelector(grid.element),
           children: childrenToAnalyze.map(child => ({
             id: child.id,
             text: child.text
@@ -278,6 +340,9 @@ export class ExtensionController {
     this.clearAnalysisTimeout();
     this.gridManager.reset();
     await this.configManager.setConfigFromUrl(url);
+    
+    // Auto-click Videos filter on YouTube search results
+    await this.autoClickYouTubeVideosFilter();
   }
 
   private async handleDOMMutation(data: DOMEventData): Promise<void> {
@@ -329,7 +394,7 @@ export class ExtensionController {
         gridStructure.push({
           id: grid.id,
           totalChildren: grid.children.length,
-          gridText: grid.element.innerText,
+          gridTag: this.gridManager.getBestAccessibilitySelector(grid.element),
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,
@@ -374,7 +439,7 @@ export class ExtensionController {
         gridStructure.push({
           id: currentGrid.id,
           totalChildren: currentGrid.children.length,
-          gridText: currentGrid.element.innerText,
+          gridTag: this.gridManager.getBestAccessibilitySelector(currentGrid.element),
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,

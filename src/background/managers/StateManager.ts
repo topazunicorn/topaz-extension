@@ -19,6 +19,7 @@ export class StateManager {
 
   public async initialize(): Promise<void> {
     await this.loadState();
+    await this.initializeBlockStats();
   }
   private async loadState(): Promise<void> {
     try {
@@ -76,4 +77,20 @@ export class StateManager {
     customWhitelist: string[],
     customBlacklist: string[],
   ): Promise<void> {}
+
+  private async initializeBlockStats(): Promise<void> {
+    try {
+      const result = await chrome.storage.local.get(['blockStats']);
+      if (!result.blockStats) {
+        // Initialize stats for new or existing users who don't have stats yet
+        const initialStats = {
+          dailyStats: {},
+          totalBlocked: 0
+        };
+        await chrome.storage.local.set({ blockStats: initialStats });
+      }
+    } catch (error) {
+      console.error('Failed to initialize block stats:', error);
+    }
+  }
 }

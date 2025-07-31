@@ -9,6 +9,11 @@ import { MESSAGE_TYPES, EVENTS } from "../../shared/constants";
 import { Profile } from "../../shared/types/core";
 import { GridInstruction } from "../../shared/types/api";
 
+interface BlockStats {
+  dailyStats: { [date: string]: number };
+  totalBlocked: number;
+}
+
 export class BackgroundController {
   private eventBus: EventBus;
   private api: API;
@@ -120,14 +125,16 @@ export class BackgroundController {
 
   private async handleGetBlockStats(message: any): Promise<MessageResponse> {
     try {
-      // For now, return dummy stats
-      // In a real implementation, this would fetch from storage or a stats manager
+      const stats = await this.getBlockStats();
+      const today = new Date().toISOString().split('T')[0];
+      const blockedToday = stats.dailyStats[today] || 0;
+      
       return {
         success: true,
         data: {
           globalBlockStats: {
-            blockedToday: 0,
-            totalBlocked: 0
+            blockedToday: blockedToday,
+            totalBlocked: stats.totalBlocked
           }
         }
       };
@@ -291,7 +298,8 @@ export class BackgroundController {
   ): Promise<MessageResponse> {
     try {
       const { blockedCount, currentUrl } = message;
-      // Log the blocked content event (could be used for analytics in the future)
+      // Update block stats
+      await this.updateBlockStats(blockedCount);
       console.log(`Content blocked: ${blockedCount} items on ${currentUrl}`);
       return { success: true };
     } catch (error) {
@@ -305,7 +313,8 @@ export class BackgroundController {
   ): Promise<MessageResponse> {
     try {
       const { count, url } = message;
-      // Log the grid children blocked event (could be used for analytics in the future)
+      // Update block stats
+      await this.updateBlockStats(count);
       console.log(`Grid children blocked: ${count} items on ${url}`);
       return { success: true };
     } catch (error) {
@@ -367,6 +376,60 @@ export class BackgroundController {
     } else {
       // When disabling, include revive flag to restore hidden elements
       this.tabManager.sendMessageToAllTabs({ type: messageType, revive: true });
+    }
+  }
+
+  private async getBlockStats(): Promise<BlockStats> {
+    try {
+      const result = await chrome.storage.local.get(['blockStats']);
+      if (result.blockStats) {
+        return result.blockStats;
+      }
+      // Return default stats if none exist
+      return {
+        dailyStats: {},
+        totalBlocked: 0
+      };
+    } catch (error) {
+      console.error('Failed to get block stats:', error);
+      return {
+        dailyStats: {},
+        totalBlocked: 0
+      };
+    }
+  }
+
+  private async updateBlockStats(count: number): Promise<void> {
+    if (count <= 0) return;
+    
+    try {
+      const stats = await this.getBlockStats();
+      const today = new Date().toISOString().split('T')[0];
+      
+      // Update daily stats
+      if (!stats.dailyStats[today]) {
+        stats.dailyStats[today] = 0;
+      }
+      stats.dailyStats[today] += count;
+      
+      // Update total
+      stats.totalBlocked += count;
+      
+      // Clean up old daily stats (keep only last 30 days)
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const cutoffDate = thirtyDaysAgo.toISOString().split('T')[0];
+      
+      Object.keys(stats.dailyStats).forEach(date => {
+        if (date < cutoffDate) {
+          delete stats.dailyStats[date];
+        }
+      });
+      
+      // Save updated stats
+      await chrome.storage.local.set({ blockStats: stats });
+    } catch (error) {
+      console.error('Failed to update block stats:', error);
     }
   }
 }

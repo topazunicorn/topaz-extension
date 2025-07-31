@@ -15,7 +15,7 @@
     "yt-live-chat-app *",
     "ytd-playlist-panel-renderer *"
   ],
-  "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
+  "tagsToCollapse": ["ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
   "skipExtraction": false,
   "hidingMethod": "display"
 },

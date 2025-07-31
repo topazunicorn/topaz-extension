@@ -27,13 +27,14 @@ class PopupController {
       
       // Load initial data
       await this.loadCurrentTab();
+      
+      // Load stats first to show them immediately
+      await this.loadBlockStats();
+      
       await this.loadInitialData();
       
       // Notify background that popup is opened
       await this.api.notifyPopupOpened();
-      
-      // Start stats refresh system
-      this.startStatsRefreshSystem();
       
       // Initial render
       this.ui.render();
@@ -315,17 +316,7 @@ class PopupController {
     // Can be extended in the future if needed
   }
 
-  private startStatsRefreshSystem(): void {
-    // Refresh stats periodically
-    const statsInterval = setInterval(async () => {
-      await this.loadBlockStats();
-    }, 2000);
-    
-    // Clean up interval when popup closes
-    window.addEventListener('beforeunload', () => {
-      clearInterval(statsInterval);
-    });
-  }
+
 
   private async isCurrentSiteAllowed(): Promise<boolean> {
     try {
