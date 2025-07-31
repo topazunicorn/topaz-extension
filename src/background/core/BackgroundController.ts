@@ -74,15 +74,16 @@ export class BackgroundController {
   private async handleGetUserSettings(message: any): Promise<MessageResponse> {
     try {
       const state = this.stateManager.getState();
-      // Get showBlockCounter from storage
-      const result = await chrome.storage.local.get(['showBlockCounter']);
+      // Get showBlockCounter and customizationToggle from storage
+      const result = await chrome.storage.local.get(['showBlockCounter', 'customizationToggle']);
       const showBlockCounter = result.showBlockCounter !== undefined ? result.showBlockCounter : true;
+      const customizationToggle = result.customizationToggle !== undefined ? result.customizationToggle : false;
       
       return {
         success: true,
         data: {
           extensionEnabled: state.extensionEnabled,
-          customizationToggle: false, // Default to false as per the new simplified design
+          customizationToggle: customizationToggle,
           showBlockCounter: showBlockCounter,
           profiles: state.profiles
         }
@@ -99,9 +100,16 @@ export class BackgroundController {
         return { success: false, error: "No settings provided" };
       }
 
-      // Store the showBlockCounter setting in chrome.storage.local
+      // Store the settings in chrome.storage.local
+      const updates: any = {};
       if (settings.showBlockCounter !== undefined) {
-        await chrome.storage.local.set({ showBlockCounter: settings.showBlockCounter });
+        updates.showBlockCounter = settings.showBlockCounter;
+      }
+      if (settings.customizationToggle !== undefined) {
+        updates.customizationToggle = settings.customizationToggle;
+      }
+      if (Object.keys(updates).length > 0) {
+        await chrome.storage.local.set(updates);
       }
       
       return { success: true };
@@ -332,8 +340,17 @@ export class BackgroundController {
     const profile = this.getActiveProfileForSite(hostname);
     if (!profile) return;
 
-    const whitelist = [...profile.whitelistTags, ...profile.customWhitelist];
-    const blacklist = [...profile.blacklistTags, ...profile.customBlacklist];
+    // Check if customization is enabled
+    const result = await chrome.storage.local.get(['customizationToggle']);
+    const customizationEnabled = result.customizationToggle || false;
+    
+    // Only include custom lists if customization is enabled
+    const whitelist = customizationEnabled 
+      ? [...profile.whitelistTags, ...profile.customWhitelist]
+      : [...profile.whitelistTags];
+    const blacklist = customizationEnabled
+      ? [...profile.blacklistTags, ...profile.customBlacklist]
+      : [...profile.blacklistTags];
 
     const response = await this.api.fetchDistractingChunks(
       gridStructure,

@@ -110,6 +110,15 @@ class StateManager {
   public updateStats(blockedCount: number, totalBlocked: number): void {
     this.updateState({ blockedCount, totalBlocked });
   }
+
+  public hasActiveProfile(): boolean {
+    const { siteSettings } = this.state;
+    if (!siteSettings) return false;
+    
+    // A site has an active profile if it has any default whitelist or blacklist items
+    // (custom lists can be empty for a valid profile)
+    return siteSettings.defaultWhitelist.length > 0 || siteSettings.defaultBlacklist.length > 0;
+  }
 }
 
 // Export singleton instance

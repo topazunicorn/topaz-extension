@@ -86,7 +86,7 @@
     ".global-nav__primary-items *",
     ".scaffold-layout__sidebar *"
   ],
-  "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -98,7 +98,7 @@
   ".mt-0",
   "faceplate-partial"
 ],
-  "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -110,7 +110,7 @@
   ".mt-0",
   "faceplate-partial"
 ],
-  "tagsToCollapse": [".ytd-rich-section-renderer"],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -122,7 +122,7 @@
   ".mt-0",
   "faceplate-partial"
 ],
-  "tagsToCollapse": [".ytd-rich-section-renderer"],
+  "tagsToCollapse": [],
   "skipExtraction": false,
   "hidingMethod": "display"
 }

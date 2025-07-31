@@ -361,6 +361,17 @@ body {
     background-color: var(--text-primary);
 }
 
+.toggle-input:disabled + .toggle-slider {
+    background-color: var(--bg-tertiary);
+    border-color: var(--border-primary);
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.toggle-input:disabled + .toggle-slider:before {
+    background-color: var(--text-subtle);
+}
+
 .tab-buttons {
     display: flex;
     background: var(--bg-primary);

@@ -105,6 +105,13 @@ export class UI {
 
     // Customization toggle
     this.simpleCustomizationToggle?.addEventListener('change', (e) => {
+      // Only allow toggle if profile exists
+      if (!stateManager.hasActiveProfile()) {
+        e.preventDefault();
+        (e.target as HTMLInputElement).checked = false;
+        return;
+      }
+      
       const enabled = (e.target as HTMLInputElement).checked;
       if (this.onCustomizationToggle) {
         this.onCustomizationToggle(enabled);
@@ -247,14 +254,25 @@ export class UI {
 
   private renderSimpleMode(): void {
     const state = stateManager.getState();
+    const hasProfile = stateManager.hasActiveProfile();
     
     // Update customization toggle
     if (this.simpleCustomizationToggle) {
-      this.simpleCustomizationToggle.checked = state.isCustomizationEnabled;
+      this.simpleCustomizationToggle.checked = state.isCustomizationEnabled && hasProfile;
+      this.simpleCustomizationToggle.disabled = !hasProfile;
+      
+      // Update toggle visual state
+      const toggleContainer = this.simpleCustomizationToggle.closest('.customization-toggle-container') as HTMLElement;
+      if (toggleContainer) {
+        toggleContainer.style.opacity = hasProfile ? '1' : '0.4';
+      }
     }
     
-    // Update UI based on customization state
-    this.updateCustomizationState(state.isCustomizationEnabled);
+    // Show/hide no profile message
+    this.updateNoProfileMessage(hasProfile);
+    
+    // Update UI based on customization state AND profile availability
+    this.updateCustomizationState(state.isCustomizationEnabled && hasProfile);
     
     // Update active tab
     this.updateActiveTab(state.activeTab);
@@ -400,5 +418,67 @@ export class UI {
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML;
+  }
+
+  private updateNoProfileMessage(hasProfile: boolean): void {
+    // Find or create the no-profile message element
+    let messageElement = document.getElementById('noProfileMessage');
+    
+    if (!hasProfile) {
+      if (!messageElement) {
+        // Create the message element if it doesn't exist
+        messageElement = document.createElement('div');
+        messageElement.id = 'noProfileMessage';
+        messageElement.style.cssText = `
+          text-align: center;
+          color: #999;
+          font-size: 11px;
+          padding: 20px 10px;
+          line-height: 1.4;
+        `;
+        messageElement.innerHTML = `
+          <div style="margin-bottom: 8px; font-weight: 600;">This site is not supported</div>
+          <div>Topaz is only available on YouTube, Twitter/X, LinkedIn, and Reddit</div>
+        `;
+        
+        // Insert it after the customization toggle container
+        const toggleContainer = this.simpleCustomizationToggle?.closest('.customization-toggle-container');
+        if (toggleContainer && toggleContainer.parentNode) {
+          toggleContainer.parentNode.insertBefore(messageElement, toggleContainer.nextSibling);
+        }
+      }
+      messageElement.style.display = 'block';
+      
+      // Hide the tabs and content when no profile
+      if (this.simpleWhitelistTab?.parentElement) {
+        this.simpleWhitelistTab.parentElement.style.display = 'none';
+      }
+      const tabContent = document.querySelector('.tab-content');
+      if (tabContent) {
+        (tabContent as HTMLElement).style.display = 'none';
+      }
+      const addItemContainer = document.querySelector('.add-item-container');
+      if (addItemContainer) {
+        (addItemContainer as HTMLElement).style.display = 'none';
+      }
+    } else {
+      // Hide the message and show normal content
+      if (messageElement) {
+        messageElement.style.display = 'none';
+      }
+      
+      // Show the tabs and content when profile exists
+      if (this.simpleWhitelistTab?.parentElement) {
+        this.simpleWhitelistTab.parentElement.style.display = 'flex';
+      }
+      const tabContent = document.querySelector('.tab-content');
+      if (tabContent) {
+        (tabContent as HTMLElement).style.display = 'flex';
+      }
+      const addItemContainer = document.querySelector('.add-item-container');
+      if (addItemContainer) {
+        (addItemContainer as HTMLElement).style.display = 'flex';
+      }
+    }
   }
 }

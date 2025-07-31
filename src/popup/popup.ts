@@ -100,8 +100,8 @@ class PopupController {
       const settings = await this.api.loadUserSettings();
       stateManager.updateState({
         isExtensionEnabled: settings.extensionEnabled,
-        isCustomizationEnabled: settings.customizationToggle,
         showBlockCounter: settings.showBlockCounter
+        // Don't set isCustomizationEnabled here - wait until we know if the site is supported
       });
       
       // Load site settings
@@ -124,6 +124,17 @@ class PopupController {
     try {
       const siteSettings = await this.api.getSiteSettings(hostname);
       stateManager.updateSiteSettings(siteSettings);
+      
+      // If no profile exists (empty default lists), ensure customization is disabled in UI
+      // but don't change the user's saved preference
+      if (!stateManager.hasActiveProfile()) {
+        // Just update the UI state, don't save this as a preference
+        stateManager.updateState({ isCustomizationEnabled: false });
+      } else {
+        // Site has a profile, apply the user's saved preference
+        const settings = await this.api.loadUserSettings();
+        stateManager.updateState({ isCustomizationEnabled: settings.customizationToggle });
+      }
     } catch (error) {
       console.error('Failed to load site settings:', error);
     }
@@ -231,12 +242,32 @@ class PopupController {
   }
 
   private async handleCustomizationToggle(enabled: boolean): Promise<void> {
+    // Don't allow enabling customization if no profile exists
+    if (!stateManager.hasActiveProfile()) {
+      // Reset the toggle in the UI
+      stateManager.updateState({ isCustomizationEnabled: false });
+      return;
+    }
+    
     stateManager.toggleCustomization(enabled);
     
     try {
+      // Only save the preference if we're on a supported site
       const response = await this.api.saveUserSettings({ customizationToggle: enabled });
       if (!response.success) {
         throw new Error(response.error || 'Failed to save setting');
+      }
+      
+      // Trigger re-analysis on all tabs since customization toggle affects filtering
+      const hostname = stateManager.getState().hostname;
+      if (hostname) {
+        // Send a message to background to trigger re-analysis
+        await chrome.runtime.sendMessage({
+          type: MESSAGE_TYPES.UPDATE_CUSTOM_LISTS,
+          hostname,
+          customWhitelist: stateManager.getState().siteSettings?.customWhitelist || [],
+          customBlacklist: stateManager.getState().siteSettings?.customBlacklist || []
+        });
       }
     } catch (error) {
       // Revert on error
