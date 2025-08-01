@@ -18,6 +18,7 @@ export interface GridData {
 export interface GridChildData {
   id: string;
   text: string;
+  image?: string | null;
 }
 
 export interface Grid {
@@ -31,6 +32,7 @@ export interface GridChild {
   element: HTMLElement;
   text: string;
   isHidden?: boolean;
+  image?: string | null;
 }
 
 // GridInstruction is imported from api types

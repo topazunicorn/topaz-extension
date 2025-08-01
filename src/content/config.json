@@ -15,7 +15,7 @@
     "yt-live-chat-app *",
     "ytd-playlist-panel-renderer *"
   ],
-  "tagsToCollapse": ["ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
+  "tagsToCollapse": ["ytd-rich-section-renderer", "ytd-horizontal-card-list-renderer *"],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -31,7 +31,7 @@
     ".ytSuggestionComponentSuggestion",
     "ytd-popup-container *"
   ],
-  "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
+  "tagsToCollapse": ["grid-shelf-view-model", "ytd-horizontal-card-list-renderer *"],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -49,7 +49,7 @@
     "yt-live-chat-app *",
     "ytd-playlist-panel-renderer *"
   ],
-  "tagsToCollapse": [".ytd-rich-section-renderer", ".ytd-horizontal-card-list-renderer"],
+  "tagsToCollapse": ["ytd-rich-section-renderer *", "ytd-horizontal-card-list-renderer *"],
   "skipExtraction": false,
   "hidingMethod": "display"
 },
@@ -71,7 +71,7 @@
   "hidingMethod": "height"
 },
 "linkedin-feed-notifications": {
-  "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/(feed|notifications)(/.*)?$",
+  "urlPattern": "^(https?://)?(www\\.)?linkedin\\.com/feed(/.*)?$",
   "tagsToIgnore": [
     "[id^=\"vjs-\"], [class*=\"vjs-\"]",
     "aside:has([aria-label=\"Side Bar\"]) *",

@@ -304,7 +304,8 @@ export class ExtensionController {
           gridTag: this.gridManager.getBestAccessibilitySelector(grid.element),
           children: childrenToAnalyze.map(child => ({
             id: child.id,
-            text: child.text
+            text: child.text,
+            image: child.image
           }))
         });
       }
@@ -398,6 +399,7 @@ export class ExtensionController {
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,
+            image: child.image,
           })),
         });
       }
@@ -443,6 +445,7 @@ export class ExtensionController {
           children: childrenToAnalyze.map((child) => ({
             id: child.id,
             text: child.text,
+            image: child.image,
           })),
         });
       }

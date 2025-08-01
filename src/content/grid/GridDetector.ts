@@ -212,6 +212,10 @@ export class GridDetector {
         continue;
       }
 
+      // Find and store the largest image URL for this child
+      const imageSrc = this.findImageInElement(child);
+      (child as any).image = imageSrc;
+
       validChildren.push(child);
     }
 
@@ -237,5 +241,84 @@ export class GridDetector {
     }
 
     return false;
+  }
+
+  
+  /**
+   * Given a parent DOM element, finds the URL of the largest visible image contained within it.
+   *
+   * @private
+   * @param {HTMLElement | null} parentElement The DOM element to search within.
+   * @returns {string | null} The URL of the largest qualifying image, or null if none are found.
+   */
+  private findImageInElement(parentElement: HTMLElement | null): string | null {
+    // 1. Validate the input parameter
+    if (!parentElement) {
+      return null;
+    }
+
+    // 2. Define the minimum size threshold based on the viewport
+    const minWidth: number = window.innerWidth * 0.10;
+    const minHeight: number = window.innerHeight * 0.10;
+
+    // 3. Initialize a variable with an inline type to track the largest image
+    let image: { url: string | null; area: number } = {
+      url: null,
+      area: 0,
+    };
+
+    // 4. Get all descendant elements to check.
+    const allElements: Element[] = Array.from(parentElement.querySelectorAll('*'));
+    const elementsToCheck: Element[] = [parentElement, ...allElements];
+
+    // 5. Iterate over all elements to find images
+    elementsToCheck.forEach((element: Element) => {
+      if (!(element instanceof HTMLElement)) {
+        return; // Skip non-HTML elements
+      }
+
+      let imageUrl: string | null = null;
+
+      // Case A: The element is an <img> tag
+      if (element.tagName === 'IMG') {
+        const imgElement = element as HTMLImageElement;
+        if (imgElement.src) {
+          imageUrl = imgElement.src;
+        }
+      }
+      // Case B: The element has a CSS background-image
+      else {
+        const style: CSSStyleDeclaration = window.getComputedStyle(element);
+        const bgImage: string = style.backgroundImage;
+
+        if (bgImage && bgImage !== 'none' && bgImage.includes('url')) {
+          const urlMatch: RegExpMatchArray | null = bgImage.match(/url\(['"]?([^'"]+)['"]?\)/);
+          if (urlMatch && urlMatch[1]) {
+            imageUrl = urlMatch[1];
+          }
+        }
+      }
+
+      // If an image URL was found, check its validity
+      if (imageUrl) {
+        const rect: DOMRect = element.getBoundingClientRect();
+
+        // Check for visibility and minimum size
+        if (element.offsetParent !== null && rect.width >= minWidth && rect.height >= minHeight) {
+          const area: number = rect.width * rect.height;
+
+          // If this image is larger than the current largest, update the record
+          if (area > image.area) {
+            image = {
+              url: imageUrl,
+              area: area,
+            };
+          }
+        }
+      }
+    });
+
+    // 6. Return the URL of the largest image found
+    return image.url;
   }
 }

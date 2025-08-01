@@ -218,7 +218,8 @@ export class GridManager {
         const childObject: GridChild = {
           id: childId,
           element: child,
-          text: child.innerText
+          text: child.innerText,
+          image: (child as any).image || null
         };
         gridObject.children.push(childObject);
       }
@@ -253,7 +254,8 @@ export class GridManager {
         gridTag: this.getBestAccessibilitySelector(grid.element),
         children: grid.children.map(child => ({
           id: child.id,
-          text: child.text
+          text: child.text,
+          image: child.image
         }))
       };
       gridStructure.grids.push(gridData);
