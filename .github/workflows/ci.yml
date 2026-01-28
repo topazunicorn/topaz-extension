@@ -67,7 +67,7 @@ jobs:
             -x "*.backup.js" \
             -x ".*"
       - name: Upload extension artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: topaz-extension
           path: topaz-extension.zip
