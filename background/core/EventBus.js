@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 class EventBus {
   constructor() {
     this.events = new Map();
@@ -13,13 +14,13 @@ class EventBus {
     if (!this.events.has(eventName)) {
       this.events.set(eventName, new Set());
     }
-    
+
     this.events.get(eventName).add(callback);
-    
+
     if (this.debug) {
       console.log(`[EventBus] Subscribed to: ${eventName}`);
     }
-    
+
     // Return unsubscribe function
     return () => {
       const callbacks = this.events.get(eventName);
@@ -41,10 +42,10 @@ class EventBus {
     if (this.debug) {
       console.log(`[EventBus] Emitting: ${eventName}`, data);
     }
-    
+
     const callbacks = this.events.get(eventName);
     if (callbacks) {
-      callbacks.forEach(callback => {
+      callbacks.forEach((callback) => {
         try {
           callback(data);
         } catch (error) {
@@ -99,4 +100,4 @@ class EventBus {
 }
 
 // Export as ES module
-export default EventBus; 
+export default EventBus;

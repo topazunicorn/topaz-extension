@@ -1,8 +1,9 @@
-
+/* global EVENTS */
+// eslint-disable-next-line no-unused-vars
 class DOMObserver {
-  constructor(eventBus, options = {}) {
+  constructor(eventBus, _options = {}) {
     this.eventBus = eventBus;
-    this.throttleDelay = 50 // Delay in ms
+    this.throttleDelay = 50; // Delay in ms
 
     this.observer = null;
     this.isObserving = false;
@@ -16,7 +17,7 @@ class DOMObserver {
   startObserving() {
     if (this.isObserving) return true;
     if (!document.body) {
-      console.error("DOMObserver Error: startObserving() was called before document.body exists.");
+      console.error('DOMObserver Error: startObserving() was called before document.body exists.');
       return false;
     }
 
@@ -25,13 +26,13 @@ class DOMObserver {
       this.observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: false
+        characterData: false,
       });
       this.isObserving = true;
       console.log(`[DOMObserver] Observation started with a ${this.throttleDelay}ms throttle.`);
       return true;
     } catch (error) {
-      console.error("DOMObserver failed to start:", error);
+      console.error('DOMObserver failed to start:', error);
       return false;
     }
   }
@@ -41,13 +42,13 @@ class DOMObserver {
       this.observer.disconnect();
       this.observer = null;
     }
-    
+
     // Important: Cancel any pending timeout to prevent it from running after stop.
     if (this.throttleTimeoutId) {
       clearTimeout(this.throttleTimeoutId);
       this.throttleTimeoutId = null;
     }
-    
+
     this.mutationsBuffer = []; // Clear the buffer on stop.
     this.isObserving = false;
   }
@@ -57,7 +58,7 @@ class DOMObserver {
    */
   handleMutations(mutations) {
     this.mutationsBuffer.push(...mutations);
-    
+
     // Schedule processing only if a timer isn't already pending.
     // This is the core of the throttling mechanism.
     if (!this.throttleTimeoutId) {
@@ -67,7 +68,7 @@ class DOMObserver {
 
   cloneMutationData(mutations) {
     // This function remains identical.
-    return mutations.map(mutation => ({
+    return mutations.map((mutation) => ({
       type: mutation.type,
       target: mutation.target,
       addedNodes: Array.from(mutation.addedNodes),
@@ -76,7 +77,7 @@ class DOMObserver {
       nextSibling: mutation.nextSibling,
       attributeName: mutation.attributeName,
       attributeNamespace: mutation.attributeNamespace,
-      oldValue: mutation.oldValue
+      oldValue: mutation.oldValue,
     }));
   }
 
@@ -96,9 +97,9 @@ class DOMObserver {
     // Your event emitting logic remains the same.
     this.eventBus.emit(EVENTS.DOM_MUTATED, {
       mutations: clonedMutations,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
-    
+
     // CRITICAL: Reset the timeout ID so the next mutation can schedule a new call.
     this.throttleTimeoutId = null;
   }
@@ -119,7 +120,7 @@ class DOMObserver {
       this.observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: false
+        characterData: false,
       });
     }
   }

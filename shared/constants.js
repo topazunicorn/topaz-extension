@@ -74,7 +74,7 @@ export const BACKGROUND_EVENTS = {
 
   // Message events
   MESSAGE_RECEIVED: 'message:received',
-  MESSAGE_SEND: 'message:send'
+  MESSAGE_SEND: 'message:send',
 };
 
 // Popup EventBus events
@@ -91,16 +91,16 @@ export const POPUP_EVENTS = {
   UI_LOADING_END: 'ui:loadingEnd',
   UI_SETTINGS_OPEN: 'ui:settingsOpen',
   UI_SETTINGS_CLOSE: 'ui:settingsClose',
-  
+
   // ProfileGrid events
   PROFILE_GRID_RENDER_REQUEST: 'profileGrid:renderRequest',
   PROFILE_GRID_HIDE_REQUEST: 'profileGrid:hideRequest',
-  
-  // UI Navigation events  
+
+  // UI Navigation events
   UI_NAVIGATE_TO: 'ui:navigateTo',
   UI_SHOW_DIALOG: 'ui:showDialog',
   UI_SHOW_NOTIFICATION: 'ui:showNotification',
-  
+
   // UI State events
   UI_STATE_GET: 'ui:state:get',
   UI_STATE_SET: 'ui:state:set',
@@ -114,21 +114,21 @@ export const POPUP_EVENTS = {
   UI_STATE_GET_TEMP_PROFILE_CHANGES: 'ui:state:getTempProfileChanges',
   UI_STATE_GET_POWER_USER_MODE: 'ui:state:getPowerUserMode',
   UI_STATE_GET_LOADING_STATES: 'ui:state:getLoadingStates',
-  
+
   // State change events (trigger UI updates)
   STATE_EXTENSION_ENABLED_CHANGED: 'state:extensionEnabledChanged',
   STATE_PROFILES_CHANGED: 'state:profilesChanged',
 
   STATE_SETTINGS_CHANGED: 'state:settingsChanged',
   STATE_UPDATE_SETTINGS: 'state:updateSettings',
-  
+
   // Data events
   DATA_PROFILES_LOADED: 'data:profilesLoaded',
   DATA_PROFILES_UPDATED: 'data:profilesUpdated',
   DATA_PROFILE_REQUESTED: 'data:profileRequested',
   DATA_PROFILE_RECEIVED: 'data:profileReceived',
   DATA_PROFILE_SAVE_RESULT: 'data:profileSaveResult',
-  
+
   // User interaction events
   USER_PROFILE_TOGGLED: 'user:profileToggled',
   USER_PROFILE_SELECTED: 'user:profileSelected',
@@ -142,7 +142,7 @@ export const POPUP_EVENTS = {
   USER_IMPORT_REQUESTED: 'user:importRequested',
   USER_SETTINGS_UPDATED: 'user:settingsUpdated',
   USER_PROFILE_EDIT_REQUESTED: 'user:profileEditRequested',
-  
+
   // Background communication events
   BACKGROUND_CONNECTED: 'background:connected',
   BACKGROUND_DISCONNECTED: 'background:disconnected',
@@ -151,7 +151,7 @@ export const POPUP_EVENTS = {
   BACKGROUND_MESSAGE_ERROR: 'background:messageError',
   BACKGROUND_MESSAGE_SEND: 'background:messageSend',
   BACKGROUND_MESSAGE_RESPONSE: 'background:messageResponse',
-  
+
   // State events
   STATE_CHANGED: 'state:changed',
   STATE_SYNCED: 'state:synced',
@@ -164,137 +164,168 @@ export const POPUP_EVENTS = {
   POPUP_READY: 'popup:ready',
   POPUP_CLOSING: 'popup:closing',
   POPUP_ACTIVE: 'popup:active',
-  
+
   // Heartbeat events
   HEARTBEAT_SENT: 'heartbeat:sent',
   HEARTBEAT_RECEIVED: 'heartbeat:received',
-  HEARTBEAT_TIMEOUT: 'heartbeat:timeout'
+  HEARTBEAT_TIMEOUT: 'heartbeat:timeout',
 };
 
 // Storage keys
 export const STORAGE_KEYS = {
   EXTENSION_ENABLED: 'extensionEnabled',
-  PROFILES: 'profiles'
+  PROFILES: 'profiles',
 };
 
 export const CONFIG = {
-    STAGING_WEBSITE: 'https://topaz-backend-devlo-611481283314.us-west1.run.app/',
-  ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', "linkedin.com", "reddit.com"],
+  STAGING_WEBSITE: 'https://topaz-backend-devlo-611481283314.us-west1.run.app/',
+  ALLOWED_WEBSITES: ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
   TAB_ENABLE_MAX_RETRIES: 10,
-  TAB_ENABLE_RETRY_DELAY: 500
+  TAB_ENABLE_RETRY_DELAY: 500,
 };
 
 export const DEFAULT_TAGS = {
   'youtube.com': {
     defaultWhitelist: [],
-    defaultBlacklist: ['anything with very little long term value to a user', 'clickbait/exaggerated titles','TV/movie clips', 'brainrot', 'youtube shorts', 'youtube playables', 'shorts', 'playables']
+    defaultBlacklist: [
+      'anything with very little long term value to a user',
+      'clickbait/exaggerated titles',
+      'TV/movie clips',
+      'brainrot',
+      'youtube shorts',
+      'youtube playables',
+      'shorts',
+      'playables',
+    ],
   },
   'twitter.com': {
     defaultWhitelist: [],
-    defaultBlacklist: ['drama', 'controversy', 'spam', 'nsfw', 'politics', 'hate speech', 'racism', 'low quality content']
+    defaultBlacklist: [
+      'drama',
+      'controversy',
+      'spam',
+      'nsfw',
+      'politics',
+      'hate speech',
+      'racism',
+      'low quality content',
+    ],
   },
   'x.com': {
     defaultWhitelist: ['educational'],
-    defaultBlacklist: ['spam', 'nsfw', 'politics', 'hate speech', 'racism', 'low quality content']
+    defaultBlacklist: ['spam', 'nsfw', 'politics', 'hate speech', 'racism', 'low quality content'],
   },
   'linkedin.com': {
     defaultWhitelist: ['professional', 'career', 'networking', 'industry'],
-    defaultBlacklist: ['personal', 'political', 'controversial', 'word soup', 'anything with little long term value to a user']
+    defaultBlacklist: [
+      'personal',
+      'political',
+      'controversial',
+      'word soup',
+      'anything with little long term value to a user',
+    ],
   },
   'reddit.com': {
     defaultWhitelist: ['educational', 'informative', 'discussion'],
-    defaultBlacklist: ['memes', 'drama', 'toxic', 'nsfw', 'shitposts']
-  }
+    defaultBlacklist: ['memes', 'drama', 'toxic', 'nsfw', 'shitposts'],
+  },
 };
 
 // Default profiles for new installations
 export const DEFAULT_PROFILES = [
   {
-    profileName: "YouTube",
+    profileName: 'YouTube',
     whitelistTags: DEFAULT_TAGS['youtube.com'].defaultWhitelist,
     blacklistTags: DEFAULT_TAGS['youtube.com'].defaultBlacklist,
     customWhitelist: [],
     customBlacklist: [],
     allowedWebsites: ['youtube.com'],
     isEnabled: true,
-    colour: "#ff0000",
-    isDefault: true
+    colour: '#ff0000',
+    isDefault: true,
   },
   {
-    profileName: "Twitter",
+    profileName: 'Twitter',
     whitelistTags: DEFAULT_TAGS['twitter.com'].defaultWhitelist,
     blacklistTags: DEFAULT_TAGS['twitter.com'].defaultBlacklist,
     customWhitelist: [],
     customBlacklist: [],
     allowedWebsites: ['twitter.com', 'x.com'],
     isEnabled: true,
-    colour: "#1da1f2",
-    isDefault: true
+    colour: '#1da1f2',
+    isDefault: true,
   },
   {
-    profileName: "LinkedIn",
+    profileName: 'LinkedIn',
     whitelistTags: DEFAULT_TAGS['linkedin.com'].defaultWhitelist,
     blacklistTags: DEFAULT_TAGS['linkedin.com'].defaultBlacklist,
     customWhitelist: [],
     customBlacklist: [],
     allowedWebsites: ['linkedin.com'],
     isEnabled: true,
-    colour: "#0077b5",
-    isDefault: true
+    colour: '#0077b5',
+    isDefault: true,
   },
   {
-    profileName: "Reddit",
+    profileName: 'Reddit',
     whitelistTags: DEFAULT_TAGS['reddit.com'].defaultWhitelist,
     blacklistTags: DEFAULT_TAGS['reddit.com'].defaultBlacklist,
     customWhitelist: [],
     customBlacklist: [],
     allowedWebsites: ['reddit.com'],
     isEnabled: true,
-    colour: "#ff4500",
-    isDefault: true
-  }
+    colour: '#ff4500',
+    isDefault: true,
+  },
 ];
 
 // API endpoints
 export const API_ENDPOINTS = {
   BASE_URL: 'https://topaz-backend-devlo-611481283314.us-west1.run.app/',
   FETCH_DISTRACTING_CHUNKS: '/fetch_distracting_chunks',
-  FETCH_SEARCH_RESULTS: '/fetch_search_results'
+  FETCH_SEARCH_RESULTS: '/fetch_search_results',
 };
 
 export const API_CONFIG = {
-  GRID_CHUNK_SIZE: 3000000000
-}
+  GRID_CHUNK_SIZE: 3000000000,
+};
 
 export const UI_ELEMENTS = {
   TOGGLE_BUTTON: 'toggleButton',
   TOGGLE_TEXT: 'toggleText',
   PROFILES_CONTAINER: 'profilesContainer',
-  PROFILE_LIST: 'profileList'
+  PROFILE_LIST: 'profileList',
 };
 
 // Timing constants
 export const TIMINGS = {
   HEARTBEAT_INTERVAL: 10,
   HEARTBEAT_TIMEOUT: 30,
-  UI_ANIMATION_DURATION: 300
+  UI_ANIMATION_DURATION: 300,
 };
 
 // Retry configuration
 export const RETRY_CONFIG = {
   maxRetries: 3,
   retryDelay: 500,
-  contentScriptTimeout: 200
+  contentScriptTimeout: 200,
 };
 // List types
 export const LIST_TYPES = {
   WHITELIST: 'whitelist',
-  BLACKLIST: 'blacklist'
+  BLACKLIST: 'blacklist',
 };
 
 // Timeout constants (for background communication)
 export const TIMEOUTS = {
   MESSAGE_TIMEOUT: 2000,
   TABS_QUERY_TIMEOUT: 2000,
-  BACKGROUND_RESPONSE_TIMEOUT: 3000
-}; 
+  BACKGROUND_RESPONSE_TIMEOUT: 3000,
+};
+
+// Memory limits to prevent unbounded growth
+export const MEMORY_LIMITS = {
+  MAX_FINGERPRINTS: 10000,
+  MAX_GRIDS: 1000,
+  MAX_HIDDEN_ELEMENTS: 5000,
+};

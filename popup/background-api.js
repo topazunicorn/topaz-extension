@@ -12,23 +12,23 @@ const MESSAGE_TYPES = {
   HEARTBEAT_PONG: 'HEARTBEAT_PONG',
   UNHIDE_ELEMENT: 'UNHIDE_ELEMENT',
   RESTORE_ALL_ELEMENTS: 'RESTORE_ALL_ELEMENTS',
-  GET_BLOCK_STATS: 'GET_BLOCK_STATS'
+  GET_BLOCK_STATS: 'GET_BLOCK_STATS',
 };
 
 // Simple message sending with timeout and retry
 async function sendMessage(messageData, timeout = 5000, maxRetries = 3) {
   let lastError;
-  
+
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       return await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           reject(new Error('Message timeout'));
         }, timeout);
-        
+
         chrome.runtime.sendMessage(messageData, (response) => {
           clearTimeout(timer);
-          
+
           if (chrome.runtime.lastError) {
             reject(new Error(chrome.runtime.lastError.message));
           } else {
@@ -40,49 +40,48 @@ async function sendMessage(messageData, timeout = 5000, maxRetries = 3) {
       lastError = error;
       if (attempt < maxRetries) {
         // Wait before retry with exponential backoff
-        await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 500));
+        await new Promise((resolve) => setTimeout(resolve, Math.pow(2, attempt) * 500));
       }
     }
   }
-  
+
   throw lastError;
 }
 
 // API functions for specific operations
 const backgroundAPI = {
-  
   // Load user settings from background
   async loadUserSettings() {
     try {
       const response = await sendMessage({
-        type: MESSAGE_TYPES.GET_USER_SETTINGS
+        type: MESSAGE_TYPES.GET_USER_SETTINGS,
       });
-      
+
       if (response?.success && response.settings) {
         return {
           success: true,
-          settings: response.settings
+          settings: response.settings,
         };
       }
-      
+
       return { success: false, error: 'Failed to load settings' };
     } catch (error) {
       console.error('Failed to load user settings:', error);
       return { success: false, error: error.message };
     }
   },
-  
+
   // Save user settings to background
   async saveUserSettings(settings) {
     try {
       const response = await sendMessage({
         type: MESSAGE_TYPES.UPDATE_USER_SETTINGS,
-        settings
+        settings,
       });
-      
+
       return {
         success: response?.success || false,
-        error: response?.error
+        error: response?.error,
       };
     } catch (error) {
       console.error('Failed to save user settings:', error);
@@ -94,72 +93,72 @@ const backgroundAPI = {
     try {
       const response = await sendMessage({
         type: MESSAGE_TYPES.EXTENSION_TOGGLED,
-        enabled
+        enabled,
       });
-      
+
       return {
         success: response?.success || false,
         enabled: response?.enabled || false,
-        error: response?.error
+        error: response?.error,
       };
     } catch (error) {
       console.error('Failed to toggle extension:', error);
       return { success: false, error: error.message };
     }
   },
-  
+
   // Get current extension state
   async getExtensionState() {
     try {
       const response = await sendMessage({
-        type: MESSAGE_TYPES.GET_EXTENSION_STATE
+        type: MESSAGE_TYPES.GET_EXTENSION_STATE,
       });
-      
+
       return {
         success: response?.success || false,
         enabled: response?.enabled || false,
-        error: response?.error
+        error: response?.error,
       };
     } catch (error) {
       console.error('Failed to get extension state:', error);
       return { success: false, error: error.message };
     }
   },
-  
+
   // Save profile data to background
   async saveProfiles(profiles) {
     console.log('💾 Saving profiles to background:', profiles);
-    
+
     try {
       const message = {
         type: MESSAGE_TYPES.ACCUMULATE_PROFILE_DATA,
-        profiles: profiles // Send profiles directly, not in data.profileConfigs
+        profiles: profiles, // Send profiles directly, not in data.profileConfigs
       };
-      
+
       console.log('📤 Sending message to background:', message);
       const response = await sendMessage(message);
       console.log('📥 Background response:', response);
-      
+
       return {
         success: response?.success || false,
-        error: response?.error
+        error: response?.error,
       };
     } catch (error) {
       console.error('❌ Failed to save profiles:', error);
       return { success: false, error: error.message };
     }
   },
-  
+
   // Send heartbeat ping to background
   async sendHeartbeat() {
     try {
       const response = await sendMessage({
-        type: MESSAGE_TYPES.HEARTBEAT_PING
+        type: MESSAGE_TYPES.HEARTBEAT_PING,
       });
-      
-      return { 
+
+      return {
         success: response?.type === MESSAGE_TYPES.HEARTBEAT_PONG,
-        timestamp: response?.timestamp
+        timestamp: response?.timestamp,
       };
     } catch (error) {
       console.error('Failed to send heartbeat:', error);
@@ -171,55 +170,55 @@ const backgroundAPI = {
   async notifyPopupOpened() {
     try {
       console.log('📞 Sending popup opened notification through API...');
-      
+
       // Get current tab info
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      
+
       const response = await sendMessage({
         type: 'POPUP_OPENED',
         tabId: tab?.id,
-        url: tab?.url
+        url: tab?.url,
       });
-      
+
       console.log('✅ Popup opened notification sent:', response);
       return {
         success: response?.success || false,
-        message: response?.message
+        message: response?.message,
       };
     } catch (error) {
       console.error('❌ Failed to notify popup opened:', error);
       return { success: false, error: error.message };
     }
   },
-  
+
   // Unhide specific element
   async unhideElement(elementData) {
     try {
       const response = await sendMessage({
         type: MESSAGE_TYPES.UNHIDE_ELEMENT,
-        ...elementData
+        ...elementData,
       });
-      
+
       return {
         success: response?.success || false,
-        error: response?.error
+        error: response?.error,
       };
     } catch (error) {
       console.error('Failed to unhide element:', error);
       return { success: false, error: error.message };
     }
   },
-  
+
   // Restore all hidden elements
   async restoreAllElements() {
     try {
       const response = await sendMessage({
-        type: MESSAGE_TYPES.RESTORE_ALL_ELEMENTS
+        type: MESSAGE_TYPES.RESTORE_ALL_ELEMENTS,
       });
-      
+
       return {
         success: response?.success || false,
-        error: response?.error
+        error: response?.error,
       };
     } catch (error) {
       console.error('Failed to restore all elements:', error);
@@ -231,7 +230,7 @@ const backgroundAPI = {
   async getBlockStats() {
     try {
       const response = await sendMessage({
-        type: MESSAGE_TYPES.GET_BLOCK_STATS
+        type: MESSAGE_TYPES.GET_BLOCK_STATS,
       });
       if (response?.success && response.globalBlockStats) {
         return { success: true, globalBlockStats: response.globalBlockStats };
@@ -240,8 +239,8 @@ const backgroundAPI = {
     } catch (error) {
       return { success: false, error: error.message };
     }
-  }
+  },
 };
 
 // Export for use in other files
-window.backgroundAPI = backgroundAPI; 
+window.backgroundAPI = backgroundAPI;

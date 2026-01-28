@@ -1,11 +1,13 @@
+/* global MESSAGE_TYPES, EVENTS */
 /**
  * Handles Chrome extension messaging
  */
+// eslint-disable-next-line no-unused-vars
 class MessageHandler {
   constructor(eventBus) {
     this.eventBus = eventBus;
     this.messageListenerSetup = false;
-    
+
     // Bind methods
     this.handleMessage = this.handleMessage.bind(this);
   }
@@ -42,16 +44,15 @@ class MessageHandler {
       case MESSAGE_TYPES.RESTORE_ALL_ELEMENTS:
         this.handleRestoreAllElements(message, sendResponse);
         break;
-        
+
       case MESSAGE_TYPES.GET_HIDDEN_ELEMENTS:
         this.handleGetHiddenElements(message, sendResponse);
         break;
-        
+
       case MESSAGE_TYPES.URL_CHANGED:
         this.handleUrlChanged(message, sendResponse);
         break;
-        
-        
+
       default:
         sendResponse(this.createResponse(false, `Unknown message type: ${message.type}`));
     }
@@ -72,9 +73,9 @@ class MessageHandler {
    * Handle ENABLE message
    */
   handleEnable(message, sendResponse) {
-    this.eventBus.emit('message:enable', { 
-      config: message.config, 
-      sendResponse 
+    this.eventBus.emit('message:enable', {
+      config: message.config,
+      sendResponse,
     });
   }
 
@@ -82,10 +83,10 @@ class MessageHandler {
    * Handle ERROR message
    */
   handleError(message, sendResponse) {
-    this.eventBus.emit('message:error', { 
+    this.eventBus.emit('message:error', {
       errorMessage: message.errorMessage,
       errorType: message.errorType || 'general',
-      sendResponse 
+      sendResponse,
     });
     sendResponse(this.createResponse(true, 'Error message received'));
   }
@@ -94,9 +95,9 @@ class MessageHandler {
    * Handle HIDE_GRID_CHILDREN message
    */
   handleHideGridChildren(message, sendResponse) {
-    this.eventBus.emit('message:hide-grid-children', { 
-      gridInstructions: message.gridInstructions, 
-      sendResponse 
+    this.eventBus.emit('message:hide-grid-children', {
+      gridInstructions: message.gridInstructions,
+      sendResponse,
     });
   }
 
@@ -105,9 +106,9 @@ class MessageHandler {
   }
 
   handleUnhideElement(message, sendResponse) {
-    this.eventBus.emit('message:unhide-element', { 
-      elementId: message.elementId, 
-      sendResponse 
+    this.eventBus.emit('message:unhide-element', {
+      elementId: message.elementId,
+      sendResponse,
     });
   }
 
@@ -126,12 +127,11 @@ class MessageHandler {
   }
 
   handleUrlChanged(message, sendResponse) {
-    this.eventBus.emit('message:url-changed', { 
-      url: message.url, 
-      sendResponse 
+    this.eventBus.emit('message:url-changed', {
+      url: message.url,
+      sendResponse,
     });
   }
-
 
   sendMessageToBackground(message) {
     return new Promise((resolve, reject) => {
@@ -159,7 +159,7 @@ class MessageHandler {
       message: message,
       timestamp: new Date().toISOString(),
       url: window.location.href,
-      ...extraData
+      ...extraData,
     };
   }
 
@@ -180,4 +180,4 @@ class MessageHandler {
     this.removeMessageListener();
     this.eventBus = null;
   }
-} 
+}

@@ -1,1 +1,10 @@
 .env*.local
+
+# Dependencies
+node_modules/
+
+# Testing
+coverage/
+
+# Backup files
+*.backup

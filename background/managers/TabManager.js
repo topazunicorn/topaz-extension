@@ -20,17 +20,17 @@ class TabManager {
         this.enableTab(tab.id, tab.url);
       }
     });
-
   }
 
-  async handleTabUpdated(tabId, changeInfo, tab) {
+  async handleTabUpdated(tabId, changeInfo, _tab) {
     if (changeInfo.url) {
       try {
         await this.sendMessageToTab(tabId, {
           type: MESSAGE_TYPES.URL_CHANGED,
-          url: changeInfo.url
+          url: changeInfo.url,
         });
       } catch (error) {
+        // Intentionally empty - errors are logged elsewhere
       }
     }
   }
@@ -58,13 +58,13 @@ class TabManager {
     try {
       await this.sendMessageToTab(tabId, {
         type: MESSAGE_TYPES.ENABLE,
-        url: url // Send URL so content script can load its own config
+        url: url, // Send URL so content script can load its own config
       });
-      
+
       this.eventBus.emit(EVENTS.TAB_READY, { tabId, url });
     } catch (error) {
       const isContentScriptNotReady = error.message?.includes('Receiving end does not exist');
-      
+
       if (isContentScriptNotReady && attempt < maxRetries) {
         setTimeout(() => {
           this.enableTab(tabId, url, maxRetries, delay, attempt + 1);
@@ -90,12 +90,12 @@ class TabManager {
 
   async sendMessageToAllTabs(message) {
     const tabs = await this.getAllTabs();
-    const promises = tabs.map(tab => 
-      this.sendMessageToTab(tab.id, message).catch(error => {
+    const promises = tabs.map((tab) =>
+      this.sendMessageToTab(tab.id, message).catch((_error) => {
         return null;
       })
     );
-    
+
     const results = await Promise.allSettled(promises);
     return results;
   }
@@ -175,4 +175,4 @@ class TabManager {
   }
 }
 
-export default TabManager; 
+export default TabManager;

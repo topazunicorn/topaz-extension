@@ -2,6 +2,7 @@
  * EventBus provides a decoupled communication mechanism between modules
  * using the publish-subscribe pattern
  */
+// eslint-disable-next-line no-unused-vars
 class EventBus {
   constructor() {
     this.events = new Map();
@@ -19,7 +20,7 @@ class EventBus {
       this.events.set(event, new Set());
     }
     this.events.get(event).add(callback);
-    
+
     // Return unsubscribe function
     return () => this.off(event, callback);
   }
@@ -34,7 +35,7 @@ class EventBus {
       callback(...args);
       this.off(event, wrappedCallback);
     };
-    
+
     this.on(event, wrappedCallback);
   }
 
@@ -47,9 +48,9 @@ class EventBus {
     if (!this.events.has(event)) {
       return;
     }
-    
+
     this.events.get(event).delete(callback);
-    
+
     if (this.events.get(event).size === 0) {
       this.events.delete(event);
     }
@@ -61,13 +62,12 @@ class EventBus {
    * @param {...any} args - Arguments to pass to callbacks
    */
   emit(event, ...args) {
-    
     if (!this.events.has(event)) {
       return;
     }
-    
+
     const callbacks = this.events.get(event);
-    callbacks.forEach(callback => {
+    callbacks.forEach((callback) => {
       try {
         callback(...args);
       } catch (error) {
@@ -107,38 +107,39 @@ class EventBus {
 }
 
 // Event names used across the extension
+// eslint-disable-next-line no-unused-vars
 const EVENTS = {
   // Configuration events
   CONFIG_UPDATED: 'config:updated',
   CONFIG_RESET: 'config:reset',
-  
+
   // Grid events
   GRIDS_DETECTED: 'grids:detected',
   GRIDS_UPDATED: 'grids:updated',
   GRID_CHILDREN_HIDDEN: 'grids:children-hidden',
-  
+
   // DOM events
   DOM_MUTATED: 'dom:mutated',
   DOM_READY: 'dom:ready',
-  
+
   // Navigation events
   NAVIGATION_START: 'navigation:start',
   NAVIGATION_COMPLETE: 'navigation:complete',
-  
+
   // Extension state events
   EXTENSION_ENABLED: 'extension:enabled',
   EXTENSION_DISABLED: 'extension:disabled',
-  
+
   // Analysis events
   ANALYSIS_REQUESTED: 'analysis:requested',
   ANALYSIS_COMPLETE: 'analysis:complete',
-  
+
   // UI events
   NOTIFICATION_SHOW: 'notification:show',
   NOTIFICATION_UPDATE: 'notification:update',
   NOTIFICATION_HIDE: 'notification:hide',
-  
+
   // Message events
   MESSAGE_RECEIVED: 'message:received',
-  MESSAGE_SENT: 'message:sent'
-}; 
+  MESSAGE_SENT: 'message:sent',
+};

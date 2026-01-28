@@ -1,6 +1,8 @@
+/* global CSS_CLASSES, DATA_ATTRIBUTES, ELEMENT_STATES, HIDING_METHODS, generateUniqueId */
 /**
  * Handles all visual effects and DOM manipulations for elements
  */
+// eslint-disable-next-line no-unused-vars
 class ElementEffects {
   constructor() {
     // Use WeakMap to track element states without polluting DOM
@@ -30,7 +32,7 @@ class ElementEffects {
       }
 
       element.classList.add(CSS_CLASSES.BLURRED);
-      element.setAttribute(DATA_ATTRIBUTES.BLUR_ID.replace("data-", ""), id);
+      element.setAttribute(DATA_ATTRIBUTES.BLUR_ID.replace('data-', ''), id);
 
       // Update state in WeakMap
       const state = this.getElementState(element);
@@ -50,15 +52,13 @@ class ElementEffects {
    * @returns {boolean} Success status
    */
   removeBlurById(id) {
-    const element = document.querySelector(
-      `[${DATA_ATTRIBUTES.BLUR_ID}="${id}"]`,
-    );
+    const element = document.querySelector(`[${DATA_ATTRIBUTES.BLUR_ID}="${id}"]`);
     if (!element) {
       return false;
     }
 
     element.classList.remove(CSS_CLASSES.BLURRED);
-    element.removeAttribute(DATA_ATTRIBUTES.BLUR_ID.replace("data-", ""));
+    element.removeAttribute(DATA_ATTRIBUTES.BLUR_ID.replace('data-', ''));
 
     // Update state
     const state = this.getElementState(element);
@@ -75,9 +75,7 @@ class ElementEffects {
    */
   clearAllBlurs() {
     // Try attribute selector first
-    let blurredElements = document.querySelectorAll(
-      `[${DATA_ATTRIBUTES.BLUR_ID}]`,
-    );
+    let blurredElements = document.querySelectorAll(`[${DATA_ATTRIBUTES.BLUR_ID}]`);
 
     // If no elements found with attribute, try class selector as fallback
     if (blurredElements.length === 0) {
@@ -120,32 +118,23 @@ class ElementEffects {
       switch (method) {
         case HIDING_METHODS.HEIGHT:
           element.classList.add(CSS_CLASSES.COLLAPSED);
-          element.setAttribute(
-            DATA_ATTRIBUTES.STATE.replace("data-", ""),
-            ELEMENT_STATES.HIDDEN,
-          );
+          element.setAttribute(DATA_ATTRIBUTES.STATE.replace('data-', ''), ELEMENT_STATES.HIDDEN);
           state.hidden = true;
           state.hidingMethod = HIDING_METHODS.HEIGHT;
           break;
 
         case HIDING_METHODS.DISPLAY:
-          element.style.display = "none";
-          element.setAttribute(
-            DATA_ATTRIBUTES.STATE.replace("data-", ""),
-            ELEMENT_STATES.HIDDEN,
-          );
+          element.style.display = 'none';
+          element.setAttribute(DATA_ATTRIBUTES.STATE.replace('data-', ''), ELEMENT_STATES.HIDDEN);
           state.hidden = true;
           state.hidingMethod = HIDING_METHODS.DISPLAY;
           break;
 
         case HIDING_METHODS.HIGHLIGHTING:
-          element.style.outline = "3px solid #ff6b6b";
-          element.style.outlineOffset = "2px";
-          element.style.boxShadow = "0 0 10px rgba(255, 107, 107, 0.3)";
-          element.setAttribute(
-            DATA_ATTRIBUTES.STATE.replace("data-", ""),
-            ELEMENT_STATES.FLAGGED,
-          );
+          element.style.outline = '3px solid #ff6b6b';
+          element.style.outlineOffset = '2px';
+          element.style.boxShadow = '0 0 10px rgba(255, 107, 107, 0.3)';
+          element.setAttribute(DATA_ATTRIBUTES.STATE.replace('data-', ''), ELEMENT_STATES.FLAGGED);
           state.flagged = true;
           state.hidingMethod = HIDING_METHODS.HIGHLIGHTING;
           break;
@@ -172,14 +161,14 @@ class ElementEffects {
     if (!Array.isArray(selectors)) {
       return 0;
     }
-    let elementsToHide = [];
-    selectors.forEach(selector => {
+    const elementsToHide = [];
+    selectors.forEach((selector) => {
       const matchedElements = document.querySelectorAll(selector);
-      matchedElements.forEach(element => {
+      matchedElements.forEach((element) => {
         // Generate a unique ID if not already present
         let id = element.getAttribute('data-topaz-id');
         if (!id) {
-          id = 'topaz-' + Math.random().toString(36).substr(2, 9);
+          id = generateUniqueId('topaz');
           element.setAttribute('data-topaz-id', id);
         }
         elementsToHide.push({ id, element });
@@ -205,9 +194,7 @@ class ElementEffects {
       // Find element if not provided
       if (!element) {
         // Search by state attribute
-        const hiddenElements = document.querySelectorAll(
-          `[${DATA_ATTRIBUTES.STATE}]`,
-        );
+        const hiddenElements = document.querySelectorAll(`[${DATA_ATTRIBUTES.STATE}]`);
         element = Array.from(hiddenElements).find((el) => {
           const state = this.getElementState(el);
           return state.elementId === id;
@@ -228,22 +215,19 @@ class ElementEffects {
         element.classList.remove(CSS_CLASSES.COLLAPSED);
       }
 
-      if (
-        state.hidingMethod === HIDING_METHODS.DISPLAY ||
-        element.style.display === "none"
-      ) {
-        element.style.removeProperty("display");
+      if (state.hidingMethod === HIDING_METHODS.DISPLAY || element.style.display === 'none') {
+        element.style.removeProperty('display');
       }
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
         // Remove highlighting from individual element
-        element.style.removeProperty("outline");
-        element.style.removeProperty("outline-offset");
-        element.style.removeProperty("box-shadow");
+        element.style.removeProperty('outline');
+        element.style.removeProperty('outline-offset');
+        element.style.removeProperty('box-shadow');
       }
 
       // Clear attributes
-      element.removeAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""));
+      element.removeAttribute(DATA_ATTRIBUTES.STATE.replace('data-', ''));
 
       // Clear state
       delete state.hidden;
@@ -264,7 +248,7 @@ class ElementEffects {
   getHiddenElements() {
     const hiddenElements = [];
     const elements = document.querySelectorAll(
-      `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.HIDDEN}"]`,
+      `[${DATA_ATTRIBUTES.STATE.replace('data-', '')}="${ELEMENT_STATES.HIDDEN}"]`
     );
 
     elements.forEach((element) => {
@@ -273,7 +257,7 @@ class ElementEffects {
         hiddenElements.push({
           id: state.elementId,
           element: element,
-          text: element.innerText || "",
+          text: element.innerText || '',
         });
       }
     });
@@ -292,21 +276,21 @@ class ElementEffects {
       elementsToRestore = elements;
     } else {
       const hiddenElements = document.querySelectorAll(
-        `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.HIDDEN}"]`,
+        `[${DATA_ATTRIBUTES.STATE.replace('data-', '')}="${ELEMENT_STATES.HIDDEN}"]`
       );
       const flaggedElements = document.querySelectorAll(
-        `[${DATA_ATTRIBUTES.STATE.replace("data-", "")}="${ELEMENT_STATES.FLAGGED}"]`,
+        `[${DATA_ATTRIBUTES.STATE.replace('data-', '')}="${ELEMENT_STATES.FLAGGED}"]`
       );
-      
+
       elementsToRestore = [...hiddenElements, ...flaggedElements];
-      
+
       console.log(
-        "%c🔧 TOPAZ RESTORE: Found elements to restore",
-        "color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
+        '%c🔧 TOPAZ RESTORE: Found elements to restore',
+        'color: white; background: #059669; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
         {
           hiddenElements: hiddenElements.length,
           flaggedElements: flaggedElements.length,
-          totalToRestore: elementsToRestore.length
+          totalToRestore: elementsToRestore.length,
         }
       );
     }
@@ -323,27 +307,30 @@ class ElementEffects {
       let wasRestored = false;
 
       // Restore based on hiding method used
-      if (state.hidingMethod === HIDING_METHODS.HEIGHT || element.classList.contains(CSS_CLASSES.COLLAPSED)) {
+      if (
+        state.hidingMethod === HIDING_METHODS.HEIGHT ||
+        element.classList.contains(CSS_CLASSES.COLLAPSED)
+      ) {
         element.classList.remove(CSS_CLASSES.COLLAPSED);
         wasRestored = true;
       }
 
-      if (state.hidingMethod === HIDING_METHODS.DISPLAY || element.style.display === "none") {
-        element.style.removeProperty("display");
+      if (state.hidingMethod === HIDING_METHODS.DISPLAY || element.style.display === 'none') {
+        element.style.removeProperty('display');
         wasRestored = true;
       }
 
       if (state.hidingMethod === HIDING_METHODS.HIGHLIGHTING || state.flagged) {
         // Remove highlighting from individual element
-        element.style.removeProperty("outline");
-        element.style.removeProperty("outline-offset");
-        element.style.removeProperty("box-shadow");
+        element.style.removeProperty('outline');
+        element.style.removeProperty('outline-offset');
+        element.style.removeProperty('box-shadow');
         wasRestored = true;
       }
 
       // Clear state attributes
-      if (element.hasAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""))) {
-        element.removeAttribute(DATA_ATTRIBUTES.STATE.replace("data-", ""));
+      if (element.hasAttribute(DATA_ATTRIBUTES.STATE.replace('data-', ''))) {
+        element.removeAttribute(DATA_ATTRIBUTES.STATE.replace('data-', ''));
         wasRestored = true;
       }
 
@@ -371,16 +358,16 @@ class ElementEffects {
    */
   async restoreAllElements() {
     console.log(
-      "%c🔧 TOPAZ RESTORE: Starting restoreAllElements",
-      "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;"
+      '%c🔧 TOPAZ RESTORE: Starting restoreAllElements',
+      'color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;'
     );
     const restoredCount = await this.restoreElements();
     console.log(
-      "%c🔧 TOPAZ RESTORE: Completed restoreAllElements",
-      "color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;",
+      '%c🔧 TOPAZ RESTORE: Completed restoreAllElements',
+      'color: white; background: #10b981; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       { restoredCount }
     );
-    
+
     return restoredCount;
   }
 

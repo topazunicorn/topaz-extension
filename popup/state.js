@@ -5,16 +5,16 @@ const state = {
   // Extension state
   isExtensionEnabled: true,
   isPowerUserMode: false,
-  
+
   // User settings
   isCustomizationEnabled: false, // Default to disabled (matches StateManager default)
   showBlockCounter: true, // Default to enabled
-  
+
   // UI state
   currentView: 'main', // 'main' | 'edit'
   isEditMode: false,
   activeTab: 'blacklist', // 'whitelist' | 'blacklist'
-  
+
   profiles: [], // Array of profile objects
   editingProfile: null,
   tempProfileData: {
@@ -24,16 +24,16 @@ const state = {
     blacklistTags: [],
     allowedWebsites: ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
     isEnabled: true,
-    originalData: null
+    originalData: null,
   },
-  
+
   // Stats
   blockedCount: 0,
   totalBlocked: 0,
-  
+
   // UI helpers
   isLoading: false,
-  error: null
+  error: null,
 };
 
 // Simple state update function
@@ -49,12 +49,12 @@ function updateState(changes) {
 function setNestedState(path, value) {
   const keys = path.split('.');
   let current = state;
-  
+
   for (let i = 0; i < keys.length - 1; i++) {
     if (!current[keys[i]]) current[keys[i]] = {};
     current = current[keys[i]];
   }
-  
+
   current[keys[keys.length - 1]] = value;
   // Render UI if available
   if (window.ui && window.ui.renderCurrentView) {
@@ -65,34 +65,34 @@ function setNestedState(path, value) {
 function getNestedState(path) {
   const keys = path.split('.');
   let current = state;
-  
+
   for (const key of keys) {
     current = current[key];
     if (current === undefined) return undefined;
   }
-  
+
   return current;
 }
 
 // Profile management helpers - updated to work with array structure
 function validateProfile(profileData, isNew = false) {
   const errors = [];
-  
+
   if (!profileData.profileName?.trim()) {
     errors.push('Profile name is required');
   }
-  
+
   if (profileData.profileName?.length > 50) {
     errors.push('Profile name must be 50 characters or less');
   }
-  
-  if (isNew && state.profiles.find(p => p.profileName === profileData.profileName)) {
+
+  if (isNew && state.profiles.find((p) => p.profileName === profileData.profileName)) {
     errors.push('Profile name already exists');
   }
-  
+
   return {
     isValid: errors.length === 0,
-    errors
+    errors,
   };
 }
 
@@ -101,18 +101,24 @@ function createProfile(profileData) {
   if (!validation.isValid) {
     throw new Error(validation.errors.join(', '));
   }
-  
+
   const newProfile = {
     profileName: profileData.profileName.trim(),
     isEnabled: profileData.isEnabled ?? true,
     whitelistTags: profileData.whitelistTags || [],
     blacklistTags: profileData.blacklistTags || [],
-    allowedWebsites: profileData.allowedWebsites || ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
-    colour: profileData.colour || '#ff9823'
+    allowedWebsites: profileData.allowedWebsites || [
+      'youtube.com',
+      'twitter.com',
+      'x.com',
+      'linkedin.com',
+      'reddit.com',
+    ],
+    colour: profileData.colour || '#ff9823',
   };
-  
+
   state.profiles.push(newProfile);
-  
+
   // Render UI if available
   if (window.ui && window.ui.renderCurrentView) {
     window.ui.renderCurrentView();
@@ -120,26 +126,32 @@ function createProfile(profileData) {
 }
 
 function updateProfile(profileName, profileData) {
-  const profileIndex = state.profiles.findIndex(p => p.profileName === profileName);
+  const profileIndex = state.profiles.findIndex((p) => p.profileName === profileName);
   if (profileIndex === -1) {
     throw new Error('Profile not found');
   }
-  
+
   const validation = validateProfile(profileData);
   if (!validation.isValid) {
     throw new Error(validation.errors.join(', '));
   }
-  
+
   // Update the profile in the array
   state.profiles[profileIndex] = {
     profileName: profileData.profileName.trim(),
     isEnabled: profileData.isEnabled ?? true,
     whitelistTags: profileData.whitelistTags || [],
     blacklistTags: profileData.blacklistTags || [],
-    allowedWebsites: profileData.allowedWebsites || ['youtube.com', 'twitter.com', 'x.com', 'linkedin.com', 'reddit.com'],
-    colour: profileData.colour || '#ff9823'
+    allowedWebsites: profileData.allowedWebsites || [
+      'youtube.com',
+      'twitter.com',
+      'x.com',
+      'linkedin.com',
+      'reddit.com',
+    ],
+    colour: profileData.colour || '#ff9823',
   };
-  
+
   // Render UI if available
   if (window.ui && window.ui.renderCurrentView) {
     window.ui.renderCurrentView();
@@ -147,17 +159,17 @@ function updateProfile(profileName, profileData) {
 }
 
 function deleteProfile(profileName) {
-  const profileIndex = state.profiles.findIndex(p => p.profileName === profileName);
+  const profileIndex = state.profiles.findIndex((p) => p.profileName === profileName);
   if (profileIndex === -1) {
     throw new Error('Profile not found');
   }
-  
+
   if (state.profiles.length <= 1) {
     throw new Error('Cannot delete the last profile');
   }
-  
+
   state.profiles.splice(profileIndex, 1);
-  
+
   // Render UI if available
   if (window.ui && window.ui.renderCurrentView) {
     window.ui.renderCurrentView();
@@ -165,7 +177,7 @@ function deleteProfile(profileName) {
 }
 
 function getProfile(profileName) {
-  return state.profiles.find(p => p.profileName === profileName);
+  return state.profiles.find((p) => p.profileName === profileName);
 }
 
 function toggleProfileEnabled(profileName) {
@@ -190,5 +202,5 @@ window.appState = {
   deleteProfile,
   validateProfile,
   getProfile,
-  toggleProfileEnabled
-}; 
+  toggleProfileEnabled,
+};

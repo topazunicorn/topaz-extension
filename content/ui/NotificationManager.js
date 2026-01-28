@@ -1,6 +1,8 @@
+/* global CSS_CLASSES, TIMINGS */
 /**
  * Manages toast notifications for blocked content
  */
+// eslint-disable-next-line no-unused-vars
 class NotificationManager {
   constructor() {
     this.notificationElement = null;
@@ -13,7 +15,7 @@ class NotificationManager {
 
   show(count, startValue = null) {
     if (!this.enabled) return;
-    
+
     if (this.notificationElement && document.contains(this.notificationElement)) {
       this.update(count);
       return;
@@ -31,11 +33,7 @@ class NotificationManager {
         // Ensure values are valid and non-negative
         const animateFrom = Math.max(0, startValue !== null ? startValue : 0);
         const animateTo = Math.max(0, this.blockedCount);
-        this.animateCounter(
-          counterElement,
-          animateFrom,
-          animateTo
-        );
+        this.animateCounter(counterElement, animateFrom, animateTo);
       }
     }, 10);
 
@@ -44,9 +42,9 @@ class NotificationManager {
 
   /**
    * Update notification with additional blocked count
-   * @param {number} additionalCount - Additional items blocked
+   * @param {number} _additionalCount - Additional items blocked (used for method signature compatibility)
    */
-  update(additionalCount) {
+  update(_additionalCount) {
     if (!this.notificationElement) return;
 
     const counterElement = this.notificationElement.querySelector('.topaz-notification-counter');
@@ -93,7 +91,7 @@ class NotificationManager {
     // Validate delta is a positive integer
     const validDelta = Math.max(0, Math.floor(delta) || 0);
     if (validDelta === 0) return;
-    
+
     const oldCount = this.blockedCount;
     this.blockedCount = Math.max(0, this.blockedCount + validDelta);
     if (this.enabled) {
@@ -143,16 +141,16 @@ class NotificationManager {
     }
 
     const incrementSize = Math.abs(endValue - startValue);
-    const duration = incrementSize <= 3 ? TIMINGS.COUNTER_ANIMATION_SHORT : TIMINGS.COUNTER_ANIMATION_LONG;
+    const duration =
+      incrementSize <= 3 ? TIMINGS.COUNTER_ANIMATION_SHORT : TIMINGS.COUNTER_ANIMATION_LONG;
     const startTime = performance.now();
 
     const updateCounter = (currentTime) => {
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
 
-      const easedProgress = incrementSize <= 3
-        ? 1 - Math.pow(1 - progress, 2)
-        : 1 - Math.pow(1 - progress, 3);
+      const easedProgress =
+        incrementSize <= 3 ? 1 - Math.pow(1 - progress, 2) : 1 - Math.pow(1 - progress, 3);
 
       const prevValue = parseInt(element.textContent) || 0;
       const currentValue = Math.round(startValue + (endValue - startValue) * easedProgress);
@@ -203,8 +201,10 @@ class NotificationManager {
 
     this.resetFadeTimeout();
 
-    if (this.notificationElement && 
-        this.notificationElement.classList.contains(CSS_CLASSES.NOTIFICATION_FADED)) {
+    if (
+      this.notificationElement &&
+      this.notificationElement.classList.contains(CSS_CLASSES.NOTIFICATION_FADED)
+    ) {
       this.notificationElement.classList.remove(CSS_CLASSES.NOTIFICATION_FADED);
     }
   }
@@ -218,8 +218,10 @@ class NotificationManager {
       this.fadeTimeout = null;
     }
 
-    if (this.notificationElement && 
-        this.notificationElement.classList.contains(CSS_CLASSES.NOTIFICATION_FADED)) {
+    if (
+      this.notificationElement &&
+      this.notificationElement.classList.contains(CSS_CLASSES.NOTIFICATION_FADED)
+    ) {
       this.notificationElement.classList.remove(CSS_CLASSES.NOTIFICATION_FADED);
     }
 
@@ -237,7 +239,7 @@ class NotificationManager {
    */
   showError(errorMessage, errorType = 'general') {
     if (!this.enabled) return;
-    
+
     // Hide any existing notification first
     this.hide();
 
@@ -258,7 +260,7 @@ class NotificationManager {
     this.resetFadeTimeout();
   }
 
-  createErrorNotificationElement(errorMessage, errorType) {
+  createErrorNotificationElement(errorMessage, _errorType) {
     const notification = document.createElement('div');
     notification.className = `${CSS_CLASSES.NOTIFICATION} ${CSS_CLASSES.NOTIFICATION_ERROR}`;
 
@@ -275,7 +277,7 @@ class NotificationManager {
     const message = document.createElement('div');
     message.className = CSS_CLASSES.NOTIFICATION_ERROR_MESSAGE;
     message.textContent = errorMessage;
-    
+
     content.appendChild(title);
     content.appendChild(message);
     notification.appendChild(content);
@@ -316,4 +318,4 @@ class NotificationManager {
     this.hide();
     this.clearTimeouts();
   }
-} 
+}

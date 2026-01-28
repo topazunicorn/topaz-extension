@@ -1,28 +1,21 @@
+/* eslint-disable no-console */
 import EventBus from './EventBus.js';
 import StateManager from '../managers/StateManager.js';
 import TabManager from '../managers/TabManager.js';
 import MessageRouter from '../managers/MessageRouter.js';
 import HeartbeatManager from '../managers/HeartbeatManager.js';
-import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, CONFIG, DEFAULT_TAGS, API_CONFIG } from '../../shared/constants.js';
+import { BACKGROUND_EVENTS as EVENTS, MESSAGE_TYPES, API_CONFIG } from '../../shared/constants.js';
 
 import API from '../api.js';
 
 class BackgroundController {
   constructor() {
-
     this.eventBus = new EventBus();
     this.api = new API();
     this.stateManager = new StateManager(this.eventBus);
-    this.tabManager = new TabManager(
-      this.eventBus,
-      this.stateManager
-    );
+    this.tabManager = new TabManager(this.eventBus, this.stateManager);
     this.messageRouter = new MessageRouter(this.eventBus);
-    this.heartbeatManager = new HeartbeatManager(
-      this.eventBus,
-      this.stateManager,
-      this.tabManager
-    );
+    this.heartbeatManager = new HeartbeatManager(this.eventBus, this.stateManager, this.tabManager);
     this.setupEventListeners();
     this.registerMessageHandlers();
   }
@@ -31,13 +24,8 @@ class BackgroundController {
    * Initialize the background script
    */
   async initialize() {
-    try {
-      // Initialize state manager
-      await this.stateManager.initialize();
-    } catch (error) {
-
-      throw error;
-    }
+    // Initialize state manager
+    await this.stateManager.initialize();
   }
 
   /**
@@ -62,10 +50,12 @@ class BackgroundController {
     //   this.logger.info('Auth state changed', data);
     // });
 
-    this.eventBus.on(EVENTS.TAB_READY, (data) => {
+    this.eventBus.on(EVENTS.TAB_READY, (_data) => {
+      // Intentionally empty
     });
 
-    this.eventBus.on(EVENTS.GRID_ANALYSIS_COMPLETE, (data) => {
+    this.eventBus.on(EVENTS.GRID_ANALYSIS_COMPLETE, (_data) => {
+      // Intentionally empty
     });
 
     this.eventBus.on(EVENTS.HEARTBEAT_MONITORING_STOPPED, (data) => {
@@ -100,34 +90,37 @@ class BackgroundController {
       // [MESSAGE_TYPES.MAKE_AUTHENTICATED_REQUEST]: this.handleMakeAuthenticatedRequest.bind(this)#
     };
     this.messageRouter.registerDefaultHandlers(handlers);
-
   }
 
   /**
    * Handler for grid children blocked event
    */
-  async handleGridChildrenBlocked(message, sender) {
+  async handleGridChildrenBlocked(message, _sender) {
     // message: { type, count, url }
     try {
       const count = message.count || 0;
       if (!count) return;
       await this.stateManager.incrementGlobalBlockStats(count);
-    } catch (e) {}
+    } catch (error) {
+      console.error('[BackgroundController] Failed to update block stats:', error.message);
+    }
   }
 
   /**
    * Handler for content blocked event (alternative stats tracking)
    */
-  async handleContentBlocked(message, sender) {
+  async handleContentBlocked(message, _sender) {
     // message: { type, blockedCount, currentUrl }
     try {
       const count = message.blockedCount || 0;
       if (!count) return;
       await this.stateManager.incrementGlobalBlockStats(count);
-    } catch (e) {}
+    } catch (error) {
+      console.error('[BackgroundController] Failed to update block stats:', error.message);
+    }
   }
 
-  async handleGetProfileData(message, sender) {
+  async handleGetProfileData(_message, _sender) {
     try {
       // Get all profiles from state manager
       const profiles = this.stateManager.getProfiles();
@@ -136,20 +129,19 @@ class BackgroundController {
         type: 'GET_PROFILE_DATA_RESPONSE',
         success: true,
         data: {
-          profiles: profiles
-        }
+          profiles: profiles,
+        },
       };
-
     } catch (error) {
       return {
         type: 'GET_PROFILE_DATA_RESPONSE',
         success: false,
-        error: error.message
+        error: error.message,
       };
     }
   }
 
-  async handleGetUserSettings(message, sender) {
+  async handleGetUserSettings(_message, _sender) {
     try {
       // Delegate to StateManager for all settings loading
       const settings = await this.stateManager.getUserSettings();
@@ -157,19 +149,18 @@ class BackgroundController {
       return {
         type: 'GET_USER_SETTINGS_RESPONSE',
         success: true,
-        settings
+        settings,
       };
-
     } catch (error) {
       return {
         type: 'GET_USER_SETTINGS_RESPONSE',
         success: false,
-        error: error.message
+        error: error.message,
       };
     }
   }
 
-  async handleUpdateUserSettings(message, sender) {
+  async handleUpdateUserSettings(message, _sender) {
     try {
       if (!message.settings || typeof message.settings !== 'object') {
         throw new Error('Invalid settings data provided');
@@ -186,34 +177,32 @@ class BackgroundController {
         success: true,
         message: 'User settings updated successfully',
         settings: currentSettings, // Return actual stored settings
-        settingsChanged: updateResult.settingsChanged
+        settingsChanged: updateResult.settingsChanged,
       };
-
     } catch (error) {
       return {
         type: 'UPDATE_USER_SETTINGS_RESPONSE',
         success: false,
-        error: error.message
+        error: error.message,
       };
     }
   }
 
-  async handleGetToastEnabled(message, sender) {
+  async handleGetToastEnabled(_message, _sender) {
     try {
       const showBlockCounter = this.stateManager.isShowBlockCounterEnabled();
 
       return {
         type: 'GET_TOAST_ENABLED_RESPONSE',
         success: true,
-        showBlockCounter
+        showBlockCounter,
       };
-
     } catch (error) {
       return {
         type: 'GET_TOAST_ENABLED_RESPONSE',
         success: false,
         showBlockCounter: true, // Default to enabled
-        error: error.message
+        error: error.message,
       };
     }
   }
@@ -234,7 +223,9 @@ class BackgroundController {
       // Validate each tag is a string
       profile.whitelistTags.forEach((tag, index) => {
         if (typeof tag !== 'string') {
-          errors.push(`Invalid whitelist tag at index ${index} for profile: ${profile.profileName}`);
+          errors.push(
+            `Invalid whitelist tag at index ${index} for profile: ${profile.profileName}`
+          );
         }
       });
     }
@@ -245,7 +236,9 @@ class BackgroundController {
       // Validate each tag is a string
       profile.blacklistTags.forEach((tag, index) => {
         if (typeof tag !== 'string') {
-          errors.push(`Invalid blacklist tag at index ${index} for profile: ${profile.profileName}`);
+          errors.push(
+            `Invalid blacklist tag at index ${index} for profile: ${profile.profileName}`
+          );
         }
       });
     }
@@ -256,7 +249,9 @@ class BackgroundController {
       // Validate each website is a string
       profile.allowedWebsites.forEach((website, index) => {
         if (typeof website !== 'string') {
-          errors.push(`Invalid allowed website at index ${index} for profile: ${profile.profileName}`);
+          errors.push(
+            `Invalid allowed website at index ${index} for profile: ${profile.profileName}`
+          );
         }
       });
     }
@@ -273,7 +268,7 @@ class BackgroundController {
     return errors;
   }
 
-  async handleAccumulateProfileData(message, sender) {
+  async handleAccumulateProfileData(message, _sender) {
     try {
       if (!message.profiles || !Array.isArray(message.profiles)) {
         throw new Error('Profiles array is required');
@@ -299,39 +294,38 @@ class BackgroundController {
         type: 'ACCUMULATE_PROFILE_DATA_RESPONSE',
         success: true,
         message: 'All profile data updated successfully',
-        profileCount: profiles.length
+        profileCount: profiles.length,
       };
-
     } catch (error) {
       return {
         type: 'ACCUMULATE_PROFILE_DATA_RESPONSE',
         success: false,
-        error: error.message
+        error: error.message,
       };
     }
   }
 
-    async handleHeartbeatPing(message, sender) {
+  async handleHeartbeatPing(_message, _sender) {
     // Record the heartbeat in the heartbeat manager
     console.log('🔍 [TOPAZ DEBUG] Heartbeat ping received, recording');
     this.heartbeatManager.recordHeartbeat();
-   
+
     return {
       type: MESSAGE_TYPES.HEARTBEAT_PONG,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     };
   }
 
-  async handlePopupOpened(message, sender) {
-    console.log("🔍 [TOPAZ DEBUG] Popup opened, taking profile snapshot");
+  async handlePopupOpened(message, _sender) {
+    console.log('🔍 [TOPAZ DEBUG] Popup opened, taking profile snapshot');
     this.stateManager.takeProfileSnapshot();
-    console.log("🔍 [TOPAZ DEBUG] Starting heartbeat monitoring for tab:", message.tabId);
+    console.log('🔍 [TOPAZ DEBUG] Starting heartbeat monitoring for tab:', message.tabId);
     this.heartbeatManager.startHeartbeatMonitoring(message.tabId);
 
     return {
       type: 'POPUP_OPENED_RESPONSE',
       success: true,
-      message: 'Heartbeat monitoring started'
+      message: 'Heartbeat monitoring started',
     };
   }
 
@@ -339,11 +333,11 @@ class BackgroundController {
     try {
       console.log('⏱️ TIMING: Heartbeat monitoring stopped handler started');
       console.log('🔍 [TOPAZ DEBUG] Popup closed, checking for profile changes');
-      
+
       // Check if there were relevant changes during the popup session
       const hasRelevantChanges = this.stateManager.hasRelevantProfileChanges();
       console.log('🔍 [TOPAZ DEBUG] Has relevant profile changes:', hasRelevantChanges);
-      
+
       if (!hasRelevantChanges) {
         console.log('⏱️ TIMING: No relevant changes - aborting timer');
         console.log('🔍 [TOPAZ DEBUG] No changes detected, not refreshing page');
@@ -356,7 +350,7 @@ class BackgroundController {
       // Get the tab that had the popup open to determine which hostname to refresh
       let targetTab = null;
       let hostname = null;
-      
+
       if (data.tabId) {
         try {
           targetTab = await chrome.tabs.get(data.tabId);
@@ -364,7 +358,7 @@ class BackgroundController {
           // Tab not found, will use fallback
         }
       }
-      
+
       if (!targetTab || !targetTab.url) {
         const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
         targetTab = activeTab;
@@ -377,21 +371,19 @@ class BackgroundController {
 
       hostname = new URL(targetTab.url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
-      
+
       console.log(`⏱️ TIMING: Starting tab refresh for hostname: ${cleanHostname}`);
-      
+
       // Refresh tabs for this hostname
       await this.refreshTabsForHostname(cleanHostname);
-      
+
       // End timing - extension re-enable complete
       console.timeEnd('⏱️ HEARTBEAT_TO_ENABLE_COMPLETE');
       console.log('⏱️ TIMING END: Extension re-enable completed');
-
     } catch (error) {
+      // Intentionally empty - errors are logged elsewhere
     }
   }
-
-
 
   /**
    * Refresh all tabs with the specified hostname by disabling and re-enabling them
@@ -399,11 +391,11 @@ class BackgroundController {
   async refreshTabsForHostname(hostname) {
     try {
       console.log(`⏱️ TIMING: Tab refresh started for ${hostname}`);
-      
+
       // Get all tabs
       const allTabs = await this.tabManager.getAllTabs();
 
-      const matchingTabs = allTabs.filter(tab => {
+      const matchingTabs = allTabs.filter((tab) => {
         if (!tab.url) return false;
 
         try {
@@ -416,26 +408,28 @@ class BackgroundController {
           return false;
         }
       });
-      
+
       if (matchingTabs.length === 0) {
         console.log('⏱️ TIMING: No matching tabs found');
         return;
       }
-      
-      console.log(`⏱️ TIMING: Found ${matchingTabs.length} matching tabs, sending DISABLE/ENABLE cycle`);
-      
+
+      console.log(
+        `⏱️ TIMING: Found ${matchingTabs.length} matching tabs, sending DISABLE/ENABLE cycle`
+      );
+
       // Send disable (with revive=false) then enable to apply new profile changes
       const refreshPromises = matchingTabs.map(async (tab) => {
         try {
           // First disable without reviving elements
           await this.tabManager.sendMessageToTab(tab.id, {
             type: MESSAGE_TYPES.DISABLE,
-            revive: false
+            revive: false,
           });
-          
+
           // Then enable to reanalyze with new profile settings
           await this.tabManager.sendMessageToTab(tab.id, {
-            type: MESSAGE_TYPES.ENABLE
+            type: MESSAGE_TYPES.ENABLE,
           });
         } catch (error) {
           console.warn(`Failed to send disable/enable cycle to tab ${tab.id}:`, error.message);
@@ -444,14 +438,14 @@ class BackgroundController {
 
       await Promise.all(refreshPromises);
       console.log('⏱️ TIMING: All DISABLE/ENABLE cycles completed');
-
     } catch (error) {
+      // Intentionally empty - errors are logged elsewhere
     }
   }
   /**
    * Handle extension toggled message
    */
-  async handleExtensionToggled(message, sender) {
+  async handleExtensionToggled(message, _sender) {
     if (message.enabled === undefined) {
       throw new Error('Missing enabled state');
     }
@@ -466,83 +460,98 @@ class BackgroundController {
     return {
       success: true,
       message: `Extension ${message.enabled ? 'enabled' : 'disabled'}`,
-      enabled: message.enabled
+      enabled: message.enabled,
     };
   }
 
   /**
    * Handle get extension state message
    */
-  async handleGetExtensionState(message, sender) {
+  async handleGetExtensionState(_message, _sender) {
     try {
       const extensionEnabled = this.stateManager.isExtensionEnabled();
 
       return {
         success: true,
-        enabled: extensionEnabled
+        enabled: extensionEnabled,
       };
     } catch (error) {
       return {
         success: false,
         enabled: true, // Default to enabled
-        error: error.message
+        error: error.message,
       };
     }
   }
 
-
   async handleCheckAnalysisRequired(message, sender) {
-    console.log("🔍 [TOPAZ DEBUG] Background handleCheckAnalysisRequired called");
-    
+    console.log('🔍 [TOPAZ DEBUG] Background handleCheckAnalysisRequired called');
+
     // Auto-enable default profiles for non-power users
     const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
-    console.log("🔍 [TOPAZ DEBUG] Power user mode:", isPowerUserMode);
-    
+    console.log('🔍 [TOPAZ DEBUG] Power user mode:', isPowerUserMode);
+
     if (!isPowerUserMode) {
-      console.log("🔍 [TOPAZ DEBUG] Not in power user mode, checking for auto-enable");
+      console.log('🔍 [TOPAZ DEBUG] Not in power user mode, checking for auto-enable');
       const url = message.currentUrl || sender.tab?.url;
       if (url) {
         await this.autoEnableDefaultProfileForSite(url);
       }
     }
-    
+
     const allProfiles = this.stateManager.getProfiles();
-    const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
-    console.log("🔍 [TOPAZ DEBUG] All profiles:", allProfiles.length, "Enabled profiles:", enabledProfiles.length);
-    
+    const enabledProfiles = allProfiles.filter((profile) => profile.isEnabled);
+    console.log(
+      '🔍 [TOPAZ DEBUG] All profiles:',
+      allProfiles.length,
+      'Enabled profiles:',
+      enabledProfiles.length
+    );
+
     if (enabledProfiles.length === 0) {
-      console.log("🔍 [TOPAZ DEBUG] No enabled profiles, analysis not required");
+      console.log('🔍 [TOPAZ DEBUG] No enabled profiles, analysis not required');
       return {
-        analysisRequired: false
+        analysisRequired: false,
       };
     }
     const url = message.currentUrl || sender.tab?.url;
-    console.log("🔍 [TOPAZ DEBUG] Checking analysis for URL:", url);
+    console.log('🔍 [TOPAZ DEBUG] Checking analysis for URL:', url);
     if (!url) {
-      console.log("🔍 [TOPAZ DEBUG] No URL found, analysis not required");
+      console.log('🔍 [TOPAZ DEBUG] No URL found, analysis not required');
       return {
-        analysisRequired: false
+        analysisRequired: false,
       };
     }
 
     const hostname = new URL(url).hostname.toLowerCase();
     const cleanHostname = hostname.replace(/^www\./, '');
-    console.log("🔍 [TOPAZ DEBUG] Clean hostname:", cleanHostname);
-    
-    const applicableProfiles = enabledProfiles.filter(profile => {
-      const isApplicable = profile.allowedWebsites.some(allowedSite => {
-        return cleanHostname === allowedSite || 
-               cleanHostname.endsWith('.' + allowedSite);
+    console.log('🔍 [TOPAZ DEBUG] Clean hostname:', cleanHostname);
+
+    const applicableProfiles = enabledProfiles.filter((profile) => {
+      const isApplicable = profile.allowedWebsites.some((allowedSite) => {
+        return cleanHostname === allowedSite || cleanHostname.endsWith('.' + allowedSite);
       });
-      console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "allowedWebsites:", profile.allowedWebsites, "isApplicable:", isApplicable);
+      console.log(
+        '🔍 [TOPAZ DEBUG] Profile',
+        profile.profileName,
+        'allowedWebsites:',
+        profile.allowedWebsites,
+        'isApplicable:',
+        isApplicable
+      );
       return isApplicable;
     });
 
     const hasApplicableProfiles = applicableProfiles.length > 0;
-    console.log("🔍 [TOPAZ DEBUG] Applicable profiles:", applicableProfiles.length, "Analysis required:", hasApplicableProfiles);
+    console.log(
+      '🔍 [TOPAZ DEBUG] Applicable profiles:',
+      applicableProfiles.length,
+      'Analysis required:',
+      hasApplicableProfiles
+    );
 
     return {
-      analysisRequired: hasApplicableProfiles
+      analysisRequired: hasApplicableProfiles,
     };
   }
 
@@ -562,17 +571,13 @@ class BackgroundController {
     this.eventBus.emit(EVENTS.GRID_ANALYSIS_REQUEST, {
       tabId: sender.tab.id,
       url: sender.tab.url,
-      gridStructure: message.gridStructure
+      gridStructure: message.gridStructure,
     });
 
-    this.analyzeGridStructure(
-      message.gridStructure,
-      sender.tab.url,
-      sender.tab.id
-    );
+    this.analyzeGridStructure(message.gridStructure, sender.tab.url, sender.tab.id);
 
     return {
-      message: 'Grid structure sent for analysis'
+      message: 'Grid structure sent for analysis',
     };
   }
 
@@ -581,7 +586,6 @@ class BackgroundController {
    */
   async analyzeGridStructure(gridStructure, url, tabId) {
     try {
-
       // COMMENTED OUT: Login functionality disabled
       // Check authentication before making API call
       // const authState = this.api.getAuthState();
@@ -601,20 +605,19 @@ class BackgroundController {
       // Get state settings for conditional tag bundling
       const isPowerUserMode = this.stateManager.isPowerUserModeEnabled();
       const isCustomizationEnabled = this.stateManager.isCustomizationToggleEnabled();
-      
+
       // Get tags from enabled profiles that are allowed on the current site
       const allProfiles = this.stateManager.getProfiles();
-      const enabledProfiles = allProfiles.filter(profile => profile.isEnabled);
+      const enabledProfiles = allProfiles.filter((profile) => profile.isEnabled);
 
       // Extract hostname from URL
       const hostname = new URL(url).hostname.toLowerCase();
       const cleanHostname = hostname.replace(/^www\./, '');
 
       // Filter enabled profiles by those that are allowed on the current site
-      const applicableProfiles = enabledProfiles.filter(profile => {
-        return profile.allowedWebsites.some(allowedSite => {
-          return cleanHostname === allowedSite ||
-                 cleanHostname.endsWith('.' + allowedSite);
+      const applicableProfiles = enabledProfiles.filter((profile) => {
+        return profile.allowedWebsites.some((allowedSite) => {
+          return cleanHostname === allowedSite || cleanHostname.endsWith('.' + allowedSite);
         });
       });
 
@@ -624,7 +627,7 @@ class BackgroundController {
 
       if (isPowerUserMode) {
         // Power Mode: combine all whitelist/blacklist tags from all enabled profiles (ignore custom tags)
-        applicableProfiles.forEach(profile => {
+        applicableProfiles.forEach((profile) => {
           allWhitelistTags.push(...(profile.whitelistTags || []));
           allBlacklistTags.push(...(profile.blacklistTags || []));
         });
@@ -632,7 +635,7 @@ class BackgroundController {
         // Simple Mode: different logic based on customization toggle
         if (isCustomizationEnabled) {
           // Customization enabled: bundle default tags + custom tags from enabled default profiles
-          applicableProfiles.forEach(profile => {
+          applicableProfiles.forEach((profile) => {
             if (profile.isDefault) {
               allWhitelistTags.push(...(profile.whitelistTags || []));
               allBlacklistTags.push(...(profile.blacklistTags || []));
@@ -642,7 +645,7 @@ class BackgroundController {
           });
         } else {
           // Customization disabled: only bundle default tags from enabled default profiles
-          applicableProfiles.forEach(profile => {
+          applicableProfiles.forEach((profile) => {
             if (profile.isDefault) {
               allWhitelistTags.push(...(profile.whitelistTags || []));
               allBlacklistTags.push(...(profile.blacklistTags || []));
@@ -655,23 +658,16 @@ class BackgroundController {
       const whitelistToSend = [...new Set(allWhitelistTags)];
       const blacklistToSend = [...new Set(allBlacklistTags)];
 
-      // Calculate total children count across all grids
-      const totalChildrenCount = gridStructure?.grids && Array.isArray(gridStructure.grids)
-        ? gridStructure.grids.reduce((total, grid) => {
-            return total + (grid.children ? grid.children.length : 0);
-          }, 0)
-        : 0;
-
       console.log('🏷️ TAGS BEING SENT TO API:', {
         hostname: cleanHostname,
         mode: isPowerUserMode ? 'Power User' : 'Simple',
         customizationEnabled: isCustomizationEnabled,
         whitelistTags: whitelistToSend,
-        blacklistTags: blacklistToSend
+        blacklistTags: blacklistToSend,
       });
 
       console.log('📋 DETAILED TAG BREAKDOWN:', {
-        applicableProfiles: applicableProfiles.map(profile => ({
+        applicableProfiles: applicableProfiles.map((profile) => ({
           name: profile.profileName,
           isDefault: profile.isDefault,
           isEnabled: profile.isEnabled,
@@ -679,22 +675,18 @@ class BackgroundController {
           whitelistTags: profile.whitelistTags || [],
           blacklistTags: profile.blacklistTags || [],
           customWhitelist: profile.customWhitelist || [],
-          customBlacklist: profile.customBlacklist || []
+          customBlacklist: profile.customBlacklist || [],
         })),
         finalWhitelistTags: whitelistToSend,
-        finalBlacklistTags: blacklistToSend
+        finalBlacklistTags: blacklistToSend,
       });
-
-
 
       // Split grid structure into chunks for multiple API requests
       const chunks = this.splitGridIntoChunks(gridStructure, API_CONFIG.GRID_CHUNK_SIZE);
-      console.log("CHUNKS CHUNKS CHUNKS", chunks)
-      
-
+      console.log('CHUNKS CHUNKS CHUNKS', chunks);
 
       // Send all chunk requests in parallel
-      const chunkPromises = chunks.map(chunk => 
+      const chunkPromises = chunks.map((chunk) =>
         this.api.fetchDistractingChunks(chunk, url, whitelistToSend, blacklistToSend)
       );
 
@@ -707,7 +699,7 @@ class BackgroundController {
         // Send results back to the tab
         await this.tabManager.sendMessageToTab(tabId, {
           type: MESSAGE_TYPES.HIDE_GRID_CHILDREN,
-          gridInstructions: combinedResult.data
+          gridInstructions: combinedResult.data,
         });
 
         // Emit analysis complete event
@@ -715,7 +707,7 @@ class BackgroundController {
           tabId,
           url,
           instructionCount: combinedResult.data.length,
-          success: true
+          success: true,
         });
       } else {
         // Send error message to the tab if API failed
@@ -723,7 +715,7 @@ class BackgroundController {
           await this.tabManager.sendMessageToTab(tabId, {
             type: MESSAGE_TYPES.ERROR,
             errorMessage: combinedResult.error,
-            errorType: 'api_error'
+            errorType: 'api_error',
           });
         }
 
@@ -731,7 +723,7 @@ class BackgroundController {
           tabId,
           url,
           success: false,
-          error: combinedResult.error || 'No results'
+          error: combinedResult.error || 'No results',
         });
       }
     } catch (error) {
@@ -739,14 +731,14 @@ class BackgroundController {
       await this.tabManager.sendMessageToTab(tabId, {
         type: MESSAGE_TYPES.ERROR,
         errorMessage: error.message,
-        errorType: 'analysis_error'
+        errorType: 'analysis_error',
       });
 
       this.eventBus.emit(EVENTS.GRID_ANALYSIS_COMPLETE, {
         tabId,
         url,
         success: false,
-        error: error.message
+        error: error.message,
       });
     }
   }
@@ -763,13 +755,13 @@ class BackgroundController {
 
     // Collect all children with their parent grid info
     const allChildrenWithGridInfo = [];
-    gridStructure.grids.forEach(grid => {
+    gridStructure.grids.forEach((grid) => {
       if (grid.children && Array.isArray(grid.children)) {
-        grid.children.forEach(child => {
+        grid.children.forEach((child) => {
           allChildrenWithGridInfo.push({
             child: child,
             gridId: grid.id,
-            gridText: grid.gridText
+            gridText: grid.gridText,
           });
         });
       }
@@ -784,15 +776,15 @@ class BackgroundController {
     const chunks = [];
     for (let i = 0; i < allChildrenWithGridInfo.length; i += chunkSize) {
       const childrenChunk = allChildrenWithGridInfo.slice(i, i + chunkSize);
-      
+
       // Group children by their parent grid
       const gridMap = new Map();
-      childrenChunk.forEach(item => {
+      childrenChunk.forEach((item) => {
         if (!gridMap.has(item.gridId)) {
           gridMap.set(item.gridId, {
             id: item.gridId,
             gridText: item.gridText,
-            children: []
+            children: [],
           });
         }
         gridMap.get(item.gridId).children.push(item.child);
@@ -803,11 +795,11 @@ class BackgroundController {
       const chunk = {
         timestamp: gridStructure.timestamp,
         totalGrids: chunkGrids.length,
-        grids: chunkGrids
+        grids: chunkGrids,
       };
       chunks.push(chunk);
     }
-    
+
     return chunks;
   }
 
@@ -816,17 +808,17 @@ class BackgroundController {
    */
   combineChunkResults(chunkResults) {
     // Check if any chunk failed
-    const failedChunk = chunkResults.find(result => !result.success);
+    const failedChunk = chunkResults.find((result) => !result.success);
     if (failedChunk) {
       return {
         success: false,
-        error: failedChunk.error || 'One or more chunks failed'
+        error: failedChunk.error || 'One or more chunks failed',
       };
     }
 
     // Combine all successful results
     const combinedData = [];
-    chunkResults.forEach(result => {
+    chunkResults.forEach((result) => {
       if (result.data && Array.isArray(result.data)) {
         combinedData.push(...result.data);
       }
@@ -834,7 +826,7 @@ class BackgroundController {
 
     return {
       success: true,
-      data: combinedData
+      data: combinedData,
     };
   }
   // COMMENTED OUT: Auth Handler Methods (functionality disabled)
@@ -989,7 +981,7 @@ class BackgroundController {
   /**
    * Handler for GET_BLOCK_STATS message
    */
-  async handleGetBlockStats(message, sender) {
+  async handleGetBlockStats(_message, _sender) {
     return { success: true, globalBlockStats: this.stateManager.getGlobalBlockStats() };
   }
 
@@ -998,48 +990,63 @@ class BackgroundController {
    */
   async autoEnableDefaultProfileForSite(url) {
     try {
-      console.log("🔍 [TOPAZ DEBUG] autoEnableDefaultProfileForSite called with URL:", url);
-      
+      console.log('🔍 [TOPAZ DEBUG] autoEnableDefaultProfileForSite called with URL:', url);
+
       const profiles = this.stateManager.getProfiles();
       const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
-      console.log("🔍 [TOPAZ DEBUG] Looking for default profile for hostname:", hostname);
-      
+      console.log('🔍 [TOPAZ DEBUG] Looking for default profile for hostname:', hostname);
+
       // Find matching default profile for this site
-      const matchingProfile = profiles.find(profile => {
-        const isMatch = profile.isDefault && 
-               profile.allowedWebsites && 
-               profile.allowedWebsites.some(website => {
-                 const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
-                 return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
-               });
-        console.log("🔍 [TOPAZ DEBUG] Profile", profile.profileName, "isDefault:", profile.isDefault, "allowedWebsites:", profile.allowedWebsites, "matches:", isMatch);
+      const matchingProfile = profiles.find((profile) => {
+        const isMatch =
+          profile.isDefault &&
+          profile.allowedWebsites &&
+          profile.allowedWebsites.some((website) => {
+            const cleanWebsite = website.toLowerCase().replace(/^www\./, '');
+            return hostname === cleanWebsite || hostname.endsWith('.' + cleanWebsite);
+          });
+        console.log(
+          '🔍 [TOPAZ DEBUG] Profile',
+          profile.profileName,
+          'isDefault:',
+          profile.isDefault,
+          'allowedWebsites:',
+          profile.allowedWebsites,
+          'matches:',
+          isMatch
+        );
         return isMatch;
       });
-      
+
       if (matchingProfile && !matchingProfile.isEnabled) {
-        console.log("🔍 [TOPAZ DEBUG] Found matching default profile, enabling:", matchingProfile.profileName);
-        
+        console.log(
+          '🔍 [TOPAZ DEBUG] Found matching default profile, enabling:',
+          matchingProfile.profileName
+        );
+
         // Disable other default profiles
-        profiles.forEach(profile => {
+        profiles.forEach((profile) => {
           if (profile.isDefault && profile !== matchingProfile) {
             profile.isEnabled = false;
           }
         });
-        
+
         // Enable the matching profile
         matchingProfile.isEnabled = true;
-        
+
         // Save changes
         await this.stateManager.saveExtensionState();
-        console.log("🔍 [TOPAZ DEBUG] Auto-enabled default profile:", matchingProfile.profileName);
+        console.log('🔍 [TOPAZ DEBUG] Auto-enabled default profile:', matchingProfile.profileName);
       } else if (matchingProfile && matchingProfile.isEnabled) {
-        console.log("🔍 [TOPAZ DEBUG] Matching default profile already enabled:", matchingProfile.profileName);
+        console.log(
+          '🔍 [TOPAZ DEBUG] Matching default profile already enabled:',
+          matchingProfile.profileName
+        );
       } else {
-        console.log("🔍 [TOPAZ DEBUG] No matching default profile found for hostname:", hostname);
+        console.log('🔍 [TOPAZ DEBUG] No matching default profile found for hostname:', hostname);
       }
-      
     } catch (error) {
-      console.error("🔍 [TOPAZ DEBUG] Error in autoEnableDefaultProfileForSite:", error);
+      console.error('🔍 [TOPAZ DEBUG] Error in autoEnableDefaultProfileForSite:', error);
     }
   }
 
@@ -1048,9 +1055,6 @@ class BackgroundController {
    */
   async debugStorageState() {
     try {
-      const allData = await chrome.storage.local.get();
-      const bytesInUse = await chrome.storage.local.getBytesInUse();
-
       const testKey = 'topaz_storage_test';
       const testValue = { test: true, timestamp: Date.now() };
 
@@ -1061,6 +1065,7 @@ class BackgroundController {
         await chrome.storage.local.remove([testKey]);
       }
     } catch (error) {
+      // Intentionally empty - errors are logged elsewhere
     }
   }
 
@@ -1071,7 +1076,7 @@ class BackgroundController {
     return {
       state: this.stateManager.getState(),
       registeredHandlers: this.messageRouter.getRegisteredTypes(),
-      events: this.eventBus.getEvents()
+      events: this.eventBus.getEvents(),
     };
   }
 

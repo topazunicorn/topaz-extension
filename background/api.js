@@ -1,8 +1,9 @@
+/* eslint-disable no-console */
 import { API_ENDPOINTS, CONFIG } from '../shared/constants.js';
+import { generateSecureId } from '../shared/utils.js';
 
 class API {
   constructor() {
-
     // COMMENTED OUT: Auth functionality disabled
     // Storage keys
     // this.STORAGE_KEYS = {
@@ -17,7 +18,7 @@ class API {
     // };
 
     // VisitorID storage key
-    this.VISITOR_ID_KEY = "topaz_visitor_id";
+    this.VISITOR_ID_KEY = 'topaz_visitor_id';
   }
 
   // COMMENTED OUT: Auth functionality disabled
@@ -105,7 +106,7 @@ class API {
 
   getAuthHeaders() {
     const headers = {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
     };
 
     return headers;
@@ -167,7 +168,7 @@ class API {
   // }
 
   // Make authenticated API request
-  async makeAuthenticatedRequest(endpoint, options = {}, website=CONFIG.STAGING_WEBSITE) {
+  async makeAuthenticatedRequest(endpoint, options = {}, website = CONFIG.STAGING_WEBSITE) {
     // COMMENTED OUT: Login functionality disabled
     // if (!this.authState.isAuthenticated) {
     //   await this.clearAuthState();
@@ -177,7 +178,7 @@ class API {
     const url = `${website}${endpoint}`;
     const defaultOptions = {
       headers: this.getAuthHeaders(),
-      credentials: "include",
+      credentials: 'include',
     };
 
     const finalOptions = {
@@ -189,18 +190,14 @@ class API {
       },
     };
 
-    try {
-      const response = await fetch(url, finalOptions);
+    const response = await fetch(url, finalOptions);
 
-      if (response.status === 401) {
-        await this.clearAuthState();
-        throw new Error("Authentication failed - please log in again");
-      }
-
-      return response;
-    } catch (error) {
-      throw error;
+    if (response.status === 401) {
+      await this.clearAuthState();
+      throw new Error('Authentication failed - please log in again');
     }
+
+    return response;
   }
 
   // COMMENTED OUT: Auth functionality disabled
@@ -222,11 +219,11 @@ class API {
   // =============================================================================
 
   /**
-   * Generate a random visitor ID
-   * @returns {string} Random visitor ID
+   * Generate a cryptographically secure random visitor ID
+   * @returns {string} Secure random visitor ID
    */
   generateVisitorId() {
-    return 'visitor_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now().toString(36);
+    return `visitor_${generateSecureId(8)}_${Date.now().toString(36)}`;
   }
 
   /**
@@ -236,7 +233,7 @@ class API {
   async getVisitorId() {
     try {
       const result = await chrome.storage.local.get([this.VISITOR_ID_KEY]);
-      
+
       if (result[this.VISITOR_ID_KEY]) {
         return result[this.VISITOR_ID_KEY];
       }
@@ -246,7 +243,7 @@ class API {
       await chrome.storage.local.set({ [this.VISITOR_ID_KEY]: newVisitorId });
       return newVisitorId;
     } catch (error) {
-      console.error("❌ API: Failed to get/set visitor ID:", error);
+      console.error('❌ API: Failed to get/set visitor ID:', error);
       // Return a temporary ID if storage fails
       return this.generateVisitorId();
     }
@@ -264,29 +261,33 @@ class API {
 
     try {
       const visitorId = await this.getVisitorId();
-      
+
       const requestBody = {
         gridStructure: gridStructure,
         currentUrl: currentUrl,
         whitelist: whitelist,
         blacklist: blacklist,
-        visitorId: visitorId
+        visitorId: visitorId,
       };
 
       console.log(`🌐 API: Request body:`, JSON.stringify(requestBody, null, 2));
 
       // Use the authenticated request method instead of direct fetch
-      const response = await this.makeAuthenticatedRequest('/fetch_distracting_chunks', {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await this.makeAuthenticatedRequest(
+        '/fetch_distracting_chunks',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(requestBody),
         },
-        body: JSON.stringify(requestBody),
-      }, API_ENDPOINTS.BASE_URL);
+        API_ENDPOINTS.BASE_URL
+      );
 
       if (!response.ok) {
         console.error(`🌐 API: Request failed - HTTP ${response.status}: ${response.statusText}`);
-        
+
         // Try to get the actual error message from the response body
         let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
         try {
@@ -297,7 +298,7 @@ class API {
         } catch (parseError) {
           console.warn('🌐 API: Could not parse error response, using default message');
         }
-        
+
         throw new Error(errorMessage);
       }
 

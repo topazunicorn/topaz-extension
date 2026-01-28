@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "moduleResolution": "node",
+    "types": ["chrome", "jest"],
+    "skipLibCheck": true
+  },
+  "include": [
+    "background/**/*",
+    "content/**/*",
+    "popup/**/*",
+    "shared/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "tests",
+    "coverage",
+    "types",
+    "**/*.backup.js"
+  ]
+}
